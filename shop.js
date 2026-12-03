@@ -74,10 +74,35 @@ let active=0;const waitQ=[];
 const slot=()=>active<6?(active++,Promise.resolve()):new Promise(r=>waitQ.push(r));
 const free=()=>{const n=waitQ.shift();n?n():active--};
 async function blobOf(url){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(url,{signal:c.signal});return r.ok?await r.blob():null}catch(e){return null}finally{clearTimeout(t)}}
-let itq=Promise.resolve();
-function itunesArt(a,t){const run=itq.then(async()=>{try{const r=await fetch(`https://itunes.apple.com/search?media=music&entity=album&limit=10&term=${encodeURIComponent(a+' '+t)}`);if(!r.ok)return null;const j=await r.json(),na=norm(a),nt=norm(t);
-  const hits=(j.results||[]).filter(x=>{const xa=norm(x.artistName||'');return xa&&(xa.includes(na)||na.includes(xa))});const hit=hits.find(x=>norm(x.collectionName||'').startsWith(nt.slice(0,12)))||hits[0];
-  return hit&&hit.artworkUrl100?await blobOf(hit.artworkUrl100.replace(/\/\d+x\d+bb\./,'/600x600bb.')):null}catch(e){return null}finally{await sleep(3000)}});itq=run.catch(()=>{});return run}
+const itHi=[],itLo=[];let itBusy=false;
+function itunesArt(a,t,low){return new Promise(res=>{(low?itLo:itHi).push({a,t,res});itPump()})}
+async function itPump(){if(itBusy)return;itBusy=true;
+  while(itHi.length||itLo.length){const {a,t,res}=itHi.shift()||itLo.shift();let out=null;
+    try{const r=await fetch(`https://itunes.apple.com/search?media=music&entity=album&limit=10&term=${encodeURIComponent(a+' '+t)}`);if(r.ok){const j=await r.json(),na=norm(a),nt=norm(t);
+      const hits=(j.results||[]).filter(x=>{const xa=norm(x.artistName||'');return xa&&(xa.includes(na)||na.includes(xa))});const hit=hits.find(x=>norm(x.collectionName||'').startsWith(nt.slice(0,12)))||hits[0];
+      out=hit&&hit.artworkUrl100?await blobOf(hit.artworkUrl100.replace(/\/\d+x\d+bb\./,'/600x600bb.')):null;out=out||'none'}else if(r.status===403||r.status===429)await sleep(20000)}catch(e){}
+    res(out);await sleep(3100)}
+  itBusy=false}
+/* covers saved on this device: small JPEGs in IndexedDB, plus each cover's main colour */
+const CDB=(()=>{let p=null;const open=()=>p=p||new Promise((res,rej)=>{const r=indexedDB.open('scrobble-covers',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('c',mode),st=t.objectStore('c');const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return {get:k=>tx('readonly',st=>st.get(k)),put:(k,v)=>tx('readwrite',st=>st.put(v,k)),keys:()=>tx('readonly',st=>st.getAllKeys()),clear:()=>tx('readwrite',st=>st.clear())}})();
+let SAVED=new Set(),NONE=LS.get('ss-cover-none',{}),COLOURS=LS.get('ss-cover-col',{});let colSaveT=0;
+const saveCol=(k,c)=>{COLOURS[k]=c;clearTimeout(colSaveT);colSaveT=setTimeout(()=>LS.set('ss-cover-col',COLOURS),1500)};
+const markNone=k=>{NONE[k]=Date.now();LS.set('ss-cover-none',NONE)};
+const noneRecently=k=>NONE[k]&&Date.now()-NONE[k]<30*864e5;
+const shrinkC=document.createElement('canvas');shrinkC.width=shrinkC.height=256;
+async function saveCover(al,bm){
+  const x=shrinkC.getContext('2d');x.drawImage(bm,0,0,256,256);
+  const d=x.getImageData(0,0,256,256).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4096){r+=d[i];g+=d[i+1];b+=d[i+2];n++}saveCol(al.key,[r/n|0,g/n|0,b/n|0]);
+  const blob=await new Promise(z=>shrinkC.toBlob(z,'image/jpeg',.82));if(blob){try{await CDB.put(al.key,blob);SAVED.add(al.key)}catch(e){}}
+}
+/* fetch a cover from the web: Cover Art Archive by album ID, then iTunes */
+async function fetchCover(al,low){
+  let b=al.mb?await blobOf(`https://coverartarchive.org/release/${al.mb}/front-250`):null;
+  if(!b){const it=await itunesArt(al.a,al.t,low);if(it==='none'){if(!al.mb||true)markNone(al.key);return null}b=it}
+  return b?await createImageBitmap(b).catch(()=>null):null;
+}
 function sleeveArt(ctx,al,S){
   const h=hueOf(al.t+al.a);ctx.fillStyle=`hsl(${h} 50% 34%)`;ctx.fillRect(0,0,S,S);
   ctx.fillStyle=`hsl(${(h+40)%360} 70% 60%)`;ctx.beginPath();ctx.arc(S*.78,S*.22,S*.13,0,TAU);ctx.fill();
@@ -104,11 +129,12 @@ function liveKeys(){const live=new Set(OUT);racks.forEach(r=>r.slots.forEach(m=>
 function texGC(){if(TEX.size<460)return;const live=liveKeys();for(const [k,e] of TEX){if(TEX.size<380)break;if(live.has(k)||e.state===1)continue;e.tex.dispose();if(e.img&&e.img.close)e.img.close();TEX.delete(k)}}
 function wantCover(al){
   tex(al);const e=TEX.get(al.key);if(e.state||al.single)return;e.state=1;
-  (async()=>{await slot();try{
-    let b=al.mb?await blobOf(`https://coverartarchive.org/release/${al.mb}/front-250`):null;
-    if(!b)b=await itunesArt(al.a,al.t);
-    if(b){const bm=await createImageBitmap(b).catch(()=>null);if(bm){e.img=bm;const x=e.canvas.getContext('2d');x.drawImage(bm,0,0,256,256);e.tex.needsUpdate=true;e.state=2;posterRefresh();sliceColour(al,bm)}}
-  }finally{free();coversDone++;status()}})();
+  (async()=>{
+    if(SAVED.has(al.key)){try{const blob=await CDB.get(al.key);const bm=blob&&await createImageBitmap(blob);if(bm){show(bm);return}}catch(e){}}
+    if(noneRecently(al.key)){e.state=3;return}
+    await slot();try{const bm=await fetchCover(al,false);if(bm){show(bm);saveCover(al,bm)}}finally{free();coversDone++;status()}
+  })();
+  function show(bm){if(!TEX.has(al.key))return;e.img=bm;const x=e.canvas.getContext('2d');x.drawImage(bm,0,0,256,256);e.tex.needsUpdate=true;e.state=2;posterRefresh();sliceColour(al,bm)}
 }
 
 /* =========================================================
@@ -334,7 +360,7 @@ function buildStacks(){
     const flipBox=new THREE.Mesh(new THREE.BoxGeometry(.34,.42,.3),new THREE.MeshBasicMaterial({visible:false}));flipBox.position.set(0,.22,-.07);g.add(flipBox);
     const c={g,list,start,front,flipBox,idx:0,f:0,single,h:hgt,sp:Math.min(.012,.36/list.length),anim:0,dir:1,near:false,T:sp.T};
     front.userData={type:'record',crate:c};flipBox.userData={type:'crate',crate:c};pickables.push(front,flipBox);
-    list.forEach((al,i)=>{crateOf.set(al.key,{crate:c,i});_col.setHSL(hueOf(al.t+al.a)/360,single?.25:.4,single?.72:.32);sliceMesh.setColorAt(start+i,_col)});
+    list.forEach((al,i)=>{crateOf.set(al.key,{crate:c,i});const sc=COLOURS[al.key];if(sc)_col.setRGB(sc[0]/255,sc[1]/255,sc[2]/255,THREE.SRGBColorSpace);else _col.setHSL(hueOf(al.t+al.a)/360,single?.25:.4,single?.72:.32);sliceMesh.setColorAt(start+i,_col)});
     start+=list.length;crates.push(c);sp.T.crates.push(c);renderCrate(c);
   });
   crateMesh.forEach(m=>{m.instanceMatrix.needsUpdate=true});sliceMesh.instanceColor.needsUpdate=true;
@@ -365,13 +391,13 @@ function setFront(c){const m=c.front.material[4];if(c.f<0)return;const al=c.list
   if(c.near||al.single){m.map=tex(al);m.color.set(0xffffff);wantCover(al)}else{m.map=null;_col.setHSL(hueOf(al.t+al.a)/360,.4,.38);m.color.copy(_col)}m.needsUpdate=true}
 function flip(c,dir){const L=c.list.length;let i=c.idx+dir;if(i<0||i>=L){toast(dir>0?'That’s the back of the crate':'That’s the front of the crate');return}
   c.idx=i;c.anim=.16;c.dir=dir;renderCrate(c);const nx=c.list[c.f+1];if(nx&&c.near)wantCover(nx);if(focusCrate===c)ui()}
-function sliceColour(al,bm){const c=crateOf.get(al.key);if(!c)return;const k=document.createElement('canvas');k.width=k.height=4;const x=k.getContext('2d');x.drawImage(bm,0,0,4,4);const d=x.getImageData(0,0,4,4).data;let r=0,g=0,b=0;for(let i=0;i<64;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}
+function sliceColour(al,bm){const c=crateOf.get(al.key);if(!c)return;if(COLOURS[al.key]){const v=COLOURS[al.key];_col.setRGB(v[0]/255,v[1]/255,v[2]/255,THREE.SRGBColorSpace);sliceMesh.setColorAt(c.crate.start+c.i,_col);sliceMesh.instanceColor.needsUpdate=true;return}const k=document.createElement('canvas');k.width=k.height=4;const x=k.getContext('2d');x.drawImage(bm,0,0,4,4);const d=x.getImageData(0,0,4,4).data;let r=0,g=0,b=0;for(let i=0;i<64;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}
   _col.setRGB(r/16/255,g/16/255,b/16/255,THREE.SRGBColorSpace);sliceMesh.setColorAt(c.crate.start+c.i,_col);sliceMesh.instanceColor.needsUpdate=true}
 /* covers only for crates near you; far crates show plain coloured fronts */
 let focusCrate=null;const _cp=new THREE.Vector3(),_hd2=new THREE.Vector3();
 function proximity(){
   if(!crates.length)return;const p=renderer.xr.isPresenting?camera.getWorldPosition(_hd2):dolly.position;
-  crates.forEach(c=>{c.g.getWorldPosition(_cp);const d=Math.hypot(_cp.x-p.x,_cp.z-p.z);const near=d<7.5;c.front.visible=c.f>=0&&d<20;if(near!==c.near){c.near=near;setFront(c)}c.dist=d});
+  crates.forEach(c=>{c.g.getWorldPosition(_cp);const d=Math.hypot(_cp.x-p.x,_cp.z-p.z);const near=d<(c.f>=0&&SAVED.has(c.list[c.f].key)?11:7.5);c.front.visible=c.f>=0&&d<20;if(near!==c.near){c.near=near;setFront(c)}c.dist=d});
   if(!renderer.xr.isPresenting){let best=null,bd=2.1;const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
     crates.forEach(c=>{if(c.dist>bd)return;c.g.getWorldPosition(_cp);const dx=_cp.x-p.x,dz=_cp.z-p.z,facing=(dx*fx+dz*fz)/Math.max(.01,Math.hypot(dx,dz));if(facing<.35)return;
       const cf=new THREE.Vector3(0,0,1).applyQuaternion(c.g.quaternion);if(cf.x*dx+cf.z*dz>0)return;bd=c.dist;best=c});
@@ -806,9 +832,25 @@ function playHeld(){
   playNow();
 }
 function playNow(){const h=screenHand;if(!h.held||h.held.kind!=='disc')return;place(h)}
+/* quietly fetches every cover you haven't got yet: racks first, then The Stacks by plays */
+let bgDone=0,bgRunning=false;
+async function collectCovers(){
+  if(bgRunning)return;bgRunning=true;
+  const order=[...new Set([...ALB,...ALL.filter(a=>!a.single)])];
+  for(const al of order){
+    if(SAVED.has(al.key)||noneRecently(al.key))continue;
+    while(document.hidden||active>=3)await sleep(800);
+    active++;try{const bm=await fetchCover(al,true);if(bm){await saveCover(al,bm);sliceColour(al,bm);const e=TEX.get(al.key);if(e&&e.state!==2){e.img=bm;e.canvas.getContext('2d').drawImage(bm,0,0,256,256);e.tex.needsUpdate=true;e.state=2}else if(bm.close&&!e)bm.close()}}
+    finally{free()}bgDone++;if(bgDone%10===0)status();
+    await sleep(al.mb?250:0);
+  }
+  bgRunning=false;status();
+}
+function coverStats(){const albums=ALL.filter(a=>!a.single);return {saved:albums.filter(a=>SAVED.has(a.key)).length,none:albums.filter(a=>noneRecently(a.key)&&!SAVED.has(a.key)).length,total:albums.length}}
 function status(){
   const parts=[];if(gTotal&&gDone<gTotal)parts.push(`Sorting records into genres: ${gDone} of ${gTotal} artists${mbDead?' (iTunes)':''}`);
   if(STACK_INFO)parts.push(STACK_INFO);
+  if(ALL.length){const cs=coverStats();if(cs.saved+cs.none<cs.total)parts.push(`Covers saved: ${fmt(cs.saved)} of ${fmt(cs.total)}`);renderCoverPanel(cs)}
   if(!renderer.xr.isPresenting)$('st').textContent=parts.join(' · ')||'Drag to look · tap the floor to walk · tap a record to pick it up';
 }
 // panels
@@ -851,6 +893,8 @@ $('slist').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),r
   if(r){const s=SHELVES[+r.dataset.rm];s.keys=s.keys.filter(k=>k!==r.dataset.k);saveShelves()}});
 $('nsb').onclick=()=>{const n=$('nsn').value.trim();if(!n)return;SHELVES.push({name:n,keys:[]});$('nsn').value='';saveShelves();ui()};
 $('pfile').addEventListener('change',async e=>{for(const f of e.target.files)await idbAdd(f);e.target.value='';await loadUserPosters();toast('Hung on the walls')});
+function renderCoverPanel(cs){const el=$('cvst');if(!el)return;const est=Math.round(cs.saved*20/1024);el.textContent=`${fmt(cs.saved)} of ${fmt(cs.total)} album covers saved on this device (${est<1?'under 1':'about '+fmt(est)} MB)${cs.none?`, ${fmt(cs.none)} have no cover to find`:''}.${bgRunning?' Collecting the rest while you browse.':''}`}
+$('cvclear').onclick=async()=>{await CDB.clear();SAVED=new Set();NONE={};COLOURS={};LS.set('ss-cover-none',{});LS.set('ss-cover-col',{});status();toast('Saved covers cleared')};
 $('pclear').onclick=async()=>{await idbClear();await loadUserPosters();FRAMES.forEach(f=>f.src=null);assignPosters();toast('Walls cleared')};
 
 /* =========================================================
@@ -887,6 +931,10 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   relayout();drawNowPlaying(null);makeDataPosters();assignPosters();loadUserPosters();loadArt();ui();status();
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),450);
   sortGenres();
+  try{SAVED=new Set(await CDB.keys())}catch(e){}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  crates.forEach(c=>{if(c.f>=0)renderCrate(c)});status();
+  setTimeout(collectCovers,4000);
   if(SP.enabled()){const m=await SP.handleRedirect().catch(e=>e.message);if(m==='ok'){toast('Spotify connected');openPanel('pspotify')}else if(m)toast(m);
     if(SP.connected()){if(!LS.get('ss-sp-dev',null))LS.set('ss-sp-dev','');SP.initPlayer({ready:()=>{if(LS.get('ss-sp-dev','')==='')LS.set('ss-sp-dev','turntable');spStatus()},error:()=>spStatus(),change:()=>spStatus(),state:onSpState})}
     spStatus()}else $('bsp').hidden=true;

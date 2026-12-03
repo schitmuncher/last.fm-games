@@ -43,7 +43,7 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 - **The Stacks**: a hall of crate tables holding every album you've ever played (13,900 for Samdiddysam) A to Z by artist, plus 7-inch singles for tracks with no album. Flip through each crate record by record; covers load for the crates near you
 - Every song: sleeve backs list the songs you've played from that album, the listening room board lets you pick which one to hear, and Find searches every album and song
 - Racks for your top 18, every genre (sorted using MusicBrainz tags, with iTunes as a fallback, and remembered on the device), your own custom shelves on the island, and "Old flames" from artists you loved years ago. Arrows on the signs flip through pages
-- Real album art from the Cover Art Archive and iTunes
+- Real album art from the Cover Art Archive and iTunes, saved on the device (small JPEGs in IndexedDB) so shelves fill instantly next time. While you're in the shop it quietly collects every cover you haven't seen yet, racks first and then The Stacks by plays, and remembers covers that don't exist. The Posters panel shows progress and can clear them
 - Pick a record up, slide the vinyl out of its sleeve, carry it to the Listening room and drop it on the turntable. It spins, the tonearm moves, a 30-second iTunes preview plays, and the album opens in Spotify (as a search, which works without signing in)
 - Find any album and walk straight to it, and manage custom shelves
 - Posters printed from your scrobbles (a festival line-up of your top artists, your big numbers, your biggest obsession, your top 9), plus any pictures you hang yourself. Images in `posters/` hang for everyone
