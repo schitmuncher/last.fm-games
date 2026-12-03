@@ -48,15 +48,21 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 .whud{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:4;background:rgba(20,16,16,.88);border:2px solid var(--acc);border-radius:16px;padding:8px 14px;font-size:14px;max-width:min(560px,94vw);text-align:center;line-height:1.35}
 .whud span{font-size:13px;opacity:.95}
 @media(max-width:560px){.bar h1{font-size:16px}.b{padding:0 11px;font-size:13px}}
+.rf .rf-title{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font:800 18px Archivo,sans-serif;padding:8px 12px;border-radius:6px;margin-right:44px}
+.rf #fq{font-family:"Courier New",monospace;font-size:18px}
+.rf-row{display:flex;gap:8px;align-items:center;justify-content:space-between;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.rf-t{min-width:0;flex:1}.rf-t span{font-size:13px;opacity:.85}.rf-w{color:#9fd8ff}
+.rf-b{display:flex;flex-direction:column;gap:6px}.rf-btn{border:0;border-radius:999px;padding:8px 12px;font:800 13px Archivo,sans-serif;background:#ffd23f;color:#170707;white-space:nowrap}
+.rf-btn[data-m=go]{background:#e9e4dc}
 </style>
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 23 · all of it</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 24 · your room</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v23</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v24</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
@@ -71,9 +77,10 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
   <div class="st" id="st" aria-live="polite"></div>
 </div>
 
-<div class="panel" id="pfind" aria-label="Find an album"><button class="b x" data-close>✕</button>
-  <h2>Find an album</h2>
-  <input type="search" id="fq" placeholder="Any album, artist or song" autocomplete="off">
+<div class="panel rf" id="pfind" aria-label="Record lookup"><button class="b x" data-close>✕</button>
+  <div class="rf-title">💿 RecordFinder 95</div>
+  <p class="hint" style="margin:8px 0">Type an album, artist or song. <b>Arrow</b> puts a green arrow on the record; <b>Take me</b> walks you there too. Green edge = yours, red = not yet.</p>
+  <input type="search" id="fq" placeholder="Search your records…" autocomplete="off">
   <div id="fres" style="margin-top:10px"></div>
 </div>
 <div class="panel" id="pshelves" aria-label="Your shelves"><button class="b x" data-close>✕</button>
@@ -108,8 +115,10 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
   <h3>Settings</h3>
   <div class="row" style="align-items:center"><label for="sq" style="font-weight:800;min-width:80px">Quality</label><select id="sq" style="flex:1 1 180px;width:auto"><option value="high">High: sharper shadows</option><option value="balanced">Balanced</option><option value="fast">Fast: no shadows or glow</option><option value="potato">Potato: smoothest, plainest</option></select></div>
   <div class="row" style="align-items:center;margin-top:8px"><label for="sh" style="font-weight:800;min-width:80px">Height</label><input type="range" id="sh" min="-60" max="60" step="5" value="0" style="flex:1 1 160px"><span id="shv" class="hint">+0 cm</span></div>
+  <div class="row" style="align-items:center;margin-top:8px"><label for="sturn" style="font-weight:800;min-width:80px">Turning</label><select id="sturn" style="flex:1 1 180px;width:auto"><option value="snap30">Snap 30°</option><option value="snap45">Snap 45°</option><option value="snap90">Snap 90°</option><option value="smooth-slow">Smooth: slow</option><option value="smooth-medium">Smooth: medium</option><option value="smooth-fast">Smooth: fast</option></select></div>
+  <div class="row" style="margin-top:8px;gap:16px"><label><input type="checkbox" id="svig"> Comfort vignette (darken edges while turning or gliding)</label><label><input type="checkbox" id="sout"> Record outlines (green = yours, red = not yet)</label></div>
   <div class="row" style="margin-top:8px;gap:16px"><label><input type="checkbox" id="ssf"> Sound effects</label><label><input type="checkbox" id="ssp"> 3D sound</label><label><input type="checkbox" id="sfp"> Free play (play any record in full)</label></div>
-  <p class="hint">In VR these are in the quick menu (left menu button or left stick click) under Settings. Resolution changes take effect the next time you enter VR.</p>
+  <p class="hint">In VR these are in the quick menu (left menu button or left stick click) under Comfort and Settings. Resolution changes take effect the next time you enter VR.</p>
   <h3>On a phone or computer</h3>
   <ul class="help"><li>Drag to look around. Tap the floor to walk there (WASD or arrow keys work too).</li><li>Tap a record to pick it up. Then use the buttons at the bottom: take the vinyl out, add it to a shelf or put it back.</li><li>Go to the <b>Listening room</b> through the door on the right, then tap <b>Play</b> or tap the turntable. Tap a song on the board to hear it.</li><li><b>Work</b> a shift: clock in at the chalkboard above the till (or the Work button), find what customers ask for and hand it over. Spend your wages on records and stuff for your 90s bedroom: tap <b>Go home</b>.</li><li><b>The Stacks</b>, through the arch on the left, hold every album you've ever played, A to Z by artist, plus 7-inch singles for tracks with no album. Stand at a crate and use <b>Flip</b>, or tap the records behind the front one.</li></ul>
   <h3>In VR (Quest and other headsets)</h3>

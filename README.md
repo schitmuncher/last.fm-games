@@ -93,13 +93,40 @@ Clock in at the chalkboard above the till (or the **Work** button) and run the s
 
 A board at the Stacks entrance: tap a letter, then a second-letter tab (Ba, Be, Bl…) and an artist, and you're taken to the crate with their records, opened at the first one. Also a 7-inch singles button and a lucky dip. In VR it's in the quick menu under Go, and on screen as **Directory** in The Stacks.
 
+### Finding records and knowing what's yours
+
+- Every record has an outline: **green** means it's in your collection and plays in full, **red** means it isn't yours yet, so the turntable only plays a 30-second preview. Turn the outlines off in Comfort or the ? panel.
+- While a record plays, a sign over the turntable (and a badge on the phone) says **PREVIEW 0:23** with a countdown, or **FULL ALBUM**.
+- **RecordFinder 95**: the shop computer on the desk behind the counter (also **Find** on the phone and **Record lookup** in the VR quick menu). Type on its keyboard and pick a result: a green arrow, beam, distance label and floor ring appear on the exact record. **GO** walks you there too.
+
+### Your room (passthrough mixed reality, mr.js)
+
+On Quest, tap **Your room (passthrough)** on the page (or pick **Your room** in the VR quick menu's Settings, then tap the button). The shop disappears and you see your real room, with a starter set: a sideboard, a turntable, a shelf of the records you own, speakers, a poster and a lava lamp.
+
+- Open the quick menu's **Room** tab to **add** things (turntable, record shelf, CRT telly with the console game, posters, neon sign, lava lamp, disco ball, speakers and KayKit furniture: sofa, armchair, lamps, shelves, tables, rugs, plants and more), **move** them, **remove** them, or **undo**.
+- To move something, point at it and pull the trigger. It follows your pointer and snaps to real floors, tables and walls when the headset can see them. Right stick left and right turns it; up and down raises it or pushes it away. Pull the trigger again to put it down.
+- The layout is saved on the headset. Where Quest supports anchors it stays in place between visits. Otherwise use **Room here** to line it up with where you're standing.
+- Records play on your own turntable in full if you own them, a preview if not. Speakers you place play the music in 3D.
+
+### Comfort
+
+- Turning: snap 30°, 45° or 90°, or smooth turning at slow, medium or fast (it eases in as you push the stick).
+- A comfort vignette darkens the edges of your view while you smooth-turn or glide. On by default; switch it off in the quick menu's **Comfort** tab.
+- Real Quest controller models (through three.js's controller model factory) replace the simple stand-ins when the headset is online.
+
+### A real shop's rhythm
+
+Customers no longer arrive like clockwork. Each shift has its own shape (a slow start, a rush, a lull), gaps vary from a couple of seconds to the best part of a minute, friends sometimes come in together, and if the shop's been empty for a few seconds someone soon wanders in. Silhouettes walk past the shop window, some stop to look in, and whoever's about to come in walks up to the door first.
+
+Buy **shop speakers** in three tiers (by the window, the back of the shop, then The Stacks). The record on the turntable then plays from every speaker in 3D, and the whole queue enjoys the music, not just the person at the front.
+
 ### Sound (sound.js)
 
 Every sound is made in code, so there are no audio files to licence: the door bell, the till, coins, needle drops and crackle, sleeves and crate flips, customers' footsteps and Animal Crossing-style babble voices, and rain on Friday nights. Sounds are placed in 3D (the bell at the door, voices from customers, the preview from the turntable) and both 3D sound and sound effects can be switched off in settings.
 
 ### Your bedroom (home.js)
 
-A 90s bedroom across town (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays with a shrinking timer, a streak multiplier and double points for close calls, paying a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard (grouped into lighting, furniture, and walls and decor) on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers (they pulse with your records) and four wallpapers. A Hall of Fame board by the door shows your best shift, VIP regulars, signed records and milestones. The room is built from simple shapes and canvas textures so it can be restyled later.
+A 90s bedroom across town, done up in sage pinstripe with a patterned border, coving, a drum lampshade, a KayKit bed with a bedside lamp and clock, an armchair by the window, and the telly on a proper cabinet with a VCR so the screen is at eye height (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays with a shrinking timer, a streak multiplier and double points for close calls, paying a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard (grouped into lighting, furniture, and walls and decor) on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers (they pulse with your records) and four wallpapers. A Hall of Fame board by the door shows your best shift, VIP regulars, signed records and milestones. The room is built from simple shapes and canvas textures so it can be restyled later.
 
 ### Spotify
 
@@ -146,6 +173,10 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
 | `sound.js`, `stacks.js` | Generated 3D sound effects; The Stacks directory board |
 | `avatars.js` | Customer avatars (100Avatars, CC0) grouped by customer type |
+| `mr.js`, `props.js` | Passthrough room mode, and the loader for open-source 3D props |
+| `assets/kaykit/` | [KayKit Furniture Bits](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0) by Kay Lousberg (CC0): furniture for the bedroom and your room |
+| `assets/boombox/` | Boom Box from the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) (CC0), textures shrunk to 512px for Quest |
+| `lib/addons/` | three.js r160 add-ons (MIT): GLTFLoader, RoomEnvironment, RoundedBoxGeometry, XRControllerModelFactory with motion-controllers |
 | `work.js`, `home.js` | Work mode (shifts and customers) and your bedroom, plugged into `shop.js` through its `EXT` hooks |
 | `spotify.js` | Spotify sign-in, matching and playback for the shop |
 | `catalog.json` | Every album (with its songs) and single, for the shop. Rebuild with `Agg.catalogue(csvText)` |
