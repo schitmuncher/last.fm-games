@@ -40,6 +40,8 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 
 `vr.html` is a walk-in record shop stocked only with your albums. It works in VR (Quest and other WebXR headsets) and on a phone or computer.
 
+- **The Stacks**: a hall of crate tables holding every album you've ever played (13,900 for Samdiddysam) A to Z by artist, plus 7-inch singles for tracks with no album. Flip through each crate record by record; covers load for the crates near you
+- Every song: sleeve backs list the songs you've played from that album, the listening room board lets you pick which one to hear, and Find searches every album and song
 - Racks for your top 18, every genre (sorted using MusicBrainz tags, with iTunes as a fallback, and remembered on the device), your own custom shelves on the island, and "Old flames" from artists you loved years ago. Arrows on the signs flip through pages
 - Real album art from the Cover Art Archive and iTunes
 - Pick a record up, slide the vinyl out of its sleeve, carry it to the Listening room and drop it on the turntable. It spins, the tonearm moves, a 30-second iTunes preview plays, and the album opens in Spotify (as a search, which works without signing in)
@@ -80,6 +82,7 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `stats.js` | Interactive stats |
 | `export.js` | Gemini pack export |
 | `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
+| `catalog.json` | Every album (with its songs) and single, for the shop. Rebuild with `Agg.catalogue(csvText)` |
 | `posters/` | Optional shop posters for everyone |
 | `agg.js` | Turns a CSV export or last.fm API pages into the game's data |
 | `data.json` | Default scrobble library |

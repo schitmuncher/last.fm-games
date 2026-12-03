@@ -104,6 +104,21 @@ function fromAPI(pages,user){
   for(const tr of pages)for(const t of tr){if(t.date&&t.date.uts)B.add(t.artist&&(t.artist['#text']||t.artist.name),t.name,t.album&&t.album['#text'],+t.date.uts,t.album&&t.album.mbid)}
   return B.done();
 }
-return {fromCSV,fromAPI,parseCSV,toUts,cleanT,cleanAl};
+/* every album (with its songs) and every album-less track, for the record shop */
+function catalogue(text){
+  const AB=new Map(),S=new Map();let ix=null;
+  parseCSV(text,r=>{
+    if(!ix){const h=r.map(x=>x.trim().toLowerCase());
+      if(h.includes('artist')){ix={a:h.indexOf('artist'),t:h.indexOf('track'),al:h.indexOf('album'),m:h.indexOf('album_mbid')};return}
+      ix={a:0,al:1,t:2,m:-1}}
+    const a=(r[ix.a]||'').trim();if(!a)return;const t=cleanT(r[ix.t]||'')||'(untitled)',al=(r[ix.al]||'').trim();
+    if(al){const k=a+'\u0001'+cleanAl(al);let e=AB.get(k);if(!e){e={n:0,mb:'',s:new Map()};AB.set(k,e)}e.n++;e.s.set(t,(e.s.get(t)||0)+1);if(!e.mb&&ix.m>=0&&r[ix.m])e.mb=r[ix.m]}
+    else{const k=a+'\u0001'+t;S.set(k,(S.get(k)||0)+1)}
+  });
+  const sp=k=>{const i=k.indexOf('\u0001');return [k.slice(0,i),k.slice(i+1)]};
+  return {v:1,albums:[...AB].sort((p,q)=>q[1].n-p[1].n).map(([k,e])=>[...sp(k),e.n,e.mb,[...e.s].sort((p,q)=>q[1]-p[1])]),
+    singles:[...S].sort((p,q)=>q[1]-p[1]).map(([k,n])=>[...sp(k),n])};
+}
+return {fromCSV,fromAPI,parseCSV,toUts,cleanT,cleanAl,catalogue};
 })();
 if(typeof module!=='undefined')module.exports=Agg;
