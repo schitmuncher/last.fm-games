@@ -7,7 +7,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&family=Permanent+Marker&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a loud, cheeky record-shop quiz about your own listening
    IDEA: a 7-inch single: the record spins, the label keeps score; the wallpaper is a crate of sleeves
@@ -68,6 +68,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .timer i{display:block;height:100%;background:var(--acc);transform-origin:left}
 .timer.on{visibility:visible}.timer.on i{animation:drain var(--d,1.4s) linear forwards}
 @keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.clockp{display:inline-block;margin-left:6px;background:var(--acc);color:#170707;border-radius:999px;padding:0 10px;font-variant-numeric:tabular-nums}.clockp.low{background:#111;color:#fff}
 .msg{font-weight:800;font-size:16px;margin-top:10px;min-height:24px}
 .best{font-size:14px;opacity:.85;margin-top:6px}
 .over{margin-top:14px;background:var(--card);color:var(--ink);border-radius:16px;padding:16px;display:grid;gap:12px}
@@ -77,6 +78,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .btn.ghost{background:transparent;color:inherit;border:2px solid currentColor}
 .btn:disabled{opacity:.5}
 .hint{font-size:14px;opacity:.85;margin:6px 0 0}
+.lays{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 0;padding:2px 16px 6px;scrollbar-width:none;scroll-snap-type:x proximity}
+.lays::-webkit-scrollbar{display:none}
+.lays button{flex:none;scroll-snap-align:start;min-height:44px;border:2px solid var(--on);background:transparent;color:var(--on);border-radius:999px;font:800 15px Archivo,sans-serif;cursor:pointer;padding:6px 16px;white-space:nowrap}
+.lays button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#170707}
+details{background:var(--bg2);border-radius:16px;padding:0 16px}
+summary{min-height:52px;display:flex;align-items:center;font:400 18px "Archivo Black",sans-serif;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;font-size:24px}details[open] summary::after{content:"–"}
+.dbody{display:grid;gap:14px;padding-bottom:16px}
+input[type=color]{width:56px;min-height:48px;border:0;border-radius:12px;padding:4px;background:var(--on)}
+.ctl .urow select{flex:1 1 180px;width:auto}
 /* wallpaper */
 .wl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start;margin-top:14px}
 .prev{position:sticky;top:12px;display:grid;justify-items:center;gap:8px}
@@ -138,6 +150,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   </header>
   <div class="chips" role="group" aria-label="Game mode">
     <button data-m="hl" aria-pressed="true">Higher or lower</button>
+    <button data-m="time" aria-pressed="false">Time attack</button>
     <button data-m="pointless" aria-pressed="false">Pointless</button>
     <button data-m="quiz" aria-pressed="false">Year detective</button>
     <button data-m="first" aria-pressed="false">First contact</button>
@@ -152,20 +165,49 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 
 <section class="view" id="v-wallpaper" hidden>
   <h2>Album art wallpaper</h2>
-  <p class="sub" id="wsub">Your most played albums as a wallpaper for your phone or desktop.</p>
+  <p class="sub" id="wsub">Your most played albums as a wallpaper for your phone or desktop. Pick a style, then play with the options.</p>
+  <div class="lays" id="wlay" role="group" aria-label="Wallpaper style">
+    <button data-v="grid" aria-pressed="true">Grid</button><button data-v="mosaic" aria-pressed="false">Mosaic</button>
+    <button data-v="photo" aria-pressed="false">Photomosaic</button><button data-v="galaxy" aria-pressed="false">Galaxy</button>
+    <button data-v="pile" aria-pressed="false">Polaroids</button><button data-v="crate" aria-pressed="false">Record crate</button>
+    <button data-v="disc" aria-pressed="false">Turntable</button><button data-v="shelf" aria-pressed="false">Spines</button>
+    <button data-v="hero" aria-pressed="false">Spotlight</button><button data-v="code" aria-pressed="false">Barcode</button>
+  </div>
   <div class="wl">
-    <div class="prev"><canvas id="wc" width="540" height="1200" aria-label="Wallpaper preview"></canvas><div class="wstat" id="wstat" aria-live="polite"></div></div>
+    <div class="prev"><canvas id="wc" width="540" height="1200" aria-label="Wallpaper preview"></canvas><div class="wstat" id="wstat" aria-live="polite"></div>
+      <div class="row" style="justify-content:center"><button class="btn" id="wsave">Save</button><button class="btn ghost" id="wshare" hidden>Share</button><button class="btn ghost" id="wshuf">Shuffle</button><button class="btn ghost" id="wrand">Surprise me</button></div></div>
     <div class="ctl">
-      <label class="fld"><span>Albums from</span><select id="wsrc"></select></label>
-      <div class="fld"><span>Layout</span><div class="seg" id="wlay" role="group" aria-label="Layout">
-        <button data-v="grid" aria-pressed="true">Grid</button><button data-v="mosaic" aria-pressed="false">Mosaic</button><button data-v="hero" aria-pressed="false">Spotlight</button></div></div>
-      <label class="fld"><span>Size</span><select id="wsize"></select></label>
-      <label class="fld" id="wcolsF"><span>Columns: <output id="wcolsO">4</output></span><input type="range" id="wcols" min="2" max="8" value="4"></label>
-      <label class="fld"><span>Gap: <output id="wgapO">12</output></span><input type="range" id="wgap" min="0" max="48" value="12"></label>
-      <label class="tog"><input type="checkbox" id="wround" checked> Rounded corners</label>
-      <label class="tog"><input type="checkbox" id="wlabel" checked> Show a caption</label>
-      <label class="fld"><span>Caption</span><input type="text" id="wtext" maxlength="60"></label>
-      <div class="row"><button class="btn" id="wsave">Save wallpaper</button><button class="btn ghost" id="wshare" hidden>Share</button><button class="btn ghost" id="wshuf">Shuffle</button></div>
+      <details open><summary>Albums</summary><div class="dbody">
+        <label class="fld"><span>Albums from</span><select id="wsrc"></select></label>
+        <label class="fld"><span>How many: <output id="wcountO">40</output></span><input type="range" id="wcount" min="5" max="80" value="40"></label>
+        <div class="fld"><span>Order</span><div class="seg" id="word" role="group" aria-label="Order">
+          <button data-v="plays" aria-pressed="true">Most played</button><button data-v="shuffle" aria-pressed="false">Shuffled</button><button data-v="colour" aria-pressed="false">Rainbow</button></div></div>
+      </div></details>
+      <details open><summary>Look</summary><div class="dbody">
+        <label class="fld"><span>Size</span><select id="wsize"></select></label>
+        <label class="fld"><span>Colour filter</span><select id="wfilt">
+          <option value="none">Original colours</option><option value="pop">Pop (punchy)</option><option value="fade">Faded film</option><option value="mono">Black and white</option><option value="sepia">Sepia</option>
+          <option value="duo-red">Duotone: scrobble red</option><option value="duo-ocean">Duotone: ocean</option><option value="duo-sunset">Duotone: sunset</option><option value="duo-lime">Duotone: acid lime</option><option value="duo-pink">Duotone: bubblegum</option></select></label>
+        <div class="fld"><span>Background</span><div class="urow"><select id="wbg">
+          <option value="dark">Vinyl black</option><option value="auto">Colours from your #1 album</option><option value="cover">Blurred #1 cover</option><option value="red">Scrobble red</option><option value="light">Paper white</option><option value="custom">Pick a colour</option></select>
+          <input type="color" id="wbgc" value="#1d3557" aria-label="Background colour" hidden></div></div>
+        <label class="fld" data-for="grid mosaic crate photo"><span id="wcolsL">Columns: <output id="wcolsO">4</output></span><input type="range" id="wcols" min="2" max="8" value="4"></label>
+        <label class="fld" data-for="grid mosaic"><span>Gap: <output id="wgapO">12</output></span><input type="range" id="wgap" min="0" max="48" value="12"></label>
+        <label class="fld" data-for="grid mosaic"><span>Tilt: <output id="wtiltO">0°</output></span><input type="range" id="wtilt" min="-35" max="35" value="0"></label>
+        <label class="fld" data-for="photo"><span>Picture strength: <output id="wtintO">45%</output></span><input type="range" id="wtint" min="0" max="85" value="45"></label>
+        <label class="tog" data-for="grid mosaic hero crate galaxy disc"><input type="checkbox" id="wround" checked> Rounded corners</label>
+        <label class="tog" data-for="grid mosaic"><input type="checkbox" id="wbadge"> Show rank and plays on covers</label>
+        <label class="tog"><input type="checkbox" id="wclock"> Leave room for the lock screen clock</label>
+        <label class="tog"><input type="checkbox" id="wvig"> Vignette</label>
+        <label class="tog"><input type="checkbox" id="wgrain"> Film grain</label>
+      </div></details>
+      <details><summary>Caption</summary><div class="dbody">
+        <label class="tog"><input type="checkbox" id="wlabel" checked> Show a caption</label>
+        <label class="fld"><span>Caption</span><input type="text" id="wtext" maxlength="60"></label>
+        <div class="fld"><span>Position</span><div class="seg" id="wcpos" role="group" aria-label="Caption position">
+          <button data-v="top" aria-pressed="false">Top</button><button data-v="mid" aria-pressed="false">Middle</button><button data-v="bot" aria-pressed="true">Bottom</button></div></div>
+        <label class="tog"><input type="checkbox" id="wsubl" checked> Show scrobble count line</label>
+      </div></details>
       <p class="hint">On Android, open the saved picture in Photos or Files and choose <b>Use as wallpaper</b>. Covers come from the Cover Art Archive and Apple's iTunes search. Albums with no cover found get a printed sleeve instead.</p>
     </div>
   </div>
@@ -176,6 +218,19 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   <div class="kpis" id="kpis"></div>
   <div class="yrs" id="yrs"></div>
   <p class="note" id="note"></p>
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="dbody" style="padding:0">
+      <div class="fld"><span>Next question</span><div class="seg" id="sspeed" role="group" aria-label="Next question speed">
+        <button data-v="0.6">Quick</button><button data-v="1">Normal</button><button data-v="1.7">Relaxed</button><button data-v="0">When I tap</button></div></div>
+      <div class="fld"><span>Pointless game length</span><div class="seg" id="srounds" role="group" aria-label="Pointless rounds">
+        <button data-v="5">5 rounds</button><button data-v="10">10 rounds</button></div></div>
+      <div class="fld"><span>Higher or lower and Time attack use</span>
+        <label class="tog"><input type="checkbox" id="shlA"> Artists</label><label class="tog"><input type="checkbox" id="shlT"> Tracks</label><label class="tog"><input type="checkbox" id="shlB"> Albums</label></div>
+      <label class="tog"><input type="checkbox" id="ssound"> Sound effects</label>
+      <label class="tog"><input type="checkbox" id="sbuzz"> Vibrate on answers</label>
+    </div>
+  </div>
   <div class="card" id="appcard">
     <h2>Get the app</h2>
     <p class="hint" style="margin-top:0">Install Scrobble Showdown on your phone. It opens full screen and works offline.</p>
