@@ -15,16 +15,17 @@ const ARRIVE = [16.75, -3.3];
 /* ---------------------------------------------------------------
    CATALOGUE
    --------------------------------------------------------------- */
+const CATS = ['Lighting & atmosphere', 'Furniture & comfort'];
 const ITEMS = [
-  { id: 'stars', name: 'Glow-in-the-dark stars', price: 15 },
-  { id: 'lava', name: 'Lava lamp', price: 25 },
-  { id: 'rug', name: 'Retro rug', price: 30 },
-  { id: 'fairy', name: 'Fairy lights', price: 35 },
-  { id: 'bean', name: 'Bean bag', price: 40 },
-  { id: 'disco', name: 'Disco ball', price: 60 },
-  { id: 'neon', name: 'Neon name sign', price: 90 },
-  { id: 'fish', name: 'Fish tank', price: 120 },
-  { id: 'hifi', name: 'Big hi-fi speakers', price: 150 },
+  { id: 'stars', name: 'Glow-in-the-dark stars', price: 15, cat: 0 },
+  { id: 'lava', name: 'Lava lamp', price: 25, cat: 0 },
+  { id: 'fairy', name: 'Fairy lights', price: 35, cat: 0 },
+  { id: 'disco', name: 'Disco ball', price: 60, cat: 0 },
+  { id: 'neon', name: 'Neon name sign', price: 90, cat: 0 },
+  { id: 'rug', name: 'Retro rug', price: 30, cat: 1 },
+  { id: 'bean', name: 'Bean bag', price: 40, cat: 1 },
+  { id: 'fish', name: 'Fish tank', price: 120, cat: 1 },
+  { id: 'hifi', name: 'Big hi-fi speakers', price: 150, cat: 1 },
 ];
 const WALLS = [
   { name: 'Memphis squiggles', price: 0 },
@@ -191,20 +192,24 @@ const setFrames = () => frames.forEach((f, i) => setFrame(i));
 /* ---------------------------------------------------------------
    SCROBBLE SHOWDOWN '96 (on the CRT)
    --------------------------------------------------------------- */
-const G = { on: false, mode: 'off', score: 0, a: null, b: null, pick: -1, t: 0, blink: 0, newHi: false };
+const G = { on: false, mode: 'off', score: 0, a: null, b: null, pick: -1, t: 0, blink: 0, newHi: false, streak: 0, tq: 8, tmax: 8, flash: '' };
 function nextPair() {
   const arts = (A.D.arts || []).filter(a => a[1] > 0), span = Math.min(arts.length, 40 + G.score * 25);
   let a, b, n = 0; do { a = arts[Math.floor(Math.random() * span)]; b = arts[Math.floor(Math.random() * span)]; n++ } while ((a === b || a[1] === b[1]) && n < 50);
-  G.a = a; G.b = b; G.pick = -1; G.mode = 'q';
+  G.a = a; G.b = b; G.pick = -1; G.mode = 'q'; G.tmax = Math.max(4, 8 - G.score * .15); G.tq = G.tmax;
 }
 function tvPress(side) {
   if (!G.on) return A.toast('Turn the console on first (tap the grey box next to the telly)');
-  if (G.mode === 'title' || G.mode === 'over') { G.score = 0; G.newHi = false; nextPair(); drawTV(); return }
+  if (G.mode === 'title' || G.mode === 'over') { G.score = 0; G.streak = 0; G.newHi = false; nextPair(); drawTV(); return }
   if (G.mode !== 'q') return;
   G.pick = side; const right = (side === 0 ? G.a[1] > G.b[1] : G.b[1] > G.a[1]); G.mode = 'reveal'; G.t = 1.3; G.right = right;
-  if (right) { G.score++; beepTV(880) } else { beepTV(140); if (G.score > C.tvHi) { const bonus = Math.min(5, (G.score - C.tvHi) * .5); C.tvHi = G.score; G.newHi = true; save(); addCash(bonus); A.toast(`New high score: ${G.score}! +${money(bonus)}`) } }
+  if (right) { G.streak++; const mult = 1 + Math.floor(G.streak / 5), close = Math.abs(G.a[1] - G.b[1]) <= Math.max(25, Math.max(G.a[1], G.b[1]) * .05);
+    const pts = (close ? 2 : 1) * mult; G.score += pts; G.flash = close ? `CLOSE CALL! +${pts}` : mult > 1 ? `+${pts} (x${mult} STREAK)` : `+${pts}`; beepTV(close ? 1320 : 880) }
+  else loseTV(false);
   drawTV();
 }
+function loseTV(slow) { G.mode = 'reveal'; G.right = false; G.t = 1.3; G.flash = slow ? 'TOO SLOW!' : 'WRONG!'; beepTV(140);
+  if (G.score > C.tvHi) { const bonus = Math.min(8, (G.score - C.tvHi) * .5); C.tvHi = G.score; G.newHi = true; save(); addCash(bonus); A.toast(`New high score: ${G.score}! +${money(bonus)}`) } }
 function beepTV(f) { A.SFX && A.SFX.play('blip', { at: new THREE.Vector3(16.2, .8, -6.9), rate: f / 660, vol: .6 }) }
 function drawTV() {
   const x = tvC.getContext('2d'), W = 512, H = 384;
@@ -213,7 +218,9 @@ function drawTV() {
   if (G.mode === 'title') { x.fillStyle = '#ffd23f'; x.font = px(44); x.fillText('SCROBBLE', W / 2, 110); x.fillText('SHOWDOWN', W / 2, 160); x.fillStyle = '#ff4f9a'; x.font = px(52); x.fillText("'96", W / 2, 222);
     x.fillStyle = '#fff'; x.font = px(20); x.fillText(`HI-SCORE ${C.tvHi}`, W / 2, 268); if (G.blink % 2 === 0) { x.fillText('PRESS TO START', W / 2, 320) } }
   else if (G.mode === 'over') { x.fillStyle = '#ff5a63'; x.font = px(52); x.fillText('GAME OVER', W / 2, 140); x.fillStyle = '#fff'; x.font = px(26); x.fillText(`SCORE ${G.score}`, W / 2, 200); x.fillText(G.newHi ? 'NEW HIGH SCORE!' : `HI-SCORE ${C.tvHi}`, W / 2, 245); x.font = px(18); if (G.blink % 2 === 0) x.fillText('PRESS TO PLAY AGAIN', W / 2, 320) }
-  else { x.fillStyle = '#fff'; x.font = px(20); x.fillText('WHO DID YOU PLAY MORE?', W / 2, 40); x.fillStyle = '#ffd23f'; x.fillText(`SCORE ${G.score}`, W / 2, 370);
+  else { x.fillStyle = '#fff'; x.font = px(20); x.fillText('WHO DID YOU PLAY MORE?', W / 2, 40); x.fillStyle = '#ffd23f'; x.fillText(`SCORE ${G.score}${G.streak >= 5 ? `  x${1 + Math.floor(G.streak / 5)}` : ''}`, W / 2, 370);
+    if (G.mode === 'q') { x.fillStyle = '#333'; x.fillRect(40, 52, W - 80, 8); x.fillStyle = G.tq / G.tmax > .35 ? '#5bd17a' : '#ff5a63'; x.fillRect(40, 52, (W - 80) * Math.max(0, G.tq / G.tmax), 8) }
+    if (G.mode === 'reveal' && G.flash) { x.fillStyle = G.right ? '#ffd23f' : '#ff5a63'; x.font = px(26); x.fillText(G.flash, W / 2, 340) }
     [G.a, G.b].forEach((ar, i) => { const cx = i ? 384 : 128; let col = '#2b2bb0'; if (G.mode === 'reveal') col = (i === 0 ? G.a[1] >= G.b[1] : G.b[1] >= G.a[1]) ? '#1f9d4f' : '#a3182a';
       x.fillStyle = col; x.fillRect(cx - 118, 70, 236, 250); x.strokeStyle = G.pick === i ? '#ffd23f' : '#fff'; x.lineWidth = G.pick === i ? 6 : 3; x.strokeRect(cx - 118, 70, 236, 250);
       x.fillStyle = '#fff'; let fs = 30; x.font = px(fs); let ls = rowsOf(x, ar[0].toUpperCase(), 210); while (ls.length > 4 && fs > 16) { fs -= 3; x.font = px(fs); ls = rowsOf(x, ar[0].toUpperCase(), 210) }
@@ -245,16 +252,16 @@ function drawCork() {
   const all = [...ITEMS.map(i => ({ ...i, kind: 'item' })), ...WALLS.map((w, i) => ({ id: 'wall' + i, name: 'Wallpaper: ' + w.name, price: w.price, kind: 'wall', i }))];
   all.forEach((it, k) => { const col = k % 2, row = k >> 1, x0 = 40 + col * 482, y0 = 124 + row * 90, have = it.kind === 'item' ? owned(it.id) : (it.price === 0 || C.items[it.id]), cur = it.kind === 'wall' && C.room.wall === it.i;
     x.save(); x.translate(x0 + 225, y0 + 40); x.rotate(((k * 37) % 7 - 3) * .006); x.fillStyle = cur ? '#ffd23f' : have ? '#d9f2df' : '#fffdf5'; x.fillRect(-225, -38, 450, 78);
-    x.fillStyle = '#d0141b'; x.beginPath(); x.arc(0, -34, 7, 0, 6.3); x.fill(); x.fillStyle = '#170707'; x.textAlign = 'left'; x.font = '800 24px Archivo,sans-serif'; x.fillText(it.name, -210, -2, 300);
+    x.fillStyle = '#d0141b'; x.beginPath(); x.arc(0, -34, 7, 0, 6.3); x.fill(); x.fillStyle = '#170707'; x.textAlign = 'left'; x.font = '800 24px Archivo,sans-serif'; x.fillText(it.name, -210, -2, 300); x.font = '700 15px Archivo,sans-serif'; x.fillStyle = ['#b5401f', '#1d6b5a', '#6a4c93'][it.kind === 'wall' ? 2 : it.cat]; x.fillText((it.kind === 'wall' ? 'WALLS & DECOR' : CATS[it.cat].toUpperCase()), -210, 26); x.fillStyle = '#170707';
     x.font = '22px "Archivo Black",sans-serif'; x.textAlign = 'right'; x.fillText(it.kind === 'wall' ? (cur ? 'ON' : have ? 'USE' : money(it.price)) : have ? 'OWNED ✓' : money(it.price), 212, 24); x.restore();
     corkRows.push([x0, y0, x0 + 450, y0 + 80, () => it.kind === 'item' ? (have ? A.toast(`You've already got the ${it.name.toLowerCase()}`) : buyItem(it.id)) : chooseWall(it.i)]) });
   cork.t.needsUpdate = true;
 }
 export function renderHomePanel() {
   const el = document.getElementById('hbody'); if (!el) return;
-  let h = `<p class="hint">Wallet <b>${money(C.cash)}</b> · ${C.owned.length} records on your wall · TV high score ${C.tvHi}</p><h3>Catalogue</h3>`;
-  ITEMS.forEach(it => { h += `<div class="shelf"><div class="hd"><span>${A.esc(it.name)}</span>${owned(it.id) ? '<span class="hint">Owned ✓</span>' : `<button class="b y" data-h="i:${it.id}">${money(it.price)}</button>`}</div></div>` });
-  h += '<h3>Wallpaper</h3><div class="chips">' + WALLS.map((w, i) => `<button class="chip" data-h="w:${i}" style="${C.room.wall === i ? 'background:#ffd23f;color:#170707' : ''}">${A.esc(w.name)}${w.price && !C.items['wall' + i] ? ' · ' + money(w.price) : ''}</button>`).join('') + '</div>';
+  let h = `<p class="hint">Wallet <b>${money(C.cash)}</b> · ${C.owned.length} records on your wall · TV high score ${C.tvHi}</p>`;
+  ITEMS.forEach((it, i) => { if (i === 0 || ITEMS[i - 1].cat !== it.cat) h += `<h3>${CATS[it.cat]}</h3>`; h += `<div class="shelf"><div class="hd"><span>${A.esc(it.name)}</span>${owned(it.id) ? '<span class="hint">Owned ✓</span>' : `<button class="b y" data-h="i:${it.id}">${money(it.price)}</button>`}</div></div>` });
+  h += '<h3>Walls & decor</h3><div class="chips">' + WALLS.map((w, i) => `<button class="chip" data-h="w:${i}" style="${C.room.wall === i ? 'background:#ffd23f;color:#170707' : ''}">${A.esc(w.name)}${w.price && !C.items['wall' + i] ? ' · ' + money(w.price) : ''}</button>`).join('') + '</div>';
   const list = ownedAlbums(); h += `<h3>Your records</h3>` + (list.length ? '<div class="chips">' + list.map(al => `<span class="chip">${A.esc(al.t)} · ${A.esc(al.a)}</span>`).join('') + '</div>' : '<p class="hint">Pick up any record at work and tap <b>Buy for home</b>, or drop it in the staff box on the counter.</p>');
   h += `<h3>Around the room</h3><ul class="help"><li><b>Telly:</b> tap the grey console to switch on, then tap the screen to play Scrobble Showdown '96. Beat your high score for a bonus.</li><li><b>Record wall:</b> pick up any record you own and play it on your record player.</li><li><b>Posters:</b> tap a frame to change it. Hang your own pictures from the Posters panel.</li><li><b>Wish list:</b> the pinboard by the door. Buy upgrades with your wages and tips.</li></ul>`;
   el.innerHTML = h;
@@ -300,6 +307,7 @@ export function init(api) {
     if (A.playing && A.playing.platter === homePlatter) homeArm.rotation.y += (-.42 - homeArm.rotation.y) * Math.min(1, dt * 3); else homeArm.rotation.y += (0 - homeArm.rotation.y) * Math.min(1, dt * 3);
     if (A.areaOf(A.dolly.position.x) !== 'home') return;
     if (G.mode === 'reveal') { G.t -= dt; if (G.t <= 0) { if (G.right) nextPair(); else G.mode = 'over'; drawTV() } }
+    if (G.mode === 'q' && G.on) { G.tq -= dt; if (G.tq <= 0) { loseTV(true); drawTV() } else { G.tqd = (G.tqd || 0) - dt; if (G.tqd <= 0) { G.tqd = .2; drawTV() } } }
     tvBlinkT -= dt; if (tvBlinkT <= 0) { tvBlinkT = .5; G.blink++; if (G.mode === 'title' || G.mode === 'over') drawTV() }
     if (upg.lava) upg.lava.blobs.forEach((b, i) => { b.position.set(Math.sin(t * .7 + i) * .012, .14 + ((t * .05 + i * .33) % 1) * .2, Math.cos(t * .5 + i) * .012) });
     if (upg.disco) { upg.disco.b.rotation.y += dt * .8; upg.disco.l.position.set(16.75 + Math.cos(t) * 1.4, 1.5, -5 + Math.sin(t) * 1.4); upg.disco.l.color.setHSL((t * .1) % 1, 1, .6) }

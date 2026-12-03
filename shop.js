@@ -749,7 +749,7 @@ function frame(x,y,z,ry,w,h){const g=new THREE.Group();g.position.set(x,y,z);g.r
   const art=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:0x222222}));art.position.z=.017;g.add(art);FRAMES.push({art,w,h});return g}
 // above every wall rack, plus the listening room walls
 RACKSPOTS.slice(2).forEach(([x,z,ry])=>{if(Math.abs(x)<.1&&z<-8)return;const dz=Math.cos(ry)*-.2,dx=Math.sin(ry)*-.2;frame(x+dx,2.68,z+dz,ry,.5,.66)});
-frame(-2.3,1.6,-.04,Math.PI,.9,1.2);frame(-5.96,1.7,-1,Math.PI/2,.7,.95);
+frame(-2.3,1.75,-.04,Math.PI,.75,1.0);
 frame(7.1,1.7,-6.97,0,.6,.8);frame(9.9,1.7,-6.97,0,.6,.8);frame(10.97,1.6,-5.5,-Math.PI/2,.9,1.2);frame(10.97,1.6,-3.5,-Math.PI/2,.9,1.2);frame(7.6,1.6,-2.03,Math.PI,.8,1.05);frame(9.4,1.6,-2.03,Math.PI,.8,1.05);
 const sign=neon('SCROBBLE RECORDS',3.4,.85);sign.position.set(0,2.72,-8.97);scene.add(sign);
 const sign2=neon('LISTENING ROOM',1.6,.4);sign2.position.set(5.98,2.72,-4.5);sign2.rotation.y=-Math.PI/2;scene.add(sign2);
@@ -966,7 +966,7 @@ async function startMusic(al,song){
     if(!playing||playing.al!==al||(song&&playing.song!==song))return;
     if(!s2){drawNowPlaying(al,'No preview found. Play it in Spotify.');return}
     if(audio)audio.pause();
-    const mk=cors=>{const a=new Audio();if(cors)a.crossOrigin='anonymous';a.src=s2.previewUrl;a.loop=!preview;a.volume=QS.vol;return a};
+    const dj=playing&&playing.shuffle&&EXT.autoDJ&&EXT.autoDJ();const mk=cors=>{const a=new Audio();if(cors)a.crossOrigin='anonymous';a.src=s2.previewUrl;a.loop=!preview&&!dj;a.volume=QS.vol;if(dj)a.addEventListener('ended',()=>{if(playing&&playing.shuffle&&EXT.trackEnd)EXT.trackEnd()});return a};
     audio=mk(QS.spatial);try{await audio.play()}catch(e){audio=mk(false);await audio.play()}
     if(playing&&playing.platter)SFX.musicFrom(audio,playing.platter);
     const p0=playing;if(preview)setTimeout(()=>{if(playing===p0){stop();toast(`That was the 30-second listening post. Own “${al.t}” to hear all of it.`)}},30000);
@@ -1257,11 +1257,11 @@ const freeHand=()=>{const r=ctrls.find(s=>s.src&&s.src.handedness==='right');ret
 function spinRandom(){const pool=ALB.slice(0,120),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return toast('Free up a hand first');
   grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});
   takeOut(h,h,{full:true});const P=areaOf(dolly.position.x)==='home'&&EXT.decks[0]?EXT.decks[0]:platter;setTimeout(()=>place(h,P),350);toast(`Spinning “${al.t}” by ${al.a}`)}
-function shopShuffle(){
-  if(EXT.onShift&&!EXT.onShift()&&!QS.free)return toast('The shop shuffle is for when you’re on shift. At home, play records you own.');
-  const pool=ALL.filter(a=>!a.single&&a.n>=3),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return toast('Free up a hand first');
+function shopShuffle(auto){
+  if(EXT.onShift&&!EXT.onShift()&&!QS.free)return auto?null:toast('The shop shuffle is for when you’re on shift. At home, play records you own.');
+  const pool=ALL.filter(a=>!a.single&&a.n>=3),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return auto?null:toast('Free up a hand first');
   grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});
-  takeOut(h,h,{full:true});setTimeout(()=>{shuffleNext=true;place(h,platter)},350);toast(`Shop shuffle: “${al.t}” by ${al.a}`)}
+  takeOut(h,h,{full:true});setTimeout(()=>{shuffleNext=true;place(h,platter)},350);toast(`${auto?'Auto DJ':'Shop shuffle'}: “${al.t}” by ${al.a}`)}
 async function songStep(d){if(!playing)return toast('Nothing playing');
   if(playing.sp){SP.skip(d);return}
   const tr=playing.tracks||await albumOrder(playing.al);playing.tracks=tr;const ok=tr.filter(x=>x.previewUrl);if(ok.length<2)return toast('No other tracks to skip to');

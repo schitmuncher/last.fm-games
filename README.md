@@ -53,7 +53,7 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 
 Clock in at the chalkboard above the till (or the **Work** button) and run the shop. Customers walk in, queue at the counter and ask for records from your own library: a named album, anything by an artist, "the one with this song on it", a genre, "something like…" recommendations, 7-inch singles from The Stacks, the most obscure record you've got, and half-remembered records with clues (first letter, number of words, cover colour). Find it, pick it up and hand it over: tap the customer or **Give**, or in VR point the trigger at them or let go of the record next to them.
 
-- Four shifts that unlock as you go: Saturday morning, Weekday afternoon, Rainy Friday night and Record Store Day. Each one has more customers, shorter patience and better tips
+- Five shifts that unlock as you go: Saturday morning, Weekday afternoon, Throwback Night, Rainy Friday night and Record Store Day. Each one has more customers, shorter patience and better tips
 - Tips depend on how exact and how quick you are, with a streak bonus. Wrong records cost patience; three strikes and they walk out. **Another clue** and **Ask the till** help but cut the tip, and so does using Find
 - Customers are real low-poly characters from [100Avatars](https://github.com/ToxSam/open-source-avatars) by Polygonal Mind (CC0), matched to each type (`avatars.js`). They load from Arweave as glTF and walk with simple bone animation; if a model can't load, a blocky stand-in is used
 - Clocking in puts you behind the counter, which stands out from the wall with room to walk round behind it; customers queue in front
@@ -73,6 +73,13 @@ Clock in at the chalkboard above the till (or the **Work** button) and run the s
 - **Staff ranks** (Saturday Kid to Record Shop Legend) from XP, each with a perk; confetti for streaks and promotions
 - Albums start from track 1 unless you pick a song; next and previous follow the real album order
 
+- **Between customers**: tidy **returns** left on the counter and island (+£0.50 each, and a daily goal). Set three **Staff Picks** on the stand by the door: customers who share that taste tip 15% more, and some come in asking for them
+- **Tighter shifts**: less patience, and **Ask the till** works only twice a shift (three times on Saturdays); Find counts too. Queued customers show a small pill with their mood until they reach the front, where a ring on the floor marks the spot and glows green when the record in your hand is close enough to hand over
+- **Shop upgrades** on the board by the counter (also in the Work panel): Auto DJ (shop shuffle keeps playing), bargain bin, listening booth, coffee machine, window neon and a backroom annex for collectors. Each one shows up in the shop
+- **Reputation** grows with customers served: Scruffy Corner Shop, Local Word-of-Mouth, Cult Favourite, Nantwich Institution. The annex needs Cult Favourite
+- **Regulars** have a story: they come back wanting something deeper in their genre, then become **VIPs** who tip double
+- **Throwback Night** picks a random year from your history, and customers want what you were playing then
+
 ### The Stacks directory (stacks.js)
 
 A board at the Stacks entrance: tap a letter, then a second-letter tab (Ba, Be, Bl…) and an artist, and you're taken to the crate with their records, opened at the first one. Also a 7-inch singles button and a lucky dip. In VR it's in the quick menu under Go, and on screen as **Directory** in The Stacks.
@@ -83,7 +90,7 @@ Every sound is made in code, so there are no audio files to licence: the door be
 
 ### Your bedroom (home.js)
 
-A 90s bedroom across town (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays that pays a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers and four wallpapers. The room is built from simple shapes and canvas textures so it can be restyled later.
+A 90s bedroom across town (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays with a shrinking timer, a streak multiplier and double points for close calls, paying a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard (grouped into lighting, furniture, and walls and decor) on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers and four wallpapers. The room is built from simple shapes and canvas textures so it can be restyled later.
 
 ### Spotify
 
