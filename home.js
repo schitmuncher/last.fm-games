@@ -6,9 +6,9 @@
    - poster frames you can change by tapping them
    - upgrades from the catalogue pinboard, paid for with wages and tips from work.js
    Visuals are simple boxes and canvas textures on purpose, ready to be restyled. */
-import { C, save, money, addCash, listeners } from './work.js';
+import { C, save, money, addCash, listeners, hallOfFame, MILESTONES } from './work.js';
 
-let A, THREE;
+let A, THREE, cones = null, hof = null, hofT = 0;
 const X0 = 14, X1 = 19.5, Z0 = -7.5, Z1 = -2.5, HH = 2.6;
 const ARRIVE = [16.75, -3.3];
 
@@ -17,15 +17,15 @@ const ARRIVE = [16.75, -3.3];
    --------------------------------------------------------------- */
 const CATS = ['Lighting & atmosphere', 'Furniture & comfort'];
 const ITEMS = [
-  { id: 'stars', name: 'Glow-in-the-dark stars', price: 15, cat: 0 },
-  { id: 'lava', name: 'Lava lamp', price: 25, cat: 0 },
-  { id: 'fairy', name: 'Fairy lights', price: 35, cat: 0 },
-  { id: 'disco', name: 'Disco ball', price: 60, cat: 0 },
-  { id: 'neon', name: 'Neon name sign', price: 90, cat: 0 },
-  { id: 'rug', name: 'Retro rug', price: 30, cat: 1 },
-  { id: 'bean', name: 'Bean bag', price: 40, cat: 1 },
-  { id: 'fish', name: 'Fish tank', price: 120, cat: 1 },
-  { id: 'hifi', name: 'Big hi-fi speakers', price: 150, cat: 1 },
+  { id: 'stars', name: 'Glow-in-the-dark stars', price: 15, cat: 0, ico: '✨', desc: 'Glowing stars all over the ceiling' },
+  { id: 'lava', name: 'Lava lamp', price: 25, cat: 0, ico: '🫧', desc: 'A pink lava lamp on the sideboard' },
+  { id: 'fairy', name: 'Fairy lights', price: 35, cat: 0, ico: '💡', desc: 'Warm string lights round the room' },
+  { id: 'disco', name: 'Disco ball', price: 60, cat: 0, ico: '🪩', desc: 'A spinning mirror ball with coloured light' },
+  { id: 'neon', name: 'Neon name sign', price: 90, cat: 0, ico: '🔆', desc: 'Your name in neon over the bed' },
+  { id: 'rug', name: 'Retro rug', price: 30, cat: 1, ico: '🟣', desc: 'A big round retro rug' },
+  { id: 'bean', name: 'Bean bag', price: 40, cat: 1, ico: '🛋', desc: 'A squashy bean bag by the telly' },
+  { id: 'fish', name: 'Fish tank', price: 120, cat: 1, ico: '🐠', desc: 'A glowing fish tank in the corner' },
+  { id: 'hifi', name: 'Big hi-fi speakers', price: 150, cat: 1, ico: '🔊', desc: 'Floor-standing speakers that pulse with your records' },
 ];
 const WALLS = [
   { name: 'Memphis squiggles', price: 0 },
@@ -135,6 +135,9 @@ function buildRoom() {
   bx(1.28, .98, .03, std(0x6b4a2a), 16.75, 1.5, Z1 - .02);
   const cm = plane(1.2, .9, new THREE.MeshBasicMaterial({ map: ct }), 16.75, 1.5, Z1 - .04, Math.PI); cm.userData = { type: 'catalogue' }; A.pickables.push(cm);
   cork = { c: cc, t: ct };
+  // hall of fame on the front wall, by the door
+  const hc = document.createElement('canvas'); hc.width = 768; hc.height = 640; const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; hof = { c: hc, t: ht };
+  bx(.96, .82, .03, std(0xb08a2e, { metalness: .6, roughness: .35 }), 18.45, 1.55, Z1 - .02); const hm = plane(.9, .75, new THREE.MeshBasicMaterial({ map: ht }), 18.45, 1.55, Z1 - .04, Math.PI); hm.userData = { type: 'halloffame' }; A.pickables.push(hm);
   A.addContactShadow(18.95, .003, -6.45, 1.3, 2.3); A.addContactShadow(16.2, .003, -7.2, 1.4, .7); A.addContactShadow(X0 + .3, .003, -5.8, .7, 2.8);
 }
 
@@ -164,7 +167,7 @@ function buildUpgrades() {
   if (owned('fish') && !upg.fish) { bx(.5, .7, .4, std(0x2a2a2e), 14.4, .35, -2.95); const tank = new THREE.Mesh(new THREE.BoxGeometry(.48, .34, .36), new THREE.MeshStandardMaterial({ color: 0x3fa9f5, transparent: true, opacity: .35, roughness: .1 })); tank.position.set(14.4, .88, -2.95); A.scene.add(tank);
     const l = new THREE.PointLight(0x3fa9f5, .8, 1.8, 2); l.position.set(14.4, 1.1, -2.95); S.add(l);
     for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(.018, .05, 6), glowM([0xff8c1a, 0xffd23f, 0xff4f9a][k % 3])); f.rotation.z = Math.PI / 2; S.add(f); fish.push({ f, r: .07 + Math.random() * .1, sp: .6 + Math.random(), ph: Math.random() * 6, y: .8 + Math.random() * .14 }) } upg.fish = tank }
-  if (owned('hifi') && !upg.hifi) { [-7.25, -4.25].forEach(z => { bx(.36, 1.0, .34, std(0x161616, { roughness: .5 }), X0 + .25, .5, z);[.72, .35].forEach((y, k) => { const c = new THREE.Mesh(new THREE.CircleGeometry(k ? .12 : .07, 24), std(0x333333, { metalness: .4 })); c.position.set(X0 + .431, y, z); c.rotation.y = Math.PI / 2; A.scene.add(c) }) }); upg.hifi = true }
+  if (owned('hifi') && !upg.hifi) { [-7.25, -4.25].forEach(z => { bx(.36, 1.0, .34, std(0x161616, { roughness: .5 }), X0 + .25, .5, z);[.72, .35].forEach((y, k) => { const c = new THREE.Mesh(new THREE.CircleGeometry(k ? .12 : .07, 24), std(0x333333, { metalness: .4 })); c.position.set(X0 + .431, y, z); c.rotation.y = Math.PI / 2; A.scene.add(c); (cones = cones || []).push(c) }) }); upg.hifi = true }
 }
 
 /* ---------------------------------------------------------------
@@ -252,7 +255,7 @@ function drawCork() {
   const all = [...ITEMS.map(i => ({ ...i, kind: 'item' })), ...WALLS.map((w, i) => ({ id: 'wall' + i, name: 'Wallpaper: ' + w.name, price: w.price, kind: 'wall', i }))];
   all.forEach((it, k) => { const col = k % 2, row = k >> 1, x0 = 40 + col * 482, y0 = 124 + row * 90, have = it.kind === 'item' ? owned(it.id) : (it.price === 0 || C.items[it.id]), cur = it.kind === 'wall' && C.room.wall === it.i;
     x.save(); x.translate(x0 + 225, y0 + 40); x.rotate(((k * 37) % 7 - 3) * .006); x.fillStyle = cur ? '#ffd23f' : have ? '#d9f2df' : '#fffdf5'; x.fillRect(-225, -38, 450, 78);
-    x.fillStyle = '#d0141b'; x.beginPath(); x.arc(0, -34, 7, 0, 6.3); x.fill(); x.fillStyle = '#170707'; x.textAlign = 'left'; x.font = '800 24px Archivo,sans-serif'; x.fillText(it.name, -210, -2, 300); x.font = '700 15px Archivo,sans-serif'; x.fillStyle = ['#b5401f', '#1d6b5a', '#6a4c93'][it.kind === 'wall' ? 2 : it.cat]; x.fillText((it.kind === 'wall' ? 'WALLS & DECOR' : CATS[it.cat].toUpperCase()), -210, 26); x.fillStyle = '#170707';
+    x.fillStyle = '#d0141b'; x.beginPath(); x.arc(0, -34, 7, 0, 6.3); x.fill(); x.fillStyle = '#170707'; x.textAlign = 'left'; x.font = '800 24px Archivo,sans-serif'; x.fillText((it.ico ? it.ico + ' ' : '') + it.name, -210, -2, 300); x.font = '700 15px Archivo,sans-serif'; x.fillStyle = ['#b5401f', '#1d6b5a', '#6a4c93'][it.kind === 'wall' ? 2 : it.cat]; x.fillText((it.kind === 'wall' ? 'WALLS & DECOR' : CATS[it.cat].toUpperCase()), -210, 26); x.fillStyle = '#170707';
     x.font = '22px "Archivo Black",sans-serif'; x.textAlign = 'right'; x.fillText(it.kind === 'wall' ? (cur ? 'ON' : have ? 'USE' : money(it.price)) : have ? 'OWNED ✓' : money(it.price), 212, 24); x.restore();
     corkRows.push([x0, y0, x0 + 450, y0 + 80, () => it.kind === 'item' ? (have ? A.toast(`You've already got the ${it.name.toLowerCase()}`) : buyItem(it.id)) : chooseWall(it.i)]) });
   cork.t.needsUpdate = true;
@@ -260,13 +263,22 @@ function drawCork() {
 export function renderHomePanel() {
   const el = document.getElementById('hbody'); if (!el) return;
   let h = `<p class="hint">Wallet <b>${money(C.cash)}</b> · ${C.owned.length} records on your wall · TV high score ${C.tvHi}</p>`;
-  ITEMS.forEach((it, i) => { if (i === 0 || ITEMS[i - 1].cat !== it.cat) h += `<h3>${CATS[it.cat]}</h3>`; h += `<div class="shelf"><div class="hd"><span>${A.esc(it.name)}</span>${owned(it.id) ? '<span class="hint">Owned ✓</span>' : `<button class="b y" data-h="i:${it.id}">${money(it.price)}</button>`}</div></div>` });
+  ITEMS.forEach((it, i) => { if (i === 0 || ITEMS[i - 1].cat !== it.cat) h += `<h3>${CATS[it.cat]}</h3>`; h += `<div class="shelf"><div class="hd"><span>${it.ico} ${A.esc(it.name)}</span>${owned(it.id) ? '<span class="hint">Owned ✓</span>' : `<button class="b y" data-h="i:${it.id}">${money(it.price)}</button>`}</div></div>` });
   h += '<h3>Walls & decor</h3><div class="chips">' + WALLS.map((w, i) => `<button class="chip" data-h="w:${i}" style="${C.room.wall === i ? 'background:#ffd23f;color:#170707' : ''}">${A.esc(w.name)}${w.price && !C.items['wall' + i] ? ' · ' + money(w.price) : ''}</button>`).join('') + '</div>';
   const list = ownedAlbums(); h += `<h3>Your records</h3>` + (list.length ? '<div class="chips">' + list.map(al => `<span class="chip">${A.esc(al.t)} · ${A.esc(al.a)}</span>`).join('') + '</div>' : '<p class="hint">Pick up any record at work and tap <b>Buy for home</b>, or drop it in the staff box on the counter.</p>');
   h += `<h3>Around the room</h3><ul class="help"><li><b>Telly:</b> tap the grey console to switch on, then tap the screen to play Scrobble Showdown '96. Beat your high score for a bonus.</li><li><b>Record wall:</b> pick up any record you own and play it on your record player.</li><li><b>Posters:</b> tap a frame to change it. Hang your own pictures from the Posters panel.</li><li><b>Wish list:</b> the pinboard by the door. Buy upgrades with your wages and tips.</li></ul>`;
   el.innerHTML = h;
 }
-function refresh() { drawCork(); renderHomePanel(); }
+function drawHof() { if (!hof) return; const x = hof.c.getContext('2d'), W = 768, H = 640, f = hallOfFame();
+  x.fillStyle = '#1b1430'; x.fillRect(0, 0, W, H); x.strokeStyle = '#ffd23f'; x.lineWidth = 6; x.strokeRect(14, 14, W - 28, H - 28);
+  x.fillStyle = '#ffd23f'; x.font = '52px "Permanent Marker",cursive'; x.textAlign = 'center'; x.fillText('HALL OF FAME', W / 2, 74);
+  x.fillStyle = '#9fd8c4'; x.font = '24px Archivo,sans-serif'; x.fillText(`${f.rank} · ${f.rep} · best shift ${money(f.best)}`, W / 2, 112, W - 60);
+  x.textAlign = 'left'; let y = 160; const line = (t, col = '#f2efe6', sz = 24) => { x.fillStyle = col; x.font = `${sz}px Archivo,sans-serif`; x.fillText(t, 40, y, W - 80); y += sz + 10 };
+  line(`VIP regulars: ${f.vips.length ? f.vips.join(', ') : 'none yet'}`, '#ffb3d1'); line(`Signed records: ${f.signed.length ? f.signed.slice(0, 3).join(' · ') + (f.signed.length > 3 ? ' …' : '') : 'none yet'}`, '#ffe08a');
+  y += 6; x.fillStyle = '#ffd23f'; x.font = '30px "Permanent Marker",cursive'; x.fillText('Milestones', 40, y); y += 38;
+  MILESTONES.forEach(([t, fn]) => { const [a, b] = fn(); line(`${a >= b ? '🏆' : '○'} ${t}  ${Math.min(a, b)}/${b}`, a >= b ? '#5bd17a' : '#c9c4b5', 21) });
+  hof.t.needsUpdate = true }
+function refresh() { drawCork(); renderHomePanel(); drawHof() }
 
 /* ---------------------------------------------------------------
    MOVING AROUND
@@ -286,13 +298,14 @@ export function goHome() { A.openPanel(null); A.teleport(ARRIVE[0], ARRIVE[1], 0
 let tvBlinkT = 0, fairyF = -1;
 export function init(api) {
   A = api; THREE = api.THREE;
-  buildRoom(); buildUpgrades(); renderWall(); drawTV(); drawCork(); renderHomePanel();
+  buildRoom(); buildUpgrades(); renderWall(); drawTV(); drawCork(); renderHomePanel(); drawHof();
   const E = A.EXT;
   E.goHome = goHome;
   E.walk.push(walk);
   E.pads.push(pad => { pad(1.7, -1.1, 'Go home', goHome); pad(17.6, -3.05, 'Back to work', A.goShop) });
   E.slotFor.push(al => A.areaOf(A.dolly.position.x) === 'home' ? wallSlots.find(m => m.userData.album === al) || null : null);
   E.rerender.push(al => { if (C.owned.includes(al.key)) renderWall() });
+  E.pick.halloffame = () => { drawHof(); A.toast(`Hall of Fame: ${hallOfFame().done.length} of ${MILESTONES.length} milestones`) };
   E.pick.tv = (h, hit) => tvPress(hit.uv && hit.uv.x > .5 ? 1 : 0);
   E.pick.console = () => togglePower();
   E.pick.homepage = (h, hit) => { const pages = Math.max(1, Math.ceil(ownedAlbums().length / 18)); wallPage = (wallPage + hit.object.userData.dir + pages) % pages; renderWall() };
@@ -305,7 +318,10 @@ export function init(api) {
   E.tick.push((dt, now) => {
     const t = now / 1000;
     if (A.playing && A.playing.platter === homePlatter) homeArm.rotation.y += (-.42 - homeArm.rotation.y) * Math.min(1, dt * 3); else homeArm.rotation.y += (0 - homeArm.rotation.y) * Math.min(1, dt * 3);
+    if (A.playing && A.playing.platter === homePlatter && !A.playing.preview && C.owned.includes(A.playing.al.key) && !C.spun.includes(A.playing.al.key)) { C.spun.push(A.playing.al.key); save(); A.toast(`First spin of “${A.playing.al.t}” at home!`) }
     if (A.areaOf(A.dolly.position.x) !== 'home') return;
+    hofT -= dt; if (hofT <= 0) { hofT = 5; drawHof() }
+    if (cones) { const on = A.playing && A.playing.platter === homePlatter, k = on ? 1 + Math.max(0, Math.sin(t * 13.5)) * .12 : 1; cones.forEach(c => c.scale.setScalar(k)) }
     if (G.mode === 'reveal') { G.t -= dt; if (G.t <= 0) { if (G.right) nextPair(); else G.mode = 'over'; drawTV() } }
     if (G.mode === 'q' && G.on) { G.tq -= dt; if (G.tq <= 0) { loseTV(true); drawTV() } else { G.tqd = (G.tqd || 0) - dt; if (G.tqd <= 0) { G.tqd = .2; drawTV() } } }
     tvBlinkT -= dt; if (tvBlinkT <= 0) { tvBlinkT = .5; G.blink++; if (G.mode === 'title' || G.mode === 'over') drawTV() }

@@ -548,8 +548,8 @@ function makeRack(x,z,ry){
     const m=new THREE.Mesh(SLEEVE,mats);m.position.set(COLX[k%COLS],ROWY[k/COLS|0],-.11);m.rotation.x=-.13;m.castShadow=true;m.userData={type:'record',rack:r,k};g.add(m);pickables.push(m);r.slots.push(m)}
   racks.push(r);return r;
 }
-// placement: island faces first (custom shelves), then the back wall from the middle outwards, then the side and front walls
-const RACKSPOTS=[[-2.68,-2.4,Math.PI/2],[-2.92,-2.4,-Math.PI/2],[0,-8.72,0],[-2.2,-8.72,0],[2.2,-8.72,0],[-4.4,-8.72,0],[4.4,-8.72,0],
+// placement: the back wall from the middle outwards, then the side and front walls
+const RACKSPOTS=[[0,-8.72,0],[-2.2,-8.72,0],[2.2,-8.72,0],[-4.4,-8.72,0],[4.4,-8.72,0],
   [-5.72,-7.4,Math.PI/2],[5.72,-7.7,-Math.PI/2],[5.72,-1.6,-Math.PI/2],[2.2,-.28,Math.PI],[4.4,-.28,Math.PI]];
 RACKSPOTS.forEach(p=>makeRack(...p));
 (()=>{
@@ -561,7 +561,6 @@ RACKSPOTS.forEach(p=>makeRack(...p));
   dM.instanceMatrix.needsUpdate=wM.instanceMatrix.needsUpdate=bM.instanceMatrix.needsUpdate=true;
   scene.add(dM,wM,bM);
 })();
-box(.3,1.65,.3,M.woodDark,-2.8,1.38,-2.4).castShadow=true;
 
 function drawSign(r){
   const c=r.sc,x=c.getContext('2d'),pages=Math.max(1,Math.ceil(r.list.length/PER));
@@ -579,8 +578,7 @@ function renderRack(r){
 }
 function relayout(){
   const lists=[];
-  SHELVES.slice(0,2).forEach(s=>lists.push({name:s.name,sub:'your shelf',list:s.keys.map(k=>byKey.get(k)).filter(Boolean)}));
-  while(lists.length<2)lists.push({name:'Your next shelf',sub:'make one in Shelves',list:[]});
+  SHELVES.slice(0,2).filter(s=>s.keys.length).forEach(s=>lists.push({name:s.name,sub:'your shelf',list:s.keys.map(k=>byKey.get(k)).filter(Boolean)}));
   lists.push({name:'Your top 18',sub:'staff picks',list:ALB.slice(0,18)});
   const g=new Map(),unk=[];ALB.forEach(al=>{const b=genreOf(al);if(!b)unk.push(al);else{if(!g.has(b))g.set(b,[]);g.get(b).push(al)}});
   let gl=[...g].sort((a,b)=>(a[0]==='Everything else')-(b[0]==='Everything else')||b[1].length-a[1].length);
@@ -605,6 +603,7 @@ function relayout(){
 const rug=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),new THREE.MeshLambertMaterial({map:rugTex}));rug.rotation.x=-Math.PI/2;rug.position.set(8.5,.005,-4.6);scene.add(rug);
 TXL.load('textures/room-rug.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;rug.material.map=t;rug.material.needsUpdate=true});
 box(1.6,.9,.5,M.woodDark,8.5,.45,-6.6);box(1.62,.03,.52,M.wood,8.5,.915,-6.6);
+const QUEUE=[],qSleeves=[];
 const deck=new THREE.Group();deck.position.set(8.5,.93,-6.55);scene.add(deck);
 box(.52,.08,.4,new THREE.MeshPhongMaterial({color:0x2a1a12,shininess:60}),0,.04,0,deck);
 const platter=new THREE.Group();platter.position.set(-.06,.09,0);deck.add(platter);
@@ -614,6 +613,7 @@ box(.006,.03,.006,M.metal,0,.02,0,platter);
 const arm=new THREE.Group();arm.position.set(.19,.1,-.13);deck.add(arm);
 const armBar=box(.012,.012,.25,M.metal,0,.02,.12,arm);box(.03,.012,.04,M.black,0,.015,.25,arm);
 const pivot=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.04,16),M.metal);pivot.position.y=.01;arm.add(pivot);
+[0,1,2].forEach(i=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.26,.26),new THREE.MeshBasicMaterial({color:0xffffff}));m.position.set(9.05,1.08+i*.004,-6.72+i*.05);m.rotation.x=-.18;m.visible=false;scene.add(m);qSleeves.push(m)});
 const deckHit=new THREE.Mesh(new THREE.BoxGeometry(.7,.45,.6),new THREE.MeshBasicMaterial({visible:false}));deckHit.position.set(0,.15,.05);deckHit.userData={type:'deck'};deck.add(deckHit);pickables.push(deckHit);
 function speaker(x){const s=new THREE.Group();s.position.set(x,0,-6.6);scene.add(s);box(.42,1.05,.36,M.black,0,.525,0,s);
   [[.75,.12],[.38,.07]].forEach(([y,r])=>{const c=new THREE.Mesh(new THREE.CircleGeometry(r,32),new THREE.MeshPhongMaterial({color:0x2b2b2b,shininess:30}));c.position.set(0,y,.181);s.add(c)})}
@@ -724,7 +724,7 @@ function renderCrate(c){
 }
 function setFront(c){const m=c.front.material[4];if(c.f<0)return;const al=c.list[c.f];
   if(c.near||al.single){m.map=tex(al);m.color.set(0xffffff);wantCover(al)}else{m.map=null;_col.setHSL(hueOf(al.t+al.a)/360,.4,.38);m.color.copy(_col)}m.needsUpdate=true}
-function flip(c,dir){SFX.play('flip',{obj:c.front,vol:.5,rate:.9+Math.random()*.3});const L=c.list.length;let i=c.idx+dir;if(i<0||i>=L){toast(dir>0?'That’s the back of the crate':'That’s the front of the crate');return}
+function flip(c,dir){SFX.play('flip',{obj:c.front,vol:.5,rate:.9+Math.random()*.3});hands.forEach(h=>buzz(h,.18,14));const L=c.list.length;let i=c.idx+dir;if(i<0||i>=L){toast(dir>0?'That’s the back of the crate':'That’s the front of the crate');return}
   c.idx=i;c.anim=.16;c.dir=dir;renderCrate(c);const nx=c.list[c.f+1];if(nx&&c.near)wantCover(nx);if(focusCrate===c)ui()}
 function sliceColour(al,bm){const c=crateOf.get(al.key);if(!c)return;if(COLOURS[al.key]){const v=COLOURS[al.key];_col.setRGB(v[0]/255,v[1]/255,v[2]/255,THREE.SRGBColorSpace);sliceMesh.setColorAt(c.crate.start+c.i,_col);sliceMesh.instanceColor.needsUpdate=true;return}const k=document.createElement('canvas');k.width=k.height=4;const x=k.getContext('2d');x.drawImage(bm,0,0,4,4);const d=x.getImageData(0,0,4,4).data;let r=0,g=0,b=0;for(let i=0;i<64;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}
   _col.setRGB(r/16/255,g/16/255,b/16/255,THREE.SRGBColorSpace);sliceMesh.setColorAt(c.crate.start+c.i,_col);sliceMesh.instanceColor.needsUpdate=true}
@@ -819,7 +819,7 @@ function makeRecord(al){
   disc.userData={album:al};g.add(disc);g.userData.sleeve=sleeve;g.userData.disc=disc;return g;
 }
 /* ---------- tweens in world space ---------- */
-const tweens=[],tasks=[]; /* tasks: per-frame functions that return true when finished */const _p=new THREE.Vector3(),_q=new THREE.Quaternion(),_s=new THREE.Vector3();
+const tweens=[],tasks=[],deckRings=new Map(); /* tasks: per-frame functions that return true when finished */const _p=new THREE.Vector3(),_q=new THREE.Quaternion(),_s=new THREE.Vector3();
 function fly(obj,target,dur,done){scene.attach(obj);const t={obj,p0:obj.position.clone(),q0:obj.quaternion.clone(),target,t:0,dur,done};tweens.push(t);return t}
 function stepTweens(dt){for(let i=tweens.length-1;i>=0;i--){const t=tweens[i];t.t+=dt;const k=Math.min(1,t.t/t.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const [tp,tq]=t.target();
   t.obj.position.lerpVectors(t.p0,tp,e);t.obj.quaternion.slerpQuaternions(t.q0,tq,e);if(k>=1){tweens.splice(i,1);t.done&&t.done()}}}
@@ -936,6 +936,11 @@ function place(h,P){
   fly(obj,worldOf(P,new THREE.Vector3(0,.017,0),flat),.6,()=>{P.attach(obj);if(P===platter)armTarget=-.42;SFX.play('needle',{obj:P,vol:.8});if(playing&&playing.obj===obj)playing.crackle=SFX.play('crackle',{obj:P,vol:.25,loop:true});startMusic(al,song)});
   drawNowPlaying(al,full?'Dropping the needle…':'Listening post: 30-second preview');if(!full)toast(`Listening post: a 30-second taste. Buy it from the staff box to hear the whole record${EXT.price?' ('+EXT.price(al)+')':''}.`);ui();
 }
+/* tap the spinning record: outer edge = track 1, towards the label = later tracks, the label itself stops it */
+async function needleDrop(P,point){if(!playing)return;if(!point||playing.platter!==P)return stop();const c=P.getWorldPosition(new THREE.Vector3()),r=Math.hypot(point.x-c.x,point.z-c.z);
+  if(r>.16||r<.05)return stop();if(playing.sp){toast('Needle drops work on previews; Spotify plays the whole album');return}
+  const tr=playing.tracks||await albumOrder(playing.al);if(!playing)return;playing.tracks=tr;const ok=tr.filter(x=>x.previewUrl);if(!ok.length)return toast('No track list for this one');
+  const k=Math.min(ok.length-1,Math.floor((.16-r)/.11*ok.length));SFX.play('needle',{obj:P,vol:.7});hands.forEach(h=>buzz(h,.3,30));toast(`Needle drop: track ${k+1}, “${ok[k].trackName}”`);playSong(ok[k].trackName)}
 function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
 let armTarget=0;
 const firstSong=al=>al.songs&&al.songs[0]?al.songs[0][0]:al.t;
@@ -966,10 +971,10 @@ async function startMusic(al,song){
     if(!playing||playing.al!==al||(song&&playing.song!==song))return;
     if(!s2){drawNowPlaying(al,'No preview found. Play it in Spotify.');return}
     if(audio)audio.pause();
-    const dj=playing&&playing.shuffle&&EXT.autoDJ&&EXT.autoDJ();const mk=cors=>{const a=new Audio();if(cors)a.crossOrigin='anonymous';a.src=s2.previewUrl;a.loop=!preview&&!dj;a.volume=QS.vol;if(dj)a.addEventListener('ended',()=>{if(playing&&playing.shuffle&&EXT.trackEnd)EXT.trackEnd()});return a};
+    const dj=playing&&playing.shuffle&&EXT.autoDJ&&EXT.autoDJ();const mk=cors=>{const a=new Audio();if(cors)a.crossOrigin='anonymous';a.src=s2.previewUrl;a.preservesPitch=false;a.loop=!preview&&!dj&&!QUEUE.length;a.volume=QS.vol;a.addEventListener('ended',()=>{if(a._xf)return;if(QUEUE.length&&playQueued())return;if(dj&&playing&&playing.shuffle&&EXT.trackEnd)EXT.trackEnd()});return a};
     audio=mk(QS.spatial);try{await audio.play()}catch(e){audio=mk(false);await audio.play()}
     if(playing&&playing.platter)SFX.musicFrom(audio,playing.platter);
-    const p0=playing;if(preview)setTimeout(()=>{if(playing===p0){stop();toast(`That was the 30-second listening post. Own “${al.t}” to hear all of it.`)}},30000);
+    const p0=playing;if(preview)setTimeout(()=>{if(playing===p0){if(QUEUE.length&&playQueued())return;stop();toast(`That was the 30-second listening post. Own “${al.t}” to hear all of it.`)}},30000);
     drawNowPlaying(al,preview?`Listening post (30s): “${s2.trackName}”`:`Preview: “${s2.trackName}”`);
   }catch(e){if(playing&&playing.al===al)drawNowPlaying(al,'Preview unavailable here. Play it in Spotify.')}
 }
@@ -1009,7 +1014,7 @@ function act(h,hit,point){
   }
   if(u.type==='crate')return flip(u.crate,1);
   if(u.type==='record'&&hit.object.visible)return grab(h,hit.object);
-  if(u.type==='deck'&&playing)return stop();
+  if(u.type==='deck'&&playing)return needleDrop(u.platter||platter,point);
   if(u.type==='floor')return go(point);
 }
 const _dp=new THREE.Vector3();
@@ -1019,7 +1024,7 @@ function nearDeck(h){return deckDist(h)<.42}
 /* =========================================================
    MOVEMENT
    ========================================================= */
-const BLOCK=[[-3.45,-2.15,-3.75,-1.05],[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.55,-3.65,-2.45,-1.45]];
+const BLOCK=[[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.55,-3.65,-2.45,-1.45]];
 function walkable(x,z){
   if(EXT.block.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))return false;
   if(EXT.walk.some(f=>f(x,z)))return true;
@@ -1065,7 +1070,8 @@ function stepWalk(dt){
 }
 const keys=new Set();addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys.add(e.key.toLowerCase())});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 function stepKeys(dt){let f=0,s=0;if(keys.has('w')||keys.has('arrowup'))f++;if(keys.has('s')||keys.has('arrowdown'))f--;if(keys.has('a'))s--;if(keys.has('d'))s++;if(keys.has('arrowleft'))yaw+=dt*1.8;if(keys.has('arrowright'))yaw-=dt*1.8;
-  if(f||s){path=[];move(f,s,2.4*dt,yaw)}}
+  if(f||s){path=[];move(f,s,2.4*dt*moveX(),yaw)}}
+const moveX=()=>(EXT.moveX?EXT.moveX():1)*(areaOf(dolly.position.x)==='hall'?1.3:1);
 function move(f,s,dist,dir){const fx=-Math.sin(dir),fz=-Math.cos(dir),nx=dolly.position.x+(fx*f+Math.cos(dir)*s)*dist,nz=dolly.position.z+(fz*f-Math.sin(dir)*s)*dist;
   if(walkable(nx,nz))dolly.position.set(nx,0,nz);else if(walkable(nx,dolly.position.z))dolly.position.x=nx;else if(walkable(dolly.position.x,nz))dolly.position.z=nz}
 
@@ -1159,7 +1165,7 @@ function onTrigger(st){
   if(u.type==='crate')return flip(u.crate,1);
   const nr=nearRecord(st);if(nr)return grab(h,nr,{sticky:true,near:true});
   if(u.type==='record'&&hit.object.visible)return grab(h,hit.object,{sticky:true});
-  if(u.type==='deck'&&playing)return stop();
+  if(u.type==='deck'&&playing)return needleDrop(u.platter||platter,hit&&hit.point);
   if(u.type==='floor')return say(st,'Push the right stick forward to jump');
 }
 function onGripDown(st){
@@ -1170,10 +1176,11 @@ function onGripDown(st){
   if(oh&&oh.kind==='disc'&&!h.held){o.h.anchor.getWorldPosition(_p);st.reach.getWorldPosition(_gp);if(_p.distanceTo(_gp)<.2){const H=oh;o.h.held=null;h.held={...H,sticky:false};h.home=o.h.home;h.homeQ=o.h.homeQ;h.anchor.attach(H.obj);fly(H.obj,worldOf(h.anchor),.12,()=>{h.anchor.attach(H.obj);H.obj.position.set(0,0,0);H.obj.quaternion.identity()});buzz(h,.3,30);return}}
   const nr=nearRecord(st);if(nr)return grab(h,nr,{sticky:false,near:true});
   const hit=ctrlHit(st),u=hit?hit.object.userData:{};
+  if(playing&&audio&&!h.held){const P=playing.platter;h.anchor.getWorldPosition(_p);const pp=P.getWorldPosition(new THREE.Vector3());if(_p.distanceTo(pp)<.3||(u.type==='deck'&&(u.platter||platter)===P)){st.scratch={P,last:Math.atan2(_p.x-pp.x,_p.z-pp.z),t:0};say(st,'Scratch! Move your hand round the record');return}}
   if(u.type==='record'&&hit.object.visible)return grab(h,hit.object,{sticky:false});
   if(u.type==='crate')return flip(u.crate,-1);
 }
-function onGripUp(st){const h=st.h;if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
+function onGripUp(st){const h=st.h;if(st.scratch){st.scratch=null;if(audio)audio.playbackRate=1;return}if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
 function hintFor(st){
   if(st.sayT>performance.now())return [st.sayText];
   if(!st.h.held&&st.flashT>performance.now())return ['Trigger ✓'];
@@ -1192,6 +1199,8 @@ function stepVR(dt,now){
   let hov=null,anyDisc=false,closest=9;
   ctrls.forEach(st=>{if(!st.src){drawHint(st,[]);return}
     const hit=ctrlHit(st);st.line.scale.z=hit?hit.distance:5;st.dot.visible=!!hit&&!st.aim;if(hit)st.dot.position.copy(hit.point);
+    if(st.scratch&&audio){const pp=st.scratch.P.getWorldPosition(_dp);st.h.anchor.getWorldPosition(_p);const a=Math.atan2(_p.x-pp.x,_p.z-pp.z);let d=a-st.scratch.last;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;st.scratch.last=a;
+      const rate=Math.max(.25,Math.min(2.6,1-d/Math.max(dt,.001)*.35));audio.playbackRate+=(rate-audio.playbackRate)*.5;st.scratch.t-=dt;if(Math.abs(d)>.05&&st.scratch.t<=0){st.scratch.t=.09;SFX.play('flip',{obj:st.scratch.P,vol:.35,rate:.5+Math.abs(d)*4});buzz(st.h,.4,15)}}
     st.line.visible=!st.aim;
     // what this hand is pointing at or touching
     let cand=null;if(!st.h.held){cand=nearRecord(st)||(hit&&hit.object.userData.type==='record'&&hit.object.visible?hit.object:null)}
@@ -1200,7 +1209,7 @@ function stepVR(dt,now){
     if(st.h.held&&st.h.held.kind==='disc'){anyDisc=true;const d=deckDist(st.h);closest=Math.min(closest,d);const n=d<.42;if(n&&!st.nearPrev)buzz(st.h,.5,60);st.nearPrev=n}else st.nearPrev=false;
     const gp=st.src.gamepad;if(gp){
       const ax=gp.axes,x=ax[2]||0,y=ax[3]||0;
-      if(st.src.handedness==='left'){if(Math.hypot(x,y)>.15){camera.getWorldDirection(_hd);const dir=Math.atan2(-_hd.x,-_hd.z);move(-y,x,2.2*dt,dir)}}
+      if(st.src.handedness==='left'){if(Math.hypot(x,y)>.15){camera.getWorldDirection(_hd);const dir=Math.atan2(-_hd.x,-_hd.z);move(-y,x,2.2*dt*moveX(),dir)}}
       else{
         if(y<-.65){st.aim=true;st.land=aimArc(st)}
         else if(st.aim&&y>-.35){st.aim=false;arc.visible=false;tring.visible=false;if(st.land){teleportTo(st.land);buzz(st.h,.3,30)}}
@@ -1257,6 +1266,19 @@ const freeHand=()=>{const r=ctrls.find(s=>s.src&&s.src.handedness==='right');ret
 function spinRandom(){const pool=ALB.slice(0,120),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return toast('Free up a hand first');
   grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});
   takeOut(h,h,{full:true});const P=areaOf(dolly.position.x)==='home'&&EXT.decks[0]?EXT.decks[0]:platter;setTimeout(()=>place(h,P),350);toast(`Spinning “${al.t}” by ${al.a}`)}
+function grabAlbum(h,al){if(!al||!h||h.held)return false;grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});return true}
+/* records queued up next to the turntable: when one ends, the next one crossfades in */
+function drawQueue(){qSleeves.forEach((m,i)=>{const al=QUEUE[i];m.visible=!!al;if(al){m.material.map=tex(al);m.material.needsUpdate=true;wantCover(al)}})}
+function queueNext(h){if(!h||!h.held)return toast('Hold a record to queue it up next');if(QUEUE.length>=3)return toast('The queue is full (3 records)');const al=h.held.al;QUEUE.push(al);putBack(h);drawQueue();
+  if(audio&&!playing?.preview)audio.loop=false;SFX.play('flip',{obj:platter,vol:.5});toast(`Queued “${al.t}” (${QUEUE.length} of 3). It crossfades in when the current record ends.`);ui()}
+function fadeOut(a,sec){const v0=a.volume;let t=0;tasks.push(dt=>{t+=dt;a.volume=Math.max(0,v0*(1-t/sec));if(t>=sec){a.pause();return true}return false})}
+function playQueued(){if(!QUEUE.length)return false;const h=freeHand();if(h.held)return false;const al=QUEUE.shift();drawQueue();
+  const P=playing?playing.platter:platter;if(audio){const old=audio;audio=null;fadeOut(old,2.5)}
+  grabAlbum(h,al);takeOut(h,h,{full:true});setTimeout(()=>place(h,P),350);toast(`Up next: “${al.t}” by ${al.a}`);return true}
+tasks.push(()=>{[platter,...EXT.decks].forEach(P=>{let r=deckRings.get(P);if(!r){r=new THREE.Mesh(new THREE.RingGeometry(.158,.19,48),new THREE.MeshBasicMaterial({color:0x5bd17a,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));r.rotation.x=-Math.PI/2;r.position.y=.006;P.add(r);deckRings.set(P,r)}
+  const pp=P.getWorldPosition(_dp),near=hands.some(h=>h.held&&h.held.kind==='disc'&&h.anchor.getWorldPosition(_p).distanceTo(pp)<.45);r.material.opacity+=((near?.55+.3*Math.sin(performance.now()/110):0)-r.material.opacity)*.25});return false});
+// crossfade: start the next queued record 2.5s before the current preview ends
+tasks.push(()=>{if(QUEUE.length&&audio&&playing&&!playing.sp&&audio.duration&&audio.currentTime>audio.duration-2.5&&!audio._xf){audio._xf=true;playQueued()}return false});
 function shopShuffle(auto){
   if(EXT.onShift&&!EXT.onShift()&&!QS.free)return auto?null:toast('The shop shuffle is for when you’re on shift. At home, play records you own.');
   const pool=ALL.filter(a=>!a.single&&a.n>=3),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return auto?null:toast('Free up a hand first');
@@ -1280,6 +1302,7 @@ function quickItems(){
     ['Stop',np,()=>stop(),1],['Next song',playing?'skip':'',()=>songStep(1),1],['Previous song','',()=>songStep(-1),1],
     ['Shop shuffle','random record (at work)',shopShuffle],['Preview volume',Math.round(QS.vol*100)+'%',()=>{QS.vol=QS.vol>=1?.25:Math.min(1,QS.vol+.25);if(audio)audio.volume=QS.vol;saveQS()},1],
     ['Put it all back','empty both hands',()=>{hands.forEach(h=>h.held&&putBack(h))},1],
+    ['Queue next',`${QUEUE.length}/3 · record in hand`,()=>queueNext(hands.find(x=>x.held)),1],['Price tag','record in hand',()=>{const h=hands.find(x=>x.held);if(h&&window.WORK)window.WORK.tagHeld(h);else toast('Hold a record first')},1],
     ['Add to My picks',hands.some(h=>h.held)?'record in hand':'hold a record',()=>{const h=hands.find(x=>x.held);if(h)addToShelf(h.held.al);else toast('Hold a record first')},1],
     ['Spotify',SP.connected()?'connected':'not connected',()=>toast(SP.connected()?'Playing through Spotify':'Connect Spotify on the page, outside VR'),1]]}
   if(qTab===2){const it=[];
@@ -1336,6 +1359,7 @@ function ui(){
     if(h.kind==='sleeve')acts.push(['Take the vinyl out','y',()=>takeOut(screenHand,screenHand,{full:true})]);
     else acts.push([area==='room'||area==='home'?'Play':'Play in the listening room','y',playHeld]);
     acts.push(['Put back','',()=>putBack(screenHand)]);
+    if(area==='room'||area==='shop')acts.push([`⏭ Queue next (${QUEUE.length}/3)`,'',()=>queueNext(screenHand)]);
     SHELVES.slice(0,3).forEach((s2,i)=>acts.push([`+ ${s2.name}`,'',()=>addToShelf(al,i)]));
     if((al.songs||[]).length>1)acts.push(['sel',h.song||'',sg=>{h.song=sg;if(sg)SONGPICK.set(al.key,sg);else SONGPICK.delete(al.key)},al]);
   }else{
@@ -1407,12 +1431,12 @@ function findAlbum(al){
     if(renderer.xr.isPresenting)dolly.position.set(pos.x,0,pos.z);else{go(pos);faceTo=Math.atan2(fwd.x,fwd.z);pitch=-.1}
     pulse(slotFor(al));return toast(`${al.t} is on the ${r.name} rack`)}
   const c=crateOf.get(al.key);if(!c)return toast('Not stocked');
-  c.crate.idx=c.i;c.crate.near=true;renderCrate(c.crate);const [pos,y]=crateStand(c.crate);
+  const vague=EXT.findVague&&EXT.findVague();if(!vague)c.crate.idx=c.i;c.crate.near=true;renderCrate(c.crate);const [pos,y]=crateStand(c.crate);
   if(renderer.xr.isPresenting)dolly.position.set(pos.x,0,pos.z);else{go(pos);faceTo=y;pitch=-.5}
-  pulse(c.crate.front);toast(`${al.t} is in The Stacks, crate ${short(c.crate.list[0].a)}–${short(c.crate.list[c.crate.list.length-1].a)}`);
+  pulse(c.crate.front);toast(`${al.t} is in The Stacks, crate ${short(c.crate.list[0].a)}–${short(c.crate.list[c.crate.list.length-1].a)}${vague?'. Busy shift: you’ll have to flip through and find it yourself':''}`);
 }
 function renderShelves(){
-  $('slist').innerHTML=SHELVES.map((s,i)=>`<div class="shelf"><div class="hd"><span>${esc(s.name)} <span class="hint">(${s.keys.length})${i<2?' · on the island':''}</span></span><button class="chip" data-del="${i}">Delete shelf</button></div>
+  $('slist').innerHTML=SHELVES.map((s,i)=>`<div class="shelf"><div class="hd"><span>${esc(s.name)} <span class="hint">(${s.keys.length})${i<2?' · on the shop floor':''}</span></span><button class="chip" data-del="${i}">Delete shelf</button></div>
     <div class="chips">${s.keys.map(k=>byKey.get(k)).filter(Boolean).map(al=>`<button class="chip" data-rm="${i}" data-k="${esc(al.key)}">${esc(al.t)} ✕</button>`).join('')||'<span class="hint">Empty: pick up a record and add it.</span>'}</div></div>`).join('')+
     `<label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="autosp" ${LS.get('ss-autospotify',true)?'checked':''}> Open Spotify automatically when a record starts</label>`;
   $('autosp').onchange=e=>LS.set('ss-autospotify',e.target.checked);
@@ -1463,7 +1487,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={renderer,hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={renderer,get playingAl(){return playing&&playing.al},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
@@ -1479,7 +1503,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
     get D(){return D},get ALL(){return ALL},get ALB(){return ALB},byKey,genreOf,get COLOURS(){return COLOURS},get playing(){return playing},
     areaOf,openPanel,findAlbum,takeFromHand,putBack,stop,buzz,say,addContactShadow,texFrom,chalkCanvas,chalkTex,updateChalkboard,frame,
-    isOut:k=>OUT.has(k),posterPool:()=>[...userPosters,...artPosters,...dataPosters],
+    isOut:k=>OUT.has(k),grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
     goShop,makePad:null,SFX,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};

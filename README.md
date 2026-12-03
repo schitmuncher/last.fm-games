@@ -53,7 +53,7 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 
 Clock in at the chalkboard above the till (or the **Work** button) and run the shop. Customers walk in, queue at the counter and ask for records from your own library: a named album, anything by an artist, "the one with this song on it", a genre, "something like…" recommendations, 7-inch singles from The Stacks, the most obscure record you've got, and half-remembered records with clues (first letter, number of words, cover colour). Find it, pick it up and hand it over: tap the customer or **Give**, or in VR point the trigger at them or let go of the record next to them.
 
-- Five shifts that unlock as you go: Saturday morning, Weekday afternoon, Throwback Night, Rainy Friday night and Record Store Day. Each one has more customers, shorter patience and better tips
+- Seven shifts that unlock as you go: Saturday morning, Weekday afternoon, Throwback Night, Rainy Friday night, Era Wars, Obsession Night and Record Store Day. Each one has more customers, shorter patience and better tips
 - Tips depend on how exact and how quick you are, with a streak bonus. Wrong records cost patience; three strikes and they walk out. **Another clue** and **Ask the till** help but cut the tip, and so does using Find
 - Customers are real low-poly characters from [100Avatars](https://github.com/ToxSam/open-source-avatars) by Polygonal Mind (CC0), matched to each type (`avatars.js`). They load from Arweave as glTF and walk with simple bone animation; if a model can't load, a blocky stand-in is used
 - Clocking in puts you behind the counter, which stands out from the wall with room to walk round behind it; customers queue in front
@@ -79,6 +79,15 @@ Clock in at the chalkboard above the till (or the **Work** button) and run the s
 - **Reputation** grows with customers served: Scruffy Corner Shop, Local Word-of-Mouth, Cult Favourite, Nantwich Institution. The annex needs Cult Favourite
 - **Regulars** have a story: they come back wanting something deeper in their genre, then become **VIPs** who tip double
 - **Throwback Night** picks a random year from your history, and customers want what you were playing then
+- **Era Wars** pits two years of your listening against each other (play one side's era and the other moans), and **Obsession Night** is all your most-played records
+- **More jobs between customers**: dust off dusty returns (rub with your other hand in VR), re-file misfiled records in The Stacks (red tabs), stamp sleeves before handing them over, dig in the **mystery crate** for lucky-dip customers, and watch coins drop into the tip jar
+- **Price tags**: mark any record as bargain (easier sale, less commission), collector's press (big commission, picky buyers) or staff favourite (+10% tip). Records with 1–3 plays are your last copy: double commission, then they sell out and customers have to **order it in** and come back for it
+- **Mixtapes**: some customers want three records in a genre, handed over one at a time. If a customer hears the right record on the turntable, **sell what's playing** straight off the deck
+- **Sorry, can't help** sends a customer on their way politely (no walk-out, no tip) when you don't know their record
+- **DJ bits**: queue up to 3 records by the turntable and they crossfade into each other, tap the spinning record to drop the needle on a track (outer edge = track 1), and in VR grip near the platter and move your hand round it to scratch. The platter glows when a record is close enough to drop
+- Customers argue about genres in the queue, show floating reactions, and VIP regulars get their own catchphrase. Shoplifter mistakes get a warning first
+- **First week**: the first shift has unlimited till lookups and an opening-day bonus, Find gets vaguer on busy shifts, and every 7 shifts there's a weekly recap. **Milestones** and a **Hall of Fame** board in your bedroom track the long game
+- Higher ranks walk faster, and everyone moves faster in The Stacks. Crate flips give a haptic tick in VR
 
 ### The Stacks directory (stacks.js)
 
@@ -90,7 +99,7 @@ Every sound is made in code, so there are no audio files to licence: the door be
 
 ### Your bedroom (home.js)
 
-A 90s bedroom across town (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays with a shrinking timer, a streak multiplier and double points for close calls, paying a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard (grouped into lighting, furniture, and walls and decor) on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers and four wallpapers. The room is built from simple shapes and canvas textures so it can be restyled later.
+A 90s bedroom across town (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays with a shrinking timer, a streak multiplier and double points for close calls, paying a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard (grouped into lighting, furniture, and walls and decor) on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers (they pulse with your records) and four wallpapers. A Hall of Fame board by the door shows your best shift, VIP regulars, signed records and milestones. The room is built from simple shapes and canvas textures so it can be restyled later.
 
 ### Spotify
 
