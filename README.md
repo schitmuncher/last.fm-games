@@ -49,6 +49,20 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 - Posters printed from your scrobbles (a festival line-up of your top artists, your big numbers, your biggest obsession, your top 9), plus any pictures you hang yourself. Images in `posters/` hang for everyone
 - VR controls: grip holds a record (reach in, or point), trigger or A/X slides the vinyl out, or pull it out with your other hand; letting go of the vinyl puts it back in the sleeve, and letting go over the turntable (a green ring shows when it's close) plays it. Left stick walks, right stick turns or aims a teleport arc, floor pads jump between rooms, B/Y adds to your shelf or flips a crate back. Each controller shows a live guide, records show their name when you point at them, and haptics confirm every step
 
+### Work a shift (work.js)
+
+Clock in at the chalkboard above the till (or the **Work** button) and run the shop. Customers walk in, queue at the counter and ask for records from your own library: a named album, anything by an artist, "the one with this song on it", a genre, "something like…" recommendations, 7-inch singles from The Stacks, the most obscure record you've got, and half-remembered records with clues (first letter, number of words, cover colour). Find it, pick it up and hand it over: tap the customer or **Give**, or in VR point the trigger at them or let go of the record next to them.
+
+- Four shifts that unlock as you go: Saturday morning, Weekday afternoon, Rainy Friday night and Record Store Day. Each one has more customers, shorter patience and better tips
+- Tips depend on how exact and how quick you are, with a streak bonus. Wrong records cost patience; three strikes and they walk out. **Another clue** and **Ask the till** help but cut the tip, and so does using Find
+- Happy customers can come back as regulars who remember what you sold them
+- Shift reports, a star rating and your wallet are saved on the device. In VR the current order shows on a ticket on your left wrist
+- The **staff box** on the counter sells you any record at a staff price for your home collection
+
+### Your bedroom (home.js)
+
+A 90s bedroom across town (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays that pays a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers and four wallpapers. The room is built from simple shapes and canvas textures so it can be restyled later.
+
 ### Spotify
 
 With a Spotify app's Client ID in `config.js` (`window.SPOTIFY_CLIENT_ID`), the shop's **Spotify** button signs in with Authorization Code + PKCE (no client secret, nothing stored on a server). Then:
@@ -92,6 +106,7 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `stats.js` | Interactive stats |
 | `export.js` | Gemini pack export |
 | `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
+| `work.js`, `home.js` | Work mode (shifts and customers) and your bedroom, plugged into `shop.js` through its `EXT` hooks |
 | `spotify.js` | Spotify sign-in, matching and playback for the shop |
 | `catalog.json` | Every album (with its songs) and single, for the shop. Rebuild with `Agg.catalogue(csvText)` |
 | `posters/` | Optional shop posters for everyone |

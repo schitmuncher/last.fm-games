@@ -45,16 +45,19 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 .toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;font-weight:800;opacity:0;pointer-events:none;transition:.25s;z-index:8;max-width:92vw;text-align:center}
 .toast.on{opacity:1}
 .help li{margin-bottom:6px}
+.whud{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:4;background:rgba(20,16,16,.88);border:2px solid var(--acc);border-radius:16px;padding:8px 14px;font-size:14px;max-width:min(560px,94vw);text-align:center;line-height:1.35}
+.whud span{font-size:13px;opacity:.95}
 @media(max-width:560px){.bar h1{font-size:16px}.b{padding:0 11px;font-size:13px}}
 </style>
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 15 · new look</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 16 · now hiring</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v15</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v16</small></h1>
+  <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
   <button class="b" id="bposters">Posters</button>
@@ -103,7 +106,7 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <div class="panel" id="phelp" aria-label="How to play"><button class="b x" data-close>✕</button>
   <h2>How it works</h2>
   <h3>On a phone or computer</h3>
-  <ul class="help"><li>Drag to look around. Tap the floor to walk there (WASD or arrow keys work too).</li><li>Tap a record to pick it up. Then use the buttons at the bottom: take the vinyl out, add it to a shelf or put it back.</li><li>Go to the <b>Listening room</b> through the door on the right, then tap <b>Play</b> or tap the turntable. Tap a song on the board to hear it.</li><li><b>The Stacks</b>, through the arch on the left, hold every album you've ever played, A to Z by artist, plus 7-inch singles for tracks with no album. Stand at a crate and use <b>Flip</b>, or tap the records behind the front one.</li></ul>
+  <ul class="help"><li>Drag to look around. Tap the floor to walk there (WASD or arrow keys work too).</li><li>Tap a record to pick it up. Then use the buttons at the bottom: take the vinyl out, add it to a shelf or put it back.</li><li>Go to the <b>Listening room</b> through the door on the right, then tap <b>Play</b> or tap the turntable. Tap a song on the board to hear it.</li><li><b>Work</b> a shift: clock in at the chalkboard above the till (or the Work button), find what customers ask for and hand it over. Spend your wages on records and stuff for your 90s bedroom: tap <b>Go home</b>.</li><li><b>The Stacks</b>, through the arch on the left, hold every album you've ever played, A to Z by artist, plus 7-inch singles for tracks with no album. Stand at a crate and use <b>Flip</b>, or tap the records behind the front one.</li></ul>
   <h3>In VR (Quest and other headsets)</h3>
   <p class="hint">Each controller shows a small guide saying what its buttons do right now.</p>
   <ul class="help"><li><b>Pick up:</b> reach into a rack and squeeze <b>grip</b> to hold a record (let go and it goes back). Or point and pull the <b>trigger</b> to take it.</li>
@@ -113,6 +116,15 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
   <li><b>Browse:</b> point at a record to see its name. In The Stacks, trigger on the records behind the front one flips forward; grip or B/Y flips back. B/Y while holding a record adds it to your first shelf.</li></ul>
   <h3>Playing music</h3>
   <p class="hint">Connect Spotify (Premium) and the turntable plays the real album, in this browser or on your phone or speaker. Without Spotify it plays a 30-second preview from Apple's iTunes and opens a Spotify search for the album.</p>
+</div>
+<div class="whud" id="whud" hidden aria-live="polite"></div>
+<div class="panel" id="pwork" aria-label="Work at the shop"><button class="b x" data-close>✕</button>
+  <h2>Work at Scrobble Records</h2>
+  <div id="wbody"></div>
+</div>
+<div class="panel" id="phome" aria-label="Your bedroom"><button class="b x" data-close>✕</button>
+  <h2>Your bedroom</h2>
+  <div id="hbody"></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="shop.js"></script>

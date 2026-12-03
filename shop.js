@@ -4,6 +4,10 @@ import {VRButton} from './lib/VRButton.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SP from './spotify.js';
+import * as WORK from './work.js';
+import * as HOME from './home.js';
+/* hooks for the add-on modes (work.js: running the shop, home.js: your bedroom) */
+const EXT={pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[]};
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-GB');
@@ -746,12 +750,15 @@ function drawGrid(c){const x=c.getContext('2d');x.fillStyle='#fff6f2';x.fillRect
   ALB.slice(0,9).forEach((al,i)=>{const e=TEX.get(al.key);const s=224,xx=40+(i%3)*(s+12),yy=180+(i/3|0)*(s+12);if(e)x.drawImage(e.canvas,xx,yy,s,s);else{x.fillStyle='#ccc';x.fillRect(xx,yy,s,s)}})}
 let artPosters=[],userPosters=[],posterTO=0;
 function posterRefresh(){clearTimeout(posterTO);posterTO=setTimeout(assignPosters,800)}
-function texFrom(src){let c=src;if(!(src instanceof HTMLCanvasElement)){const k=Math.min(1,1024/Math.max(src.width,src.height));c=document.createElement('canvas');c.width=Math.round(src.width*k);c.height=Math.round(src.height*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height)}
+function texFrom(src,aspect){let c=src;
+  if(!(src instanceof HTMLCanvasElement)||aspect){let sx=0,sy=0,sw=src.width,sh=src.height;
+    if(aspect){const a=sw/sh;if(a>aspect*1.02){sw=sh*aspect;sx=(src.width-sw)/2}else if(a<aspect/1.02){sh=sw/aspect;sy=(src.height-sh)/2}}
+    const k=Math.min(1,1024/Math.max(sw,sh));c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height)}
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
 function assignPosters(){
   const g=dataPosters.find(c=>c.isGrid);if(g)drawGrid(g);
   const pool=[...userPosters,...artPosters,...dataPosters];if(!pool.length)return;
-  FRAMES.forEach((f,i)=>{const src=pool[i%pool.length];if(f.src===src&&!(src.isGrid)){return}f.src=src;if(f.art.material.map)f.art.material.map.dispose();f.art.material.map=texFrom(src);f.art.material.color.set(0xffffff);f.art.material.needsUpdate=true});
+  FRAMES.forEach((f,i)=>{const src=pool[i%pool.length];if(f.src===src&&!(src.isGrid)){return}f.src=src;if(f.art.material.map)f.art.material.map.dispose();f.art.material.map=texFrom(src,f.w/f.h);f.art.material.color.set(0xffffff);f.art.material.needsUpdate=true});
 }
 /* posters people hang themselves live in IndexedDB on this device */
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('scrobble-showdown',1);r.onupgradeneeded=()=>r.result.createObjectStore('posters',{autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
@@ -764,7 +771,7 @@ const ART=['hf_20261203_022203_2e2354b1-0269-4818-909f-d12e4110695a','hf_2026120
 async function loadArt(){
   const local=await Promise.all([1,2,3,4,5,6].map(async i=>{const b=await blobOf(`posters/poster-${i}.jpg`);return b?createImageBitmap(b).catch(()=>null):null}));
   artPosters=local.filter(Boolean);
-  if(!artPosters.length){const rem=await Promise.all(ART.map(async n=>{const b=await blobOf(`https://d8j0ntlcm91z4.cloudfront.net/user_3Mqphe3NMeABiwbTkHKKUbYDiLL/${n}.png`);return b?createImageBitmap(b).catch(()=>null):null}));artPosters=rem.filter(Boolean)}
+  {const rem=await Promise.all(ART.map(async n=>{const b=await blobOf(`https://d8j0ntlcm91z4.cloudfront.net/user_3Mqphe3NMeABiwbTkHKKUbYDiLL/${n}.png`);return b?createImageBitmap(b).catch(()=>null):null}));artPosters.push(...rem.filter(Boolean))}
   assignPosters();
 }
 
@@ -789,8 +796,8 @@ function fly(obj,target,dur,done){scene.attach(obj);const t={obj,p0:obj.position
 function stepTweens(dt){for(let i=tweens.length-1;i>=0;i--){const t=tweens[i];t.t+=dt;const k=Math.min(1,t.t/t.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const [tp,tq]=t.target();
   t.obj.position.lerpVectors(t.p0,tp,e);t.obj.quaternion.slerpQuaternions(t.q0,tq,e);if(k>=1){tweens.splice(i,1);t.done&&t.done()}}}
 const worldOf=(o,off,rot)=>()=>{o.updateMatrixWorld();const p=off?o.localToWorld(off.clone()):o.getWorldPosition(new THREE.Vector3());const q=o.getWorldQuaternion(new THREE.Quaternion());if(rot)q.multiply(rot);return [p,q]};
-function slotFor(al){for(const r of racks){const m=r.slots.find(s=>s.userData.album===al);if(m)return m}const c=crateOf.get(al.key);return c?c.crate.front:null}
-function rerenderFor(al){racks.forEach(r=>{if(r.list.includes(al))renderRack(r)});const c=crateOf.get(al.key);if(c)renderCrate(c.crate)}
+function slotFor(al){for(const f of EXT.slotFor){const m=f(al);if(m)return m}for(const r of racks){const m=r.slots.find(s=>s.userData.album===al);if(m)return m}const c=crateOf.get(al.key);return c?c.crate.front:null}
+function rerenderFor(al){EXT.rerender.forEach(f=>f(al));racks.forEach(r=>{if(r.list.includes(al))renderRack(r)});const c=crateOf.get(al.key);if(c)renderCrate(c.crate)}
 
 /* ---------- hands: the screen, and up to two VR controllers ---------- */
 const hands=[];
@@ -841,9 +848,10 @@ const chalkTex=new THREE.CanvasTexture(chalkCanvas);chalkTex.colorSpace=THREE.SR
 (()=>{
   const g=new THREE.Group();g.position.set(-4.65,2.05,-.04);g.rotation.y=Math.PI;scene.add(g);
   const frame=box(1.66,1.06,.04,M.woodDark,0,0,-.01,g);frame.castShadow=true;
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(1.56,.975),new THREE.MeshStandardMaterial({map:chalkTex,roughness:.95,metalness:0,envMapIntensity:.15}));b.position.z=.012;g.add(b);
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(1.56,.975),new THREE.MeshStandardMaterial({map:chalkTex,roughness:.95,metalness:0,envMapIntensity:.15}));b.position.z=.012;g.add(b);b.userData={type:'shiftboard'};pickables.push(b);
 })();
 function updateChalkboard(){
+  if(EXT.board)return EXT.board();
   const x=chalkCanvas.getContext('2d'),W=1024,Hh=640;
   x.fillStyle='#1d2420';x.fillRect(0,0,W,Hh);
   for(let i=0;i<40;i++){x.fillStyle=`rgba(255,255,255,${.015+Math.random()*.03})`;x.beginPath();x.ellipse(Math.random()*W,Math.random()*Hh,60+Math.random()*160,20+Math.random()*50,Math.random()*TAU,0,TAU);x.fill()}
@@ -872,19 +880,26 @@ const moteMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.005,0),new
 moteMesh.frustumCulled=false;scene.add(moteMesh);
 function returnHome(obj,home,homeQ,done){const al=obj.userData.album;fly(obj,()=>{const m=slotFor(al);if(m){m.updateMatrixWorld();return [m.getWorldPosition(new THREE.Vector3()),m.getWorldQuaternion(new THREE.Quaternion())]}return [home,homeQ]},.6,()=>{obj.removeFromParent();
   if(![...hands].some(x=>x.held&&x.held.al===al)&&!(playing&&playing.al===al)){OUT.delete(al.key);rerenderFor(al)}done&&done()})}
+/* a customer (or your staff box) takes the record out of your hands */
+function takeFromHand(h,to){const H=h.held;if(!H)return null;h.held=null;const objs=[H.obj];
+  hands.forEach(o=>{if(o!==h&&o.held&&o.held.al===H.al){objs.push(o.held.obj);o.held=null}});
+  objs.forEach(obj=>fly(obj,()=>[to.clone(),obj.getWorldQuaternion(new THREE.Quaternion())],.45,()=>obj.removeFromParent()));
+  setTimeout(()=>{if(!(playing&&playing.al===H.al)&&!hands.some(x=>x.held&&x.held.al===H.al)){OUT.delete(H.al.key);rerenderFor(H.al)}},520);ui();return H.al}
 function putBack(h){if(!h.held)return;const H=h.held;h.held=null;
   if(H.kind==='disc'){const sh=hands.find(o=>o!==h&&o.held&&o.held.kind==='sleeve'&&o.held.empty&&o.held.al===H.al);
     if(sh){const rec=sh.held.obj;fly(H.obj,worldOf(rec),.22,()=>{rec.attach(H.obj);H.obj.position.set(0,0,0);H.obj.quaternion.identity()});rec.userData.disc=H.obj;sh.held.empty=false;sh.held.stage=null;buzz(sh,.35,35);ui();return}}
   returnHome(H.obj,h.home||H.home,h.homeQ||H.homeQ);ui()}
-function place(h){
-  if(!h.held||h.held.kind!=='disc')return;
+function deckFor(h,P){if(P)return P;let best=platter,bd=deckDist(h,platter);EXT.decks.forEach(p=>{const d=deckDist(h,p);if(d<bd){bd=d;best=p}});
+  if(bd>.42&&areaOf(dolly.position.x)==='home'&&EXT.decks[0])return EXT.decks[0];return best}
+function place(h,P){
+  if(!h.held||h.held.kind!=='disc')return;P=deckFor(h,P);
   const {obj,al}=h.held,song=h.held.song||firstSong(al);
   if(SP.connected())SP.activate();else if(!renderer.xr.isPresenting&&LS.get('ss-autospotify',true))openSpotify(al,song); // still inside the tap, so pop-up blockers allow it
   h.held=null;
   if(playing)stop(true);
-  playing={al,obj,home:h.home,homeQ:h.homeQ,song};
+  playing={al,obj,home:h.home,homeQ:h.homeQ,song,platter:P};
   const flat=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
-  fly(obj,worldOf(platter,new THREE.Vector3(0,.017,0),flat),.6,()=>{platter.attach(obj);armTarget=-.42;startMusic(al,song)});
+  fly(obj,worldOf(P,new THREE.Vector3(0,.017,0),flat),.6,()=>{P.attach(obj);if(P===platter)armTarget=-.42;startMusic(al,song)});
   drawNowPlaying(al,'Dropping the needle…');ui();
 }
 function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(audio){audio.pause();audio=null}if(p.sp)SP.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
@@ -930,16 +945,17 @@ function buzz(h,i,ms){try{const gp=h.src&&h.src.gamepad;gp&&gp.hapticActuators&&
 /* ---------- one action handler for every hand ---------- */
 function act(h,hit,point){
   const u=hit?hit.object.userData:{};
+  if(EXT.pick[u.type])return EXT.pick[u.type](h,hit,point);
   if(u.type==='page'){const r=u.rack,p=Math.max(1,Math.ceil(r.list.length/PER));r.page=(r.page+u.dir+p)%p;renderRack(r);return}
   if(u.type==='spotify'&&playing)return openSpotify(playing.al,playing.song);
   if(u.type==='np'&&playing&&hit.uv){const row=Math.floor(((1-hit.uv.y)*640-NP_ROW0)/NP_ROWH),sg=(playing.al.songs||[])[row];if(row>=0&&row<6&&sg)return playSong(sg[0]);return}
   if(u.type==='stop')return stop();
   if(u.type==='pad')return u.go();
   if(h.held){
-    if(h.held.kind==='disc'&&(u.type==='deck'||nearDeck(h)))return place(h);
+    if(h.held.kind==='disc'&&(u.type==='deck'||nearDeck(h)))return place(h,u.platter);
     if(h.held.kind==='sleeve'&&(u.type==='record'||u.type==='solid'||!hit))return takeOut(h);
     if(u.type==='floor')return go(point);
-    if(h.held.kind==='disc')toast('Take the vinyl to the turntable in the listening room');
+    if(h.held.kind==='disc')toast(areaOf(dolly.position.x)==='home'?'Tap your record player to play it':'Take the vinyl to the turntable in the listening room');
     return;
   }
   if(u.type==='crate')return flip(u.crate,1);
@@ -948,7 +964,7 @@ function act(h,hit,point){
   if(u.type==='floor')return go(point);
 }
 const _dp=new THREE.Vector3();
-function deckDist(h){h.anchor.getWorldPosition(_p);platter.getWorldPosition(_dp);return _p.distanceTo(_dp)}
+function deckDist(h,P){h.anchor.getWorldPosition(_p);if(P){P.getWorldPosition(_dp);return _p.distanceTo(_dp)}let d=_p.distanceTo(platter.getWorldPosition(_dp));EXT.decks.forEach(q=>{d=Math.min(d,_p.distanceTo(q.getWorldPosition(_dp)))});return d}
 function nearDeck(h){return deckDist(h)<.42}
 
 /* =========================================================
@@ -956,6 +972,7 @@ function nearDeck(h){return deckDist(h)<.42}
    ========================================================= */
 const BLOCK=[[-3.45,-2.15,-3.75,-1.05],[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.65,-3.65,-1.2,-0.25],[-3.65,-3.05,-1.05,-0.4]];
 function walkable(x,z){
+  if(EXT.walk.some(f=>f(x,z)))return true;
   if(BLOCK.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))return false;
   if(x>SHOP.x0+.8&&x<SHOP.x1-.8&&z>SHOP.z0+.8&&z<SHOP.z1-.45)return true;
   if(x>ROOM.x0+.35&&x<ROOM.x1-.35&&z>ROOM.z0+.35&&z<ROOM.z1-.35)return true;
@@ -964,11 +981,12 @@ function walkable(x,z){
   if(HALL.ok&&x>HALL.x0+.5&&x<-6.5&&z>HALL.z0+.5&&z<HALL.z1-.5)return !BLOCKH.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
   return false;
 }
-const areaOf=x=>x<-6?'hall':x>6?'room':'shop';
+const areaOf=x=>x>12.5?'home':x<-6?'hall':x>6?'room':'shop';
 const inRoom=()=>dolly.position.x>6;
 let path=[],yaw=0,pitch=0;
 function go(p){if(!p)return;const tgt=new THREE.Vector3(p.x,0,p.z);if(!walkable(tgt.x,tgt.z))return;
   if(renderer.xr.isPresenting){dolly.position.set(tgt.x,0,tgt.z);return}
+  if((areaOf(tgt.x)==='home')!==(areaOf(dolly.position.x)==='home')){path=[];dolly.position.copy(tgt);return} // home is across town
   path=route(dolly.position.clone(),tgt)}
 const V=(x,z)=>new THREE.Vector3(x,0,z);
 function hallRoute(a,b){
@@ -1074,16 +1092,18 @@ function ctrlHit(st){_m.identity().extractRotation(st.c.matrixWorld);ray.ray.ori
 function nearRecord(st){
   st.reach.getWorldPosition(_gp);let best=null,bd=.17;
   for(const r of racks){r.g.getWorldPosition(_sp);if(_sp.distanceTo(_gp)>1.9)continue;for(const m of r.slots){if(!m.visible||!m.userData.album)continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}}
+  for(const m of EXT.slots){if(!m.visible||!m.userData.album)continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}
   for(const c of crates){if(!(c.dist<3)||!c.front.visible)continue;c.front.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd+.04){bd=d;best=c.front}}
   return best;
 }
 function onTrigger(st){
   st.flashT=performance.now()+450;
   const h=st.h,hit=ctrlHit(st),u=hit?hit.object.userData:{};
+  if(EXT.pick[u.type])return EXT.pick[u.type](h,hit,hit.point);
   if(['page','np','spotify','stop','pad'].includes(u.type))return act(h,hit,hit.point);
   if(h.held){const H=h.held;
     if(H.kind==='sleeve'&&!H.empty)return takeOut(h);
-    if(H.kind==='disc'){if(nearDeck(h)||u.type==='deck')return place(h);return say(st,'Take it to the turntable')}
+    if(H.kind==='disc'){if(nearDeck(h)||u.type==='deck')return place(h,u.platter);return say(st,'Take it to the turntable')}
     return;
   }
   if(u.type==='crate')return flip(u.crate,1);
@@ -1103,7 +1123,7 @@ function onGripDown(st){
   if(u.type==='record'&&hit.object.visible)return grab(h,hit.object,{sticky:false});
   if(u.type==='crate')return flip(u.crate,-1);
 }
-function onGripUp(st){const h=st.h;if(!h.held||h.held.sticky)return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
+function onGripUp(st){const h=st.h;if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
 function hintFor(st){
   if(st.sayT>performance.now())return [st.sayText];
   if(!st.h.held&&st.flashT>performance.now())return ['Trigger ✓'];
@@ -1150,6 +1170,7 @@ function stepVR(dt,now){
 function makePads(){
   const pad=(x,z,text,go)=>{const t=canvasTex(512,512,(c,w,h)=>{c.fillStyle='rgba(29,185,84,.9)';c.beginPath();c.arc(w/2,h/2,w/2-8,0,TAU);c.fill();c.strokeStyle='#fff';c.lineWidth=14;c.stroke();c.fillStyle='#fff';c.textAlign='center';c.font='72px "Archivo Black",sans-serif';c.fillText('GO',w/2,h/2-20);c.font='800 52px Archivo,sans-serif';wrap(c,text,w/2,h/2+50,w-90,58,2)});
     const m=new THREE.Mesh(new THREE.CircleGeometry(.42,40),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.rotation.x=-Math.PI/2;m.position.set(x,.012,z);m.userData={type:'pad',go};scene.add(m);pickables.push(m)};
+  EXT.pads.forEach(f=>f(pad));
   pad(2.6,-5.6,'Listening room',goRoom);pad(-4.4,-5.8,'The Stacks',goStacks);pad(7.6,-3,'Back to the shop',goShop);if(HALL.ok)pad(-7,-6.6,'Back to the shop',goShop);
 }
 renderer.xr.addEventListener('sessionstart',()=>{camera.position.set(0,0,0);camera.rotation.set(0,0,0);dolly.rotation.y=yaw;screenHand.anchor.visible=false;$('st').textContent='In VR: follow the guide on each controller.'});
@@ -1162,7 +1183,7 @@ function ui(){
   const h=screenHand.held,acts=[];const area=areaOf(dolly.position.x);
   if(h){const al=h.al;$('held').innerHTML=`<div><b>${esc(al.t)}</b><br><span>${esc(al.a)} · ${fmt(al.n)} plays · ${al.single?'7" single':'#'+(al.i+1)}${genreOf(al)?' · '+esc(genreOf(al)):''}</span></div>`;
     if(h.kind==='sleeve')acts.push(['Take the vinyl out','y',()=>takeOut(screenHand,screenHand,{full:true})]);
-    else acts.push([area==='room'?'Play':'Play in the listening room','y',playHeld]);
+    else acts.push([area==='room'||area==='home'?'Play':'Play in the listening room','y',playHeld]);
     acts.push(['Put back','',()=>putBack(screenHand)]);
     SHELVES.slice(0,3).forEach((s2,i)=>acts.push([`+ ${s2.name}`,'',()=>addToShelf(al,i)]));
     if((al.songs||[]).length>1)acts.push(['sel',h.song||firstSong(al),sg=>{h.song=sg;SONGPICK.set(al.key,sg)},al]);
@@ -1176,13 +1197,14 @@ function ui(){
     if(area!=='room')acts.push(['Listening room',area==='shop'?'y':'',goRoom]);
     if(playing){acts.push(['Open in Spotify','',()=>openSpotify(playing.al,playing.song)]);acts.push(['Stop','',()=>stop()]);if((playing.al.songs||[]).length>1)acts.push(['sel',playing.song,playSong,playing.al])}
   }
+  EXT.acts.forEach(f=>f(acts,area,h));
   $('acts').innerHTML='';acts.forEach(([l,c,f,al])=>{
     if(l==='sel'){const sel=document.createElement('select');sel.setAttribute('aria-label','Song');sel.style.cssText='width:auto;max-width:100%;min-height:44px;flex:1 1 200px';
       al.songs.forEach(([t,n])=>{const o=document.createElement('option');o.value=t;o.textContent=`${t} · ${fmt(n)} plays`;if(t===c)o.selected=true;sel.appendChild(o)});sel.onchange=()=>f(sel.value);$('acts').appendChild(sel);return}
     const b=document.createElement('button');b.className='b'+(c?' '+c:'');b.textContent=l;b.onclick=f;$('acts').appendChild(b)});
 }
 function playHeld(){
-  if(areaOf(dolly.position.x)!=='room'){goRoom();toast('Walking to the listening room. Tap Play when you get there.');return}
+  const ar=areaOf(dolly.position.x);if(ar!=='room'&&ar!=='home'){goRoom();toast('Walking to the listening room. Tap Play when you get there.');return}
   playNow();
 }
 function playNow(){const h=screenHand;if(!h.held||h.held.kind!=='disc')return;place(h)}
@@ -1208,7 +1230,7 @@ function status(){
   if(!renderer.xr.isPresenting)$('st').textContent=parts.join(' · ')||'Drag to look · tap the floor to walk · tap a record to pick it up';
 }
 // panels
-const panels=['pfind','pshelves','pposters','phelp','pspotify'];
+const panels=['pfind','pshelves','pposters','phelp','pspotify','pwork','phome'];
 const openPanel=id=>panels.forEach(p=>$(p).classList.toggle('on',p===id));
 $('bfind').onclick=()=>{openPanel('pfind');setTimeout(()=>$('fq').focus(),250)};$('bshelves').onclick=()=>{openPanel('pshelves');renderShelves()};$('bposters').onclick=()=>openPanel('pposters');$('bhelp').onclick=()=>openPanel('phelp');
 $('bsp').onclick=()=>{openPanel('pspotify');spStatus()};
@@ -1217,7 +1239,7 @@ $('sprf').onclick=()=>spStatus();$('spdev').onchange=e=>{LS.set('ss-sp-dev',e.ta
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openPanel(null));
 let SEARCH=[],fqT=0;
 $('fq').addEventListener('input',()=>{clearTimeout(fqT);fqT=setTimeout(findRun,140)});
-function findRun(){const q=norm($('fq').value);if(q.length<2){$('fres').innerHTML='<p class="hint">Type at least two letters. Every album and song you’ve played is here.</p>';return}
+function findRun(){const q=norm($('fq').value);if(q.length>=2)EXT.find.forEach(f=>f());if(q.length<2){$('fres').innerHTML='<p class="hint">Type at least two letters. Every album and song you’ve played is here.</p>';return}
   const al=[],so=[];for(const e of SEARCH){if(e.s.includes(q)){if(e.song){if(so.length<15)so.push(e)}else if(al.length<15)al.push(e)}if(al.length>=15&&so.length>=15)break}
   const row=(e,i)=>`<button class="b" data-i="${i}" style="width:100%;justify-content:space-between;margin-bottom:6px;white-space:normal;text-align:left;min-height:52px"><span><b>${esc(e.song||e.al.t)}</b><br><span class="hint">${e.song?`song · on ${esc(e.al.single?'a 7" single':e.al.t)} · `:''}${esc(e.al.a)} · ${fmt(e.song?e.n:e.al.n)} plays</span></span><span>Go</span></button>`;
   findRun.res=[...al,...so];
@@ -1274,7 +1296,8 @@ renderer.setAnimationLoop((now)=>{
   stepTweens(dt);
   for(let i=tasks.length-1;i>=0;i--){if(tasks[i](dt))tasks.splice(i,1)}
   crates.forEach(c=>{if(c.anim>0){c.anim=Math.max(0,c.anim-dt);c.front.rotation.x=TILT+(c.anim/.16)*.55*c.dir}});
-  if(playing)platter.rotation.y-=dt*3.49;
+  if(playing)(playing.platter||platter).rotation.y-=dt*3.49;
+  for(const f of EXT.tick)f(dt,now);
   arm.rotation.y+=(armTarget-arm.rotation.y)*Math.min(1,dt*3);
   arm.position.y=0.10-0.007*Math.min(1,Math.max(0,(-arm.rotation.y-0.15)/0.25));
   for(let i=0;i<MOTE_COUNT;i++){
@@ -1287,7 +1310,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={racks,crates,camera,THREE,dolly,vr:{ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
@@ -1300,9 +1323,18 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   ALL.forEach(al=>byKey.set(al.key,al));ALB=ALL.filter(a=>!a.single).slice(0,300);
   SEARCH=[];ALL.forEach(al=>{if(al.single)return;SEARCH.push({s:norm(al.t+' '+al.a),al});(al.songs||[]).forEach(([t,n])=>SEARCH.push({s:norm(t+' '+al.a),al,song:t,n}))});
   ALL.filter(a=>a.single).forEach(al=>SEARCH.push({s:norm(al.t+' '+al.a),al,song:al.t,n:al.n}));
+  const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
+    get D(){return D},get ALL(){return ALL},get ALB(){return ALB},byKey,genreOf,get COLOURS(){return COLOURS},get playing(){return playing},
+    areaOf,openPanel,findAlbum,takeFromHand,putBack,stop,buzz,say,addContactShadow,texFrom,chalkCanvas,chalkTex,updateChalkboard,frame,
+    isOut:k=>OUT.has(k),posterPool:()=>[...userPosters,...artPosters,...dataPosters],
+    xr:()=>renderer.xr.isPresenting,
+    teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
+    goShop,makePad:null};
+  WORK.init(API);HOME.init(API);
   buildStacks();flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
-  relayout();updateChalkboard();drawNowPlaying(null);makeDataPosters();assignPosters();loadUserPosters();loadArt();ui();status();
+  relayout();updateChalkboard();drawNowPlaying(null);
+  makeDataPosters();assignPosters();loadUserPosters();loadArt();ui();status();
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),450);
   sortGenres();
   try{SAVED=new Set(await CDB.keys())}catch(e){}
