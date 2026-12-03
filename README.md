@@ -9,11 +9,15 @@ Quiz games built from last.fm scrobbles. It runs entirely in the browser and ins
 - **Year detective**: the number one artist of a year, the year you played an artist most, and an artist's most played song.
 - **First contact**: which of two artists was scrobbled first.
 
+## Album art wallpaper
+
+The Wallpaper tab turns your top albums (all time, a single year, or one artist) into a wallpaper. There are three layouts (Grid, Mosaic, Spotlight) and sizes for this screen, phones, desktops and square. Covers come from the Cover Art Archive using the album IDs in your scrobbles, then Apple's iTunes search. Any album with no cover found gets a printed sleeve instead. Save it, or share it straight to your gallery, then set it as your wallpaper from Photos.
+
 Correct answers move on automatically after a short countdown, and you can tap to skip it. Best scores are saved for each username.
 
 ## Playing with any username
 
-- **Live lookup**: type a last.fm username. This needs a last.fm API key, either set once in `config.js` or entered by each player (it's saved in their browser). You can also link straight to a user: `.../?user=NAME`.
+- **Live lookup** (optional): since December 2026, last.fm API keys need a Pro account. If you have one, put the key in `config.js` and a username box appears. You can also link straight to a user: `.../?user=NAME`.
 - **CSV export**: load a `recenttracks-USER-….csv` export. It's processed on the device, nothing is uploaded.
 
 `data.json` is the default library (Samdiddysam's scrobbles, as play counts only). To rebuild it from a new export:
@@ -30,7 +34,9 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 
 | File | What it does |
 |---|---|
-| `index.html` | The game |
+| `index.html` | Page layout and styles |
+| `game.js` | Game modes, stats, loading and install |
+| `wall.js` | Album art wallpaper maker |
 | `agg.js` | Turns a CSV export or last.fm API pages into the game's data |
 | `data.json` | Default scrobble library |
 | `config.js` | Optional last.fm API key |

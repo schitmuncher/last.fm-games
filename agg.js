@@ -31,14 +31,14 @@ const top=(m,n)=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,n);
 const mon=u=>new Date(u*1000).toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'});
 
 function builder(user){
-  const A=new Map(),T=new Map(),AL=new Map(),first=new Map(),AY=new Map(),YA=new Map(),YN=new Map();
+  const A=new Map(),T=new Map(),AL=new Map(),ALM=new Map(),YAL=new Map(),first=new Map(),AY=new Map(),YA=new Map(),YN=new Map();
   let total=0,lo=Infinity,hi=0;
-  function add(a,t,al,u){
+  function add(a,t,al,u,mb){
     a=(a||'').trim();if(!a||!(u>=1000000000))return;
     const y=new Date(u*1000).getUTCFullYear();
     total++;lo=Math.min(lo,u);hi=Math.max(hi,u);
     inc(A,a);inc(T,a+'\u0001'+cleanT(t||''));
-    al=(al||'').trim();if(al)inc(AL,a+'\u0001'+cleanAl(al));
+    al=(al||'').trim();if(al){const k=a+'\u0001'+cleanAl(al);inc(AL,k);inc(sub(YAL,y),k);if(mb&&!ALM.has(k))ALM.set(k,mb)}
     if(!first.has(a)||u<first.get(a))first.set(a,u);
     inc(sub(AY,a),y);inc(sub(YA,y),a);inc(YN,y);
   }
@@ -46,8 +46,8 @@ function builder(user){
     if(!total)throw new Error('No scrobbles found.');
     const arts=top(A,300).map(([a,n])=>{const yc=Object.fromEntries(AY.get(a));const pk=+Object.keys(yc).sort((x,z)=>yc[z]-yc[x])[0];return [a,n,mon(first.get(a)),first.get(a),pk,yc]});
     const split=([k,n])=>{const i=k.indexOf('\u0001');return [k.slice(0,i),k.slice(i+1),n]};
-    const trks=top(T,400).map(split),albs=top(AL,120).map(split);
-    const years={};[...YN.keys()].sort().forEach(y=>years[y]={n:YN.get(y),top:top(YA.get(y),30)});
+    const trks=top(T,400).map(split),albm=e=>{const r=split(e);r.push(ALM.get(e[0])||'');return r},albs=top(AL,300).map(albm);
+    const years={};[...YN.keys()].sort().forEach(y=>years[y]={n:YN.get(y),top:top(YA.get(y),30),albs:top(YAL.get(y)||new Map(),30).map(albm)});
     const deepSet=new Set(arts.slice(0,60).map(a=>a[0])),deep={};
     for(const e of T){const [a,t,n]=split(e);if(deepSet.has(a)&&t)(deep[a]=deep[a]||[]).push([t,n])}
     for(const a in deep){
@@ -65,17 +65,17 @@ function fromCSV(text,user){
   parseCSV(text,r=>{
     if(!ix){
       const h=r.map(x=>x.trim().toLowerCase());
-      if(h.includes('artist')){ix={a:h.indexOf('artist'),t:h.indexOf('track'),al:h.indexOf('album'),u:h.indexOf('uts'),d:Math.max(h.indexOf('utc_time'),h.indexOf('date'))};return}
-      ix={a:0,al:1,t:2,u:-1,d:3}; // headerless export: artist, album, track, date
+      if(h.includes('artist')){ix={a:h.indexOf('artist'),t:h.indexOf('track'),al:h.indexOf('album'),m:h.indexOf('album_mbid'),u:h.indexOf('uts'),d:Math.max(h.indexOf('utc_time'),h.indexOf('date'))};return}
+      ix={a:0,al:1,t:2,m:-1,u:-1,d:3}; // headerless export: artist, album, track, date
     }
-    B.add(r[ix.a],r[ix.t],r[ix.al],toUts(((ix.u>=0&&r[ix.u])||r[ix.d]||'').trim()));
+    B.add(r[ix.a],r[ix.t],r[ix.al],toUts(((ix.u>=0&&r[ix.u])||r[ix.d]||'').trim()),ix.m>=0?r[ix.m]:'');
   });
   return B.done();
 }
 /* tracks from the last.fm API: user.getRecentTracks pages */
 function fromAPI(pages,user){
   const B=builder(user);
-  for(const tr of pages)for(const t of tr){if(t.date&&t.date.uts)B.add(t.artist&&(t.artist['#text']||t.artist.name),t.name,t.album&&t.album['#text'],+t.date.uts)}
+  for(const tr of pages)for(const t of tr){if(t.date&&t.date.uts)B.add(t.artist&&(t.artist['#text']||t.artist.name),t.name,t.album&&t.album['#text'],+t.date.uts,t.album&&t.album.mbid)}
   return B.done();
 }
 return {fromCSV,fromAPI};
