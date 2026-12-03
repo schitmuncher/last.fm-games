@@ -1,0 +1,16 @@
+{
+  "name": "Scrobble Showdown",
+  "short_name": "Scrobbles",
+  "description": "Quiz games built from your last.fm scrobbles: higher or lower, Pointless, year detective and first contact.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#d0141b",
+  "theme_color": "#d0141b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
