@@ -455,7 +455,7 @@ function makeRecord(al){
   disc.userData={album:al};g.add(disc);g.userData.sleeve=sleeve;g.userData.disc=disc;return g;
 }
 /* ---------- tweens in world space ---------- */
-const tweens=[];const _p=new THREE.Vector3(),_q=new THREE.Quaternion(),_s=new THREE.Vector3();
+const tweens=[],tasks=[]; /* tasks: per-frame functions that return true when finished */const _p=new THREE.Vector3(),_q=new THREE.Quaternion(),_s=new THREE.Vector3();
 function fly(obj,target,dur,done){scene.attach(obj);const t={obj,p0:obj.position.clone(),q0:obj.quaternion.clone(),target,t:0,dur,done};tweens.push(t);return t}
 function stepTweens(dt){for(let i=tweens.length-1;i>=0;i--){const t=tweens[i];t.t+=dt;const k=Math.min(1,t.t/t.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;const [tp,tq]=t.target();
   t.obj.position.lerpVectors(t.p0,tp,e);t.obj.quaternion.slerpQuaternions(t.q0,tq,e);if(k>=1){tweens.splice(i,1);t.done&&t.done()}}}
@@ -481,12 +481,13 @@ function takeOut(h,to){
   if(!h.held||h.held.kind!=='sleeve'||h.held.busy||h.held.empty)return;to=to||h;if(to!==h&&to.held)return;
   const rec=h.held.obj,disc=rec.userData.disc,al=h.held.al,song=h.held.song,sticky=h.held.sticky;
   h.held.busy=true;buzz(h,.15,25);let t=0;const out=al.single?.2:.33;
-  const slide=()=>{t+=1/30;disc.position.x=Math.min(out,t*1.1);if(t*1.1<out){buzz(h,.08,12);return requestAnimationFrame(slide)}
+  // runs on the render loop: the page's own frame timer pauses while a VR headset is in use
+  const slide=dt=>{t+=dt;disc.position.x=Math.min(out,t*1.1);if(t*1.1<out){buzz(h,.08,12);return false}
     to.anchor.attach(disc);fly(disc,worldOf(to.anchor),.16,()=>{to.anchor.attach(disc);disc.position.set(0,0,0);disc.quaternion.identity()});
     if(to===h){returnHome(rec,h.home,h.homeQ);h.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song,sticky}}
     else{h.held.busy=false;h.held.empty=true;rec.userData.disc=null;to.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song,sticky:false};to.home=h.home;to.homeQ=h.homeQ}
-    buzz(to,.45,45);ui()};
-  slide();
+    buzz(to,.45,45);ui();return true};
+  tasks.push(slide);
 }
 function returnHome(obj,home,homeQ,done){const al=obj.userData.album;fly(obj,()=>{const m=slotFor(al);if(m){m.updateMatrixWorld();return [m.getWorldPosition(new THREE.Vector3()),m.getWorldQuaternion(new THREE.Quaternion())]}return [home,homeQ]},.6,()=>{obj.removeFromParent();
   if(![...hands].some(x=>x.held&&x.held.al===al)&&!(playing&&playing.al===al)){OUT.delete(al.key);rerenderFor(al)}done&&done()})}
@@ -856,6 +857,7 @@ renderer.setAnimationLoop((now)=>{
   const dt=Math.min(.05,clock.getDelta());
   if(renderer.xr.isPresenting)stepVR(dt,now);else{stepWalk(dt);stepKeys(dt);camera.rotation.set(pitch,yaw,0)}
   stepTweens(dt);
+  for(let i=tasks.length-1;i>=0;i--){if(tasks[i](dt))tasks.splice(i,1)}
   crates.forEach(c=>{if(c.anim>0){c.anim=Math.max(0,c.anim-dt);c.front.rotation.x=TILT+(c.anim/.16)*.55*c.dir}});
   if(playing)platter.rotation.y-=dt*3.49;
   arm.rotation.y+=(armTarget-arm.rotation.y)*Math.min(1,dt*3);
