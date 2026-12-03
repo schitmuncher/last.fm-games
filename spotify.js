@@ -121,3 +121,4 @@ export async function play({artist,album,song,single,device}){
   return {track:trackName,device:name};
 }
 export async function pause(){try{await api('/me/player/pause',{method:'PUT'})}catch(e){}}
+export async function skip(dir){try{await api('/me/player/'+(dir>0?'next':'previous'),{method:'POST'});return true}catch(e){return false}}

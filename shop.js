@@ -926,7 +926,7 @@ function deckFor(h,P){if(P)return P;let best=platter,bd=deckDist(h,platter);EXT.
 let shuffleNext=false;
 function place(h,P){
   if(!h.held||h.held.kind!=='disc')return;P=deckFor(h,P);
-  const {obj,al}=h.held,song=h.held.song||firstSong(al);
+  const {obj,al}=h.held,song=h.held.song||null; // null = start the album from track 1
   const full=QS.free||shuffleNext||!EXT.canPlay||EXT.canPlay(al);const viaShuffle=shuffleNext;shuffleNext=false;
   if(full){if(SP.connected())SP.activate();else if(!renderer.xr.isPresenting&&LS.get('ss-autospotify',true))openSpotify(al,song)} // still inside the tap, so pop-up blockers allow it
   h.held=null;
@@ -941,19 +941,29 @@ let armTarget=0;
 const firstSong=al=>al.songs&&al.songs[0]?al.songs[0][0]:al.t;
 const spotifyURL=(al,song)=>`https://open.spotify.com/search/${encodeURIComponent(al.a+' '+(song&&!al.single?song:al.t))}`;
 function openSpotify(al,song){const m=!al.single&&SP.cachedAlbum(al.a,al.t);const w=window.open(m?`https://open.spotify.com/album/${m.id}`:spotifyURL(al,song),'_blank');if(!w)toast('Your browser blocked the pop-up. Tap Open in Spotify.')}
-function playSong(song){if(!playing)return;SP.activate();playing.song=song;if(audio){audio.pause();audio=null}drawNowPlaying(playing.al,`Finding “${song}”…`);startMusic(playing.al,song);ui()}
+function playSong(song){if(!playing)return;SP.activate();playing.song=song;if(audio){audio.pause();audio=null}drawNowPlaying(playing.al,song?`Finding “${song}”…`:'From the top…');startMusic(playing.al,song);ui()}
+/* an album's tracks in their real order (iTunes lookup), cached for the session */
+const ORDER=new Map();
+async function albumOrder(al){if(ORDER.has(al.key))return ORDER.get(al.key);let out=[];
+  try{const na=norm(al.a),nt=norm(al.t);const r=await fetch(`https://itunes.apple.com/search?media=music&entity=album&limit=10&term=${encodeURIComponent(al.a+' '+al.t)}`);const j=await r.json();
+    const hit=(j.results||[]).find(x=>norm(x.artistName||'').includes(na.slice(0,8))&&norm(x.collectionName||'').startsWith(nt.slice(0,8)))||(j.results||[]).find(x=>norm(x.artistName||'').includes(na.slice(0,8)));
+    if(hit){const r2=await fetch(`https://itunes.apple.com/lookup?id=${hit.collectionId}&entity=song`);const j2=await r2.json();out=(j2.results||[]).filter(x=>x.wrapperType==='track').sort((p,q)=>(p.discNumber-q.discNumber)||(p.trackNumber-q.trackNumber))}}catch(e){}
+  ORDER.set(al.key,out);return out}
 async function startMusic(al,song){
-  song=song||firstSong(al);const preview=playing&&playing.preview;
+  const preview=playing&&playing.preview;
   if(SP.connected()&&!preview){
     drawNowPlaying(al,'Finding it on Spotify…');
     try{const r=await SP.play({artist:al.a,album:al.t,song,single:al.single,device:LS.get('ss-sp-dev','')});
       if(!playing||playing.al!==al||playing.song!==song)return;playing.sp=true;drawNowPlaying(al,`On Spotify: “${r.track}” on ${r.device}`);spStatus();return}
     catch(e){if(!playing||playing.al!==al)return;toast(e.message);drawNowPlaying(al,e.message.slice(0,60))}
   }
-  try{const r=await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=20&term=${encodeURIComponent(al.a+' '+song)}`);const j=await r.json(),na=norm(al.a),ns=norm(song),nt=norm(al.t);
-    const songs=(j.results||[]).filter(x=>x.previewUrl&&norm(x.artistName||'').includes(na.slice(0,8)));
-    const s2=songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12))&&norm(x.collectionName||'').startsWith(nt.slice(0,8)))||songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12)))||songs[0];
-    if(!playing||playing.al!==al||playing.song!==song)return;
+  try{const na=norm(al.a),nt=norm(al.t);let s2=null;
+    if(!song&&!al.single){ // no song picked: the album's real track 1, from its iTunes track list
+      const tr=await albumOrder(al);if(playing&&playing.al===al)playing.tracks=tr;s2=tr.find(x=>x.previewUrl)||null}
+    if(!s2){const q=song||al.t,ns=norm(q);const r=await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=20&term=${encodeURIComponent(al.a+' '+q)}`);const j=await r.json();
+      const songs=(j.results||[]).filter(x=>x.previewUrl&&norm(x.artistName||'').includes(na.slice(0,8)));
+      s2=songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12))&&norm(x.collectionName||'').startsWith(nt.slice(0,8)))||songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12)))||songs[0]}
+    if(!playing||playing.al!==al||(song&&playing.song!==song))return;
     if(!s2){drawNowPlaying(al,'No preview found. Play it in Spotify.');return}
     if(audio)audio.pause();
     const mk=cors=>{const a=new Audio();if(cors)a.crossOrigin='anonymous';a.src=s2.previewUrl;a.loop=!preview;a.volume=QS.vol;return a};
@@ -1252,7 +1262,10 @@ function shopShuffle(){
   const pool=ALL.filter(a=>!a.single&&a.n>=3),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return toast('Free up a hand first');
   grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});
   takeOut(h,h,{full:true});setTimeout(()=>{shuffleNext=true;place(h,platter)},350);toast(`Shop shuffle: “${al.t}” by ${al.a}`)}
-function songStep(d){if(!playing)return toast('Nothing playing');const sg=playing.al.songs||[];if(sg.length<2)return toast('Only one song on this one');const i=Math.max(0,sg.findIndex(x=>x[0]===playing.song));playSong(sg[(i+d+sg.length)%sg.length][0])}
+async function songStep(d){if(!playing)return toast('Nothing playing');
+  if(playing.sp){SP.skip(d);return}
+  const tr=playing.tracks||await albumOrder(playing.al);playing.tracks=tr;const ok=tr.filter(x=>x.previewUrl);if(ok.length<2)return toast('No other tracks to skip to');
+  const cur=ok.findIndex(x=>audio&&audio.src===x.previewUrl),nx=ok[((cur<0?0:cur)+d+ok.length)%ok.length];playSong(nx.trackName)}
 function luckyDip(){const ok=crates.filter(c=>c.list&&c.list.length);if(!ok.length)return toast('The Stacks are still being built');const c=ok[Math.floor(Math.random()*ok.length)];const [p]=crateStand(c);
   if(renderer.xr.isPresenting){teleportTo(p);c.g.updateMatrixWorld();turnToward(c.g.getWorldPosition(new THREE.Vector3()))}else go(p);toast(`Lucky dip: crate ${short(c.list[0].a)}–${short(c.list[c.list.length-1].a)}`)}
 function quickItems(){
@@ -1324,7 +1337,7 @@ function ui(){
     else acts.push([area==='room'||area==='home'?'Play':'Play in the listening room','y',playHeld]);
     acts.push(['Put back','',()=>putBack(screenHand)]);
     SHELVES.slice(0,3).forEach((s2,i)=>acts.push([`+ ${s2.name}`,'',()=>addToShelf(al,i)]));
-    if((al.songs||[]).length>1)acts.push(['sel',h.song||firstSong(al),sg=>{h.song=sg;SONGPICK.set(al.key,sg)},al]);
+    if((al.songs||[]).length>1)acts.push(['sel',h.song||'',sg=>{h.song=sg;if(sg)SONGPICK.set(al.key,sg);else SONGPICK.delete(al.key)},al]);
   }else{
     if(focusCrate&&area==='hall'&&focusCrate.f>=0){const c=focusCrate,al=c.list[c.f];
       $('held').innerHTML=`<div><span>Crate ${esc(short(c.list[0].a))}–${esc(short(c.list[c.list.length-1].a))} · record ${c.f+1} of ${c.list.length}</span><br><b>${esc(al.t)}</b> <span>${esc(al.a)} · ${fmt(al.n)} plays</span></div>`;
@@ -1338,7 +1351,8 @@ function ui(){
   EXT.acts.forEach(f=>f(acts,area,h));
   $('acts').innerHTML='';acts.forEach(([l,c,f,al])=>{
     if(l==='sel'){const sel=document.createElement('select');sel.setAttribute('aria-label','Song');sel.style.cssText='width:auto;max-width:100%;min-height:44px;flex:1 1 200px';
-      al.songs.forEach(([t,n])=>{const o=document.createElement('option');o.value=t;o.textContent=`${t} · ${fmt(n)} plays`;if(t===c)o.selected=true;sel.appendChild(o)});sel.onchange=()=>f(sel.value);$('acts').appendChild(sel);return}
+      {const o=document.createElement('option');o.value='';o.textContent='▶ Play from track 1';if(!c)o.selected=true;sel.appendChild(o)}
+      al.songs.forEach(([t,n])=>{const o=document.createElement('option');o.value=t;o.textContent=`${t} · ${fmt(n)} plays`;if(t===c)o.selected=true;sel.appendChild(o)});sel.onchange=()=>f(sel.value||null);$('acts').appendChild(sel);return}
     const b=document.createElement('button');b.className='b'+(c?' '+c:'');b.textContent=l;b.onclick=f;$('acts').appendChild(b)});
 }
 function playHeld(){

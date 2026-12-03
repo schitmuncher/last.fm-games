@@ -68,6 +68,11 @@ Clock in at the chalkboard above the till (or the **Work** button) and run the s
 - Two **daily goals** per shift pay bonuses. Avatars are planned and preloaded when you clock in, cached on the device, and customers only walk in once theirs is ready
 - **Owning records matters**: records you own (bought in the staff box or from sellers) play in full; anything else gets a 30-second listening-post preview. Free play in settings brings back the old play-anything behaviour
 
+- **Name that tune**: some customers hum a few seconds of the song (a real clip, from where they stand) and you have to find the record. **Musicians** from your own top artists sometimes walk in and sign their record for your collection. Some customers ask for **your favourite** and react to your real play counts
+- **Coach parties** arrive mid-shift with quick, double-tip customers. Ring the **bell** on the counter to call the next customer instead of waiting
+- **Staff ranks** (Saturday Kid to Record Shop Legend) from XP, each with a perk; confetti for streaks and promotions
+- Albums start from track 1 unless you pick a song; next and previous follow the real album order
+
 ### The Stacks directory (stacks.js)
 
 A board at the Stacks entrance: tap a letter, then a second-letter tab (Ba, Be, Bl…) and an artist, and you're taken to the crate with their records, opened at the first one. Also a 7-inch singles button and a lucky dip. In VR it's in the quick menu under Go, and on screen as **Directory** in The Stacks.

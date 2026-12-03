@@ -32,6 +32,9 @@ function makeAll() {
   BUF.crackle = buf(4, (d, sr) => { for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * .03 + (Math.random() < .0008 ? (Math.random() * 2 - 1) * .6 : 0) }, true);
   BUF.rain = buf(6, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { b = (b + .02 * (Math.random() * 2 - 1)) * .995; d[i] = b * 4 + (Math.random() * 2 - 1) * .12 + (Math.random() < .002 ? (Math.random() * 2 - 1) * .5 : 0) } }, true);
   BUF.murmur = buf(6, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * (.5 + .5 * Math.sin(t * 7.3) * Math.sin(t * 2.1)) } lowpass(d, .05) }, true);
+  BUF.cheer = buf(2.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * env(t, .25, 1.6) * (.6 + .4 * Math.sin(t * 31)) } lowpass(d, .12) });
+  BUF.fanfare = buf(1.4, (d, sr) => { const notes = [[0, 523], [.12, 659], [.24, 784], [.4, 1047]]; for (let i = 0; i < d.length; i++) { const t = i / sr; let v = 0; notes.forEach(([t0, f]) => { const u = t - t0; if (u > 0) v += Math.sign(Math.sin(TAU * f * u)) * .3 * Math.exp(-u * (t0 > .3 ? 2.2 : 7)) }); d[i] = v } });
+  BUF.ding = buf(1.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.sin(TAU * 2350 * t) + .4 * Math.sin(TAU * 5100 * t)) * Math.exp(-t * 3.5) } });
   // voice syllables, Animal Crossing style babble: pitch set per customer with playbackRate
   BUF.syl = [0, 1, 2, 3, 4, 5].map(k => buf(.11, (d, sr) => { const f0 = 200 + k * 18, f1 = [700, 400, 900, 300, 600, 500][k]; for (let i = 0; i < d.length; i++) { const t = i / sr;
     d[i] = (Math.sin(TAU * f0 * t) + .7 * Math.sin(TAU * f1 * t) * Math.sin(TAU * f0 * t) + .3 * Math.sin(TAU * f0 * 2 * t)) * Math.sin(Math.PI * t / .11) } }));
@@ -62,6 +65,17 @@ export function musicFrom(audioEl, obj) {
   musicNode && musicNode.stop(); musicNode = null; if (!ctx || !S.spatial || !audioEl.crossOrigin) return false;
   try { unlock(); const src = ctx.createMediaElementSource(audioEl), a = new THREE.PositionalAudio(listener); a.setNodeSource(src); a.setRefDistance(2.2); a.setRolloffFactor(1); a.setVolume(1); obj.add(a);
     musicNode = { stop: () => { try { a.disconnect(); a.removeFromParent() } catch (e) {} } }; return true } catch (e) { return false }
+}
+/* a short clip of a real song (a customer humming it): spatial from the customer if the host allows it, otherwise flat */
+let clipEl = null;
+export function clip(url, obj, start = 6, dur = 6, y = 1.6) {
+  if (!S.sfx) return; try { clipEl && clipEl.pause() } catch (e) {}
+  const go = cors => { const a = new Audio(); if (cors) a.crossOrigin = 'anonymous'; a.src = url; a.volume = .9; clipEl = a;
+    a.addEventListener('loadedmetadata', () => { try { a.currentTime = Math.min(start, Math.max(0, (a.duration || 30) - dur - 1)) } catch (e) {} }, { once: true });
+    let routed = false; if (cors && ctx && S.spatial && obj) { try { unlock(); const src = ctx.createMediaElementSource(a), p = new THREE.PositionalAudio(listener); p.setNodeSource(src); p.setRefDistance(1.6); p.position.set(0, y, 0); obj.add(p); routed = true; setTimeout(() => { try { p.disconnect(); p.removeFromParent() } catch (e) {} }, (dur + 2) * 1000) } catch (e) {} }
+    a.play().then(() => setTimeout(() => { if (clipEl === a) a.pause() }, dur * 1000)).catch(() => { if (cors) go(false) });
+    return routed };
+  go(true);
 }
 export function init(three, camera, sc) {
   THREE = three; scene = sc;

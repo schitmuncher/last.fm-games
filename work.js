@@ -15,7 +15,7 @@ let A, THREE;
    CAREER SAVE (shared with home.js)
    --------------------------------------------------------------- */
 const KEY = 'ss-work-v1';
-export const C = { cash: 0, earned: 0, shifts: 0, served: 0, perfect: 0, best: 0, rep: [], owned: [], items: {}, frames: {}, room: { wall: 0 }, regulars: [], tvHi: 0, caught: 0, bought: 0 };
+export const C = { cash: 0, earned: 0, shifts: 0, served: 0, perfect: 0, best: 0, rep: [], owned: [], items: {}, frames: {}, room: { wall: 0 }, regulars: [], tvHi: 0, caught: 0, bought: 0, xp: 0, signed: [] };
 export function load() { try { Object.assign(C, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {} }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(C)) } catch (e) {} }
 export const money = n => '£' + (Math.round(n * 100) / 100).toFixed(2);
@@ -23,6 +23,10 @@ export const stars = () => C.rep.length ? C.rep.reduce((a, b) => a + b, 0) / C.r
 export const listeners = { owned: [], cash: [] };
 export function addCash(n) { C.cash = Math.max(0, Math.round((C.cash + n) * 100) / 100); if (n > 0) C.earned += n; save(); listeners.cash.forEach(f => f()); }
 const own = al => C.owned.includes(al.key);
+/* staff ranks: earn XP from customers, each rank adds a perk */
+const RANKS = [[0, 'Saturday Kid', 'Just starting out'], [40, 'Shop Assistant', 'Customers wait 10% longer'], [120, 'Crate Digger', 'Vague customers remember one more clue'], [280, 'Vinyl Whisperer', 'Tips up 10%'], [600, 'Record Shop Legend', 'Staff discount up to 20%']];
+const rank = () => { let r = 0; RANKS.forEach(([x], i) => { if (C.xp >= x) r = i }); return r };
+function addXP(n, at) { const before = rank(); C.xp += n; save(); const r = rank(); if (r > before) { const [, name, perk] = RANKS[r]; snd('fanfare', { vol: .8 }); confetti(at || A.camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .3, -1))); A.toast(`Promoted to ${name}! Perk: ${perk}`) } }
 function addOwned(al) { if (own(al)) return; C.owned.push(al.key); save(); listeners.owned.forEach(f => f(al)) }
 
 /* ---------------------------------------------------------------
@@ -30,13 +34,13 @@ function addOwned(al) { if (own(al)) return; C.owned.push(al.key); save(); liste
    --------------------------------------------------------------- */
 const SHIFTS = [
   { id: 'sat', name: 'Saturday morning', from: 10, to: 13, n: 6, queue: 1, patience: 120, wage: 20, tipX: 1, need: 0, wide: 0, browse: 1, thief: 0, seller: 0,
-    mix: { album: 4, artist: 3, song: 2, genre: 1 }, blurb: 'Easy-going browsers. A good first shift.' },
-  { id: 'wkd', name: 'Weekday afternoon', from: 13, to: 17, n: 8, queue: 2, patience: 105, wage: 30, tipX: 1.15, need: 1, wide: .3, browse: 2, thief: .5, seller: 1,
-    mix: { album: 2, artist: 2, song: 3, genre: 2, like: 2, vague: 2, single: 1, regular: 2 }, blurb: 'Students, crate diggers and the odd seller. Vague clues.' },
-  { id: 'fri', name: 'Rainy Friday night', from: 18, to: 22, n: 10, queue: 3, patience: 95, wage: 45, tipX: 1.4, need: 3, wide: .5, browse: 3, thief: 1, seller: 1, rain: true,
-    mix: { album: 1, song: 3, genre: 2, like: 3, vague: 3, single: 2, deep: 2, regular: 2 }, blurb: 'Busy, wet and picky. Watch for light fingers. Better tips.' },
-  { id: 'rsd', name: 'Record Store Day', from: 8, to: 18, n: 14, queue: 3, patience: 85, wage: 80, tipX: 2, need: 6, wide: .6, browse: 4, thief: 1, seller: 2,
-    mix: { album: 2, artist: 1, song: 3, genre: 2, like: 3, vague: 4, single: 2, deep: 3, regular: 2 }, blurb: 'Queues out the door, double tips, chaos.' },
+    mix: { album: 4, artist: 3, song: 2, genre: 1, hum: 1, fav: 1 }, blurb: 'Easy-going browsers. A good first shift.' },
+  { id: 'wkd', name: 'Weekday afternoon', from: 13, to: 17, n: 8, queue: 2, patience: 105, wage: 30, tipX: 1.15, need: 1, wide: .3, browse: 2, thief: .5, seller: 1, celeb: .35, rush: .5,
+    mix: { album: 2, artist: 2, song: 2, genre: 2, like: 2, vague: 2, single: 1, regular: 2, hum: 2, fav: 1 }, blurb: 'Students, crate diggers and the odd seller. Vague clues.' },
+  { id: 'fri', name: 'Rainy Friday night', from: 18, to: 22, n: 10, queue: 3, patience: 95, wage: 45, tipX: 1.4, need: 3, wide: .5, browse: 3, thief: 1, seller: 1, rain: true, celeb: .5, rush: .8,
+    mix: { album: 1, song: 2, genre: 2, like: 3, vague: 3, single: 2, deep: 2, regular: 2, hum: 3, fav: 1 }, blurb: 'Busy, wet and picky. Watch for light fingers. Better tips.' },
+  { id: 'rsd', name: 'Record Store Day', from: 8, to: 18, n: 14, queue: 3, patience: 85, wage: 80, tipX: 2, need: 6, wide: .6, browse: 4, thief: 1, seller: 2, celeb: 1, rush: 1,
+    mix: { album: 2, artist: 1, song: 2, genre: 2, like: 3, vague: 4, single: 2, deep: 3, regular: 2, hum: 3, fav: 2 }, blurb: 'Queues out the door, double tips, chaos.' },
 ];
 
 /* ---------------------------------------------------------------
@@ -127,6 +131,19 @@ function makeRequest(type, def, cust) {
     return { type, base: 4, short: `Obscure ${g}`, answer: gm.get(g).slice().sort((p, q) => p.n - q.n)[0], g,
       text: `What's the most obscure ${g} record you've got? Something nobody else has heard.`,
       accept: x => { const [s, r] = genreScore(x, g); if (!s) return [0, r]; const o = x.n <= 8 ? 1 : x.n <= 25 ? .8 : x.n <= 80 ? .55 : .3; return [s * o, o < .5 ? 'everyone’s heard that one' : ''] } } }
+  if (type === 'hum') { const cand = A.ALB.filter(x => (x.songs || []).length); const h = pick(cand.length ? cand : [al]); const sg = h.songs && h.songs.length ? pick(h.songs.slice(0, 4))[0] : h.t;
+    const g = gOf(h), clues = [`It's by someone beginning with “${h.a.replace(/^the\s+/i, '')[0].toUpperCase()}”.`, g ? `It's ${g}, I think.` : `I think it's on an album called something like “${h.t.split(' ')[0]}…”.`, `The song's called “${sg}”! It just came back to me.`];
+    return { type: 'hum', base: 6, short: 'Name that tune ♪', answer: h, sg, g, clues, shown: 0, url: null,
+      text: pick(['I don’t know what it’s called but it goes like this… ♪', 'Can you name this? It goes… ♪ da da daaa…', 'It’s been stuck in my head all week. It goes like… ♪']),
+      accept: x => sameArtist(x.a, h.a) ? (hasSong(x, sg) || sameAlbum(x, h) ? [1, ''] : [.4, 'right band, but that song’s not on this one']) : [0, `no, that’s ${x.a}. Listen again!`] } }
+  if (type === 'fav') { const top = new Set(A.ALB.slice(0, 25).map(x => x.key));
+    return { type: 'fav', base: 4, short: 'Your favourite record', answer: A.ALB[0],
+      text: pick(['What’s YOUR favourite record? Sell me on it.', 'Go on, what would you take to a desert island?', 'What do the staff love? I’ll buy whatever you’re obsessed with.']),
+      accept: x => top.has(x.key) ? [1, `you've played this ${A.fmt(x.n)} times?! Sold`] : x.n >= 50 ? [.7, `${A.fmt(x.n)} plays, fair enough`] : [.4, `you've only played it ${x.n} time${x.n === 1 ? '' : 's'}… bit suspicious`] } }
+  if (type === 'celeb') { const tops = (A.D.arts || []).slice(0, 40).map(a => a[0]).filter(a => albums.some(x => sameArtist(x.a, a))); const a = tops.length ? pick(tops) : al.a; const ans = albums.find(x => sameArtist(x.a, a));
+    return { type: 'celeb', base: 15, short: `Signing for ${a}`, answer: ans, artist: a,
+      text: `Hiya! I play in ${a}. Got any of our records in? Find me one and I'll sign it for you.`,
+      accept: x => sameArtist(x.a, a) ? [1, ''] : [0, `that's not us! We're ${a}`] } }
   // vague: half-remembered records
   const v = pick(A.ALB.slice(0, 200)), clues = [];
   clues.push(`The band's name starts with “${v.a.replace(/^the\s+/i, '')[0].toUpperCase()}”.`);
@@ -204,7 +221,7 @@ function disposeAvatar(c) { if (!c.av) return; c.av.wrap.traverse(o => { if (o.i
 /* ---------------------------------------------------------------
    FIGURES (blocky stand-ins, also used while an avatar loads)
    --------------------------------------------------------------- */
-const DOOR = [0, -0.25], PATH_IN = [[0, -0.25], [-1.5, -1.3], [-1.85, -4.2], [-3.9, -4.15]], SPOTS = [[-4.6, -2.9], [-4.9, -3.6], [-4.3, -4.3]];
+const DOOR = [0, -0.25], PATH_IN = [[0, -0.25], [-1.5, -1.3], [-1.85, -4.2], [-3.9, -4.15]], SPOTS = [[-4.6, -2.9], [-4.9, -3.6], [-4.3, -4.3], [-5.1, -5.0], [-3.9, -5.0]];
 const BROWSE_SPOTS = [[0, -7.6], [-2.2, -7.6], [2.2, -7.6], [-1.5, -2.6], [4.5, -1.3], [-4.6, -7.4], [4.5, -7.0], [2.0, -1.3]];
 const people = [];
 function figure(look) {
@@ -268,8 +285,10 @@ function planShift(def) {
     const seller = !reg && sellers > 0 && i > 0 && Math.random() < .35; if (seller) sellers--;
     plan.push({ reg, kind, look: reg ? reg.look : newLook(kind), seller });
   }
+  if (def.celeb && Math.random() < def.celeb) plan.splice(2 + Math.floor(Math.random() * Math.max(1, def.n - 3)), 0, { kind: CELEB, look: Object.assign(newLook(CELEB), { av: pick(AVATARS.wild || AVATARS.DJ)[1] }), celeb: true });
   return plan;
 }
+const CELEB = { k: 'Musician', pat: 1.5, tip: 1, style: { shirt: 0x141414, legs: 0x141414, hat: true, hatC: 0x141414, glasses: true } };
 function startShift(def) {
   if (SH) return;
   if (C.shifts < def.need) return A.toast(`Unlocks after ${def.need} shifts`);
@@ -278,7 +297,7 @@ function startShift(def) {
   if (def.thief && Math.random() < def.thief) extras.push({ kind: KINDS.find(k => k.k === 'Goth') || KINDS[0], at: 25 + Math.random() * 60, thief: true });
   extras.forEach(e => { e.look = newLook(e.kind); if (e.thief) e.look.hood = 0x161616 });
   const goals = GOALS.filter(g => !g.needs || (g.needs === 'thief' ? extras.some(e => e.thief) : def.seller)).sort(() => Math.random() - .5).slice(0, 2).map(g => ({ ...g, n: 0, done: false }));
-  SH = { def, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
+  SH = { def, rushAt: def.rush && Math.random() < def.rush ? def.n * 40 * (.3 + Math.random() * .3) : 1e9, cap: def.queue, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
   // preload: first three right away, the rest in the background
   [...plan.map(p => p.look.av), ...extras.map(e => e.look.av)].filter(Boolean).forEach((id, i) => setTimeout(() => fetchAvatar(id).catch(() => {}), i < 3 ? 0 : i * 700));
   if (def.rain) SH.rain = snd('rain', { at: new THREE.Vector3(0, 1.4, -.1), vol: .55, loop: true, ref: 3, roll: .6 });
@@ -297,8 +316,13 @@ function spawn(p) {
   const c = makeCustomer(p.look, p.kind, name, { regular: reg, slot: SH.queue.length });
   c.path = [...PATH_IN.slice(1), SPOTS[c.slot]].map(([x, z]) => new THREE.Vector3(x, 0, z));
   if (p.seller) { const pool = A.ALL.filter(a => !a.single && !own(a) && a.n >= 2), r = pick(pool); const value = Math.max(2, Math.round(priceOf(r) * .5)); c.req = { type: 'sell', base: 0, short: `Selling “${r.t}”`, rec: r, value, ask: Math.round(value * 1.4), text: `Alright? I'm clearing out. Want to buy “${r.t}” by ${r.a} off me? I'm after ${money(Math.round(value * 1.4))}.`, accept: () => [0, ''] } }
+  else if (p.celeb) c.req = makeRequest('celeb', def, c);
+  else if (p.rush) c.req = makeRequest(Math.random() < .5 ? 'album' : 'artist', def, c);
   else { let type = wpick(def.mix); if (type === 'regular' && !reg) type = wpick({ ...def.mix, regular: 0 }); c.req = makeRequest(reg ? 'regular' : type, def, c) }
-  c.patMax = def.patience * c.kind.pat * (c.req.type === 'vague' ? 1.35 : 1);
+  if (p.celeb) c.name = `Someone from ${c.req.artist}`; c.rush = !!p.rush;
+  if (c.req.type === 'hum') findClip(c);
+  c.patMax = def.patience * c.kind.pat * (c.req.type === 'vague' || c.req.type === 'hum' ? 1.35 : 1) * (rank() >= 1 ? 1.1 : 1) * (c.rush ? .7 : 1);
+  if (c.req.type === 'vague' && rank() >= 2) c.req.shown = Math.min(c.req.clues.length, c.req.shown + 1);
   SH.queue.push(c); SH.spawned++; snd('bell', { at: DOORP(), vol: .7 }); drawBubble(c); drawBoard();
 }
 function spawnExtra(e) {
@@ -326,7 +350,19 @@ function finishCustomer(c, score, tip, extra) {
    --------------------------------------------------------------- */
 const pos = c => c.g.position.clone().add(new THREE.Vector3(0, c.look.h * .62, 0));
 function talk(c, text, sec = 3.4) { c.say = text; c.sayT = sec; drawBubble(c); A.SFX && A.SFX.babble(c.g, text, c.look.pitch || 1, c.look.h * .9) }
-const reqText = c => c.req.type === 'vague' ? c.req.text + ' ' + c.req.clues.slice(0, c.req.shown).join(' ') : c.req.text;
+const reqText = c => (c.req.type === 'vague' || c.req.type === 'hum') ? c.req.text + ' ' + c.req.clues.slice(0, c.req.shown).join(' ') : c.req.text;
+/* Name that tune: find a 30s iTunes preview of the song, then the customer "hums" a few seconds of it */
+async function findClip(c) { const r = c.req;
+  try { const res = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=15&term=${encodeURIComponent(r.answer.a + ' ' + r.sg)}`); const j = await res.json();
+    const hit = (j.results || []).find(x => x.previewUrl && sameArtist(x.artistName || '', r.answer.a) && baseT(x.trackName || '') === baseT(r.sg)) || (j.results || []).find(x => x.previewUrl && sameArtist(x.artistName || '', r.answer.a));
+    if (hit) { r.url = hit.previewUrl; return } } catch (e) {}
+  r.type = 'song'; r.text = `There's this song, “${r.sg}” by ${r.answer.a}. Which record's it on?`; r.short = `The one with “${r.sg}”`; drawBubble(c) }
+function hum(c) { if (!c || !c.req.url) return c && talk(c, '♪ hmm hmm hmmm… sorry, I can’t remember how it goes.', 2.5); c.p = Math.min(1, c.p + .05); talk(c, '♪ ♫ ♪ (it goes like this…)', 6.5); A.SFX && A.SFX.clip(c.req.url, c.g, 4 + Math.random() * 14, 6, c.look.h * .9) }
+/* confetti burst */
+const BURSTS = [];
+function confetti(at) { const N = 70, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .02), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), N), col = new THREE.Color(), cols = [0xffd23f, 0xd0141b, 0x19b5a5, 0xff4f9a, 0x3a86ff, 0xffffff];
+  const parts = []; for (let i = 0; i < N; i++) { parts.push({ p: at.clone(), v: new THREE.Vector3((Math.random() - .5) * 2.2, 1.6 + Math.random() * 1.8, (Math.random() - .5) * 2.2), r: Math.random() * 6, s: (Math.random() - .5) * 12 }); m.setColorAt(i, col.set(pick(cols))) }
+  m.frustumCulled = false; A.scene.add(m); BURSTS.push({ m, parts, t: 0 }) }
 function give(h, c) {
   if (!SH || !c) return;
   if (c.browser) return confront(c);
@@ -353,13 +389,19 @@ function give(h, c) {
   if (SH.streak >= 3) goalHit('streak');
   if (sc >= .95 && !c.help && !c.clues) goalHit('clean');
   if (sc >= .8 && ['genre', 'like', 'deep', 'regular'].includes(c.req.type)) goalHit('genre');
+  const rankX = rank() >= 3 ? 1.1 : 1, rushX = c.rush ? 2 : 1;
   const speed = c.p > .7 ? 1.5 : c.p > .35 ? 1 : .6, helpX = Math.pow(.5, c.help) * Math.pow(.85, c.clues) * (c.asked ? .85 : 1), mood = c.mood ? 1.25 : 1;
-  const tip = Math.round(c.req.base * sc * speed * helpX * mood * SH.def.tipX * c.kind.tip * (1 + Math.min(.5, SH.streak * .1)) * 100) / 100;
+  const tip = Math.round(c.req.base * sc * speed * helpX * mood * rankX * rushX * SH.def.tipX * c.kind.tip * (1 + Math.min(.5, SH.streak * .1)) * 100) / 100;
   const comm = 1 + (al.single ? 0 : .5);
   SH.tips += tip; SH.comm += comm; addCash(tip + comm); snd('till', { at: TILLP(), vol: .8 });
   if (c.regular) Object.assign(c.regular, sc >= .8 ? { key: al.key, a: al.a, t: al.t, g: gOf(al) } : {});
   else if (sc >= .8 && Math.random() < .5) { C.regulars.push({ name: c.name, kind: c.kind.k, look: c.look, key: al.key, a: al.a, t: al.t, g: gOf(al) }); if (C.regulars.length > 12) C.regulars.shift() }
-  const line = sc >= .95 ? pick(['Perfect! Cheers!', 'That’s the one!', 'You’re a legend.', 'Spot on, ta!', 'Oh I love this one!']) : `${why ? why[0].toUpperCase() + why.slice(1) : 'Close enough'}. I’ll take it.`;
+  let line = sc >= .95 ? pick(['Perfect! Cheers!', 'That’s the one!', 'You’re a legend.', 'Spot on, ta!', 'Oh I love this one!']) : `${why ? why[0].toUpperCase() + why.slice(1) : 'Close enough'}. I’ll take it.`;
+  if (c.req.type === 'fav' && why) line = why[0].toUpperCase() + why.slice(1) + '!';
+  if (c.req.type === 'hum' && sc >= .95) line = `YES! “${c.req.sg}”! How did you know?!`;
+  if (c.req.type === 'celeb') { addOwned(al); if (!C.signed.includes(al.key)) C.signed.push(al.key); save(); line = `Here you go, signed! To my favourite record shop.`; confetti(pos(c)); snd('cheer', { obj: c.g, y: 1.5, vol: .7 }); A.toast(`Signed copy of “${al.t}” added to your collection!`) }
+  addXP(Math.round((sc >= .95 ? 4 : 2) + (c.req.base >= 4 ? 2 : 0)), pos(c));
+  if (SH.streak === 3 || SH.streak === 5 || SH.streak === 8) { confetti(pos(c)); snd('cheer', { obj: c.g, y: 1.5, vol: .6 }) }
   finishCustomer(c, sc, tip);
   if (sc >= .95 && Math.random() < .4) { c.state = 'upsell'; c.upsell = { a: al.a, key: al.key, g: gOf(al) }; c.upT = 18; talk(c, `${line} +${money(tip + comm)}. Anything else you'd recommend? Something like that?`, 5) }
   else { talk(c, `${line}  +${money(tip + comm)}${SH.streak > 1 ? `  🔥×${SH.streak}` : ''}`, 2.4); c.state = 'paid'; setTimeout(() => leave(c), 1700) }
@@ -373,10 +415,11 @@ function chat(c) {
   talk(c, pick(CHAT) + extra, 5); drawBoard(); hud();
 }
 function askMore(c) {
-  if (!c || c.asked) return c && talk(c, 'That’s all I’ve got, sorry!', 2); c.asked = true;
+  if (!c || (c.asked && c.req.type !== 'hum')) return c && talk(c, 'That’s all I’ve got, sorry!', 2); if (c.req.type === 'hum' && c.req.shown >= c.req.clues.length) return talk(c, 'That’s all I’ve got!', 2); c.asked = true;
   const r = c.req, ans = r.answer;
   let t = 'No idea, sorry!';
-  if (r.type === 'vague' && r.shown < r.clues.length) { r.shown++; t = r.clues[r.shown - 1] }
+  if ((r.type === 'vague' || r.type === 'hum') && r.shown < r.clues.length) { r.shown++; t = r.clues[r.shown - 1] }
+  else if (r.type === 'fav') t = 'Something YOU love. Something you play all the time.';
   else if (r.type === 'sell') t = `It's in good nick. Plays fine. ${money(r.value)} would be fair, honestly.`;
   else if (r.type === 'upsell') t = 'Something in the same vein, you know?';
   else if (r.g && (r.type === 'genre' || r.type === 'like' || r.type === 'deep' || r.type === 'regular')) { const sample = A.ALB.filter(x => gOf(x) === r.g).slice(0, 3).map(x => x.a); t = `Stuff like ${[...new Set(sample)].slice(0, 2).join(' or ')}. It's ${r.g}.` }
@@ -408,9 +451,9 @@ function endShift(early) {
   if (!SH || SH.ended) return; SH.ended = true;
   people.forEach(c => { if (c.state === 'wait' || c.state === 'walkin' || c.state === 'browse' || c.state === 'upsell') { talk(c, 'Shop’s shutting? Fine…', 2); setTimeout(() => leave(c), 600) } });
   if (SH.rain) SH.rain.stop();
-  const done = SH.log.filter(l => l.score > 0).length, wage = early ? Math.round(SH.def.wage * (SH.spawned / SH.def.n) * 0.6) : SH.def.wage;
+  const done = SH.log.filter(l => l.score > 0).length, wage = early ? Math.round(SH.def.wage * (SH.spawned / SH.plan.length) * 0.6) : SH.def.wage;
   const goalBonus = SH.goals.filter(g => g.done).reduce((a, g) => a + g.bonus, 0);
-  addCash(wage + goalBonus); if (!early || done >= SH.def.n / 2) C.shifts++;
+  addCash(wage + goalBonus); if (!early || done >= SH.plan.length / 2) C.shifts++;
   const total = SH.tips + SH.comm + wage + goalBonus - SH.stolen; C.best = Math.max(C.best, total); save();
   const avg = SH.log.length ? SH.log.reduce((a, l) => a + l.stars, 0) / SH.log.length : 0;
   const unlocked = SHIFTS.find(s => s.need === C.shifts && s.need > 0);
@@ -422,8 +465,11 @@ let REPORT = null;
 /* ---------------------------------------------------------------
    STAFF BOX: buy records to take home (staff discount)
    --------------------------------------------------------------- */
-export function priceOf(al) { if (al.single) return 2.99; let h = 0; for (const ch of al.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 7.99 + (h % 9) + (al.n > 500 ? 3 : 0) }
-let boxPos = null;
+export function priceOf(al) { const d = C.xp >= 600 ? .8 : 1; return Math.round(basePrice(al) * d * 100) / 100 }
+function basePrice(al) { if (al.single) return 2.99; let h = 0; for (const ch of al.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 7.99 + (h % 9) + (al.n > 500 ? 3 : 0) }
+let boxPos = null, bellObj = null;
+function ringBell() { snd('ding', { obj: bellObj, vol: .8 }); if (bellObj) { bellObj.scale.y = .8; setTimeout(() => bellObj.scale.y = 1, 120) }
+  if (!SH) return A.toast('Clock in at the chalkboard first'); if (SH.spawned >= SH.plan.length) return A.toast('That’s everyone for this shift'); if (SH.queue.length >= SH.cap) return A.toast('The queue’s full: serve someone first'); SH.next = 0; A.toast('Next customer, please!') }
 function buy(h) {
   if (!h.held) return A.toast('Bring a record here to buy it for your bedroom (staff discount!)');
   const al = h.held.al, pr = priceOf(al);
@@ -444,7 +490,7 @@ function drawBoard() {
   const chalk = (t, px, py, size, col = '#f2efe6', al = 'left', max = 940) => { x.textAlign = al; x.font = `${size}px "Permanent Marker",cursive`; x.fillStyle = col; x.fillText(t, px, py, max) };
   if (!SH) {
     chalk('STAFF ROTA', W / 2, 78, 60, '#ffd23f', 'center');
-    chalk(`wallet ${money(C.cash)}  ·  ${'★'.repeat(Math.round(stars()))}${'☆'.repeat(5 - Math.round(stars()))}  ·  ${C.shifts} shifts`, W / 2, 124, 30, '#9fd8c4', 'center');
+    chalk(`${RANKS[rank()][1]}  ·  wallet ${money(C.cash)}  ·  ${'★'.repeat(Math.round(stars()))}${'☆'.repeat(5 - Math.round(stars()))}  ·  ${C.shifts} shifts`, W / 2, 124, 28, '#9fd8c4', 'center');
     SHIFTS.forEach((s, i) => { const y = 150 + i * 98, locked = C.shifts < s.need;
       x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 3; x.strokeRect(40, y + 6, W - 80, 86);
       chalk(s.name, 64, y + 52, 40, locked ? '#8a8a80' : '#f2efe6');
@@ -454,7 +500,7 @@ function drawBoard() {
     chalk('🏠  Go home', W / 2, 618, 32, '#ff9a9a', 'center'); boardRows.push([585, 640, () => A.EXT.goHome && A.EXT.goHome()]);
   } else {
     chalk(`ON SHIFT · ${SH.def.name}`, 50, 64, 38, '#ffd23f'); chalk(clockOf(), W - 50, 64, 38, '#ffd23f', 'right');
-    chalk(`served ${SH.log.filter(l => l.score > 0).length} of ${SH.def.n} · takings ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · streak ×${SH.streak}` : ''}`, 50, 104, 26, '#9fd8c4');
+    chalk(`served ${SH.log.filter(l => l.score > 0).length} of ${SH.plan.length} · takings ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · streak ×${SH.streak}` : ''}`, 50, 104, 26, '#9fd8c4');
     SH.goals.forEach((g, i) => chalk(`${g.done ? '✓' : '○'} ${g.t} (${Math.min(g.n, g.need)}/${g.need}) +£${g.bonus}`, 50, 140 + i * 30, 24, g.done ? '#5bd17a' : '#e6d7a8'));
     SH.queue.forEach((c, i) => { const y = 230 + i * 112;
       chalk(`${i === 0 ? '▶ ' : ''}${c.name} (${c.kind.k})`, 60, y, 32, i === 0 ? '#f2efe6' : '#bdbab0');
@@ -467,7 +513,7 @@ function drawBoard() {
   }
   A.chalkTex.needsUpdate = true;
 }
-function clockOf() { if (!SH) return ''; const d = SH.def, k = Math.min(1, SH.el / (d.n * 40)), m = Math.round((d.from + (d.to - d.from) * k) * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+function clockOf() { if (!SH) return ''; const d = SH.def, k = Math.min(1, SH.el / (SH.plan.length * 40)), m = Math.round((d.from + (d.to - d.from) * k) * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 
 /* ---------------------------------------------------------------
    SPEECH BUBBLES (with tappable options), HUD, VR WRIST TICKET, PANEL
@@ -478,7 +524,7 @@ function optionsFor(c) {
   if (c.state === 'upsell') return [['That’s all, cheers', () => { talk(c, 'Cheers! See you next time.', 2); c.state = 'paid'; setTimeout(() => leave(c), 1500) }]];
   if (c.state !== 'wait') return [];
   if (c.req.type === 'sell') return [[`Offer ${money(Math.max(1, Math.round(c.req.value * .6)))}`, () => offer(c, 'low')], [`Offer ${money(c.req.value)}`, () => offer(c, 'fair')], [`Pay ${money(c.req.ask)}`, () => offer(c, 'ask')], ['No thanks', () => offer(c, 'no')]];
-  const o = []; if (!c.chatted) o.push(['Chat', () => chat(c)]); if (!c.asked) o.push(['Tell me more', () => askMore(c)]); o.push(['Ask the till', () => askTill(c)]); return o;
+  const o = []; if (c.req.type === 'hum') o.push(['♪ Hum it again', () => hum(c)]); if (!c.chatted) o.push(['Chat', () => chat(c)]); if (!c.asked) o.push(['Tell me more', () => askMore(c)]); o.push(['Ask the till', () => askTill(c)]); return o;
 }
 function drawBubble(c) {
   const x = c.bc.getContext('2d'), W = 640, H = 400; x.clearRect(0, 0, W, H); c.bRows = [];
@@ -505,7 +551,7 @@ function hud() {
   if (!hudEl) return; const c = front();
   if (!SH) { hudEl.hidden = true; return } hudEl.hidden = false;
   const served = SH.log.filter(l => l.score > 0).length;
-  hudEl.innerHTML = `<b>${clockOf()}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.def.n} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
+  hudEl.innerHTML = `<b>${clockOf()}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
     (c ? `<br><span><b>${A.esc(c.name)}:</b> ${A.esc(c.state === 'upsell' ? 'Anything else you’d recommend?' : reqText(c))}</span>` : '<br><span>Waiting for customers…</span>');
 }
 function drawTicket() {
@@ -520,7 +566,8 @@ function drawTicket() {
 export function renderPanel() {
   const el = document.getElementById('wbody'); if (!el) return;
   const s = stars(), st = '★'.repeat(Math.round(s)) + '☆'.repeat(5 - Math.round(s));
-  let h = `<p class="hint">Wallet <b>${money(C.cash)}</b> · rating <b>${st}</b> · ${C.shifts} shifts · ${C.served} customers served · ${C.owned.length} records owned · ${C.caught} shoplifters stopped</p>`;
+  const r = rank(), nx = RANKS[r + 1];
+  let h = `<p><b>${RANKS[r][1]}</b> · ${C.xp} XP${nx ? ` · ${nx[0] - C.xp} to ${nx[1]} (${nx[2]})` : ' · top rank!'}</p><p class="hint">Wallet <b>${money(C.cash)}</b> · rating <b>${st}</b> · ${C.shifts} shifts · ${C.served} customers served · ${C.owned.length} records owned · ${C.caught} shoplifters stopped</p>`;
   if (REPORT) { const r = REPORT;
     h += `<div class="shelf"><div class="hd"><span>Shift report: ${A.esc(r.def.name)}</span><span>${'★'.repeat(Math.round(r.avg))}</span></div>` +
       r.log.map(l => `<div class="hint">${l.score > 0 ? '✓' : '✗'} ${A.esc(l.name)}: ${A.esc(l.short)} ${l.extra === 'bought' ? '· you bought it' : l.extra === 'declined' ? '· no deal' : l.score > 0 ? '· tip ' + money(l.tip) + (l.extra === 'upsell' ? ' + upsell' : '') : '· walked out'}</div>`).join('') +
@@ -538,6 +585,9 @@ export function renderPanel() {
   <li><b>Sellers</b> bring records in: haggle and they go straight into your collection.</li>
   <li>Keep an eye on browsers. If someone's acting shifty, tap them before they reach the door.</li>
   <li>Music on the shop turntable sets the mood: play the genre a customer likes and they'll wait longer and tip more. Use <b>Shop shuffle</b> on shift.</li>
+  <li><b>Name that tune</b>: some customers hum a few seconds of the song (it really plays). <b>Musicians</b> from your top artists sometimes drop in and sign their record for you. Some customers want <b>your favourite</b>: pick something you really play.</li>
+  <li>Waiting? Ring the <b>bell</b> on the counter to call the next customer. Watch out for coach parties.</li>
+  <li>Earn XP to climb the ranks: each rank adds a perk.</li>
   <li>Two daily goals per shift pay a bonus. Records you <b>own</b> play in full; anything else gets a 30-second listening-post preview.</li></ul>`;
   el.innerHTML = h;
 }
@@ -551,10 +601,11 @@ function tick(dt) {
   if (SH && !SH.ended) {
     SH.el += dt; SH.next -= dt;
     // spawn the next planned customer once their avatar is ready (or we've waited 8s)
-    if (SH.spawned < SH.def.n && SH.queue.length < SH.def.queue && SH.next <= 0) { const p = SH.plan[SH.spawned];
-      if (avReady(p.look.av) || SH.waited > 8) { spawn(p); SH.next = 9 + Math.random() * 9; SH.waited = 0 } else { SH.waited += dt; if (p.look.av) fetchAvatar(p.look.av).catch(() => { SH && (SH.waited = 99) }) } }
+    if (SH.el > SH.rushAt) { SH.rushAt = 1e9; SH.cap = Math.min(5, SH.def.queue + 2); for (let k = 0; k < 3; k++) { const kind = pick(KINDS); SH.plan.splice(SH.spawned + k, 0, { kind, look: newLook(kind), rush: true }) } SH.next = 0; snd('cheer', { at: new THREE.Vector3(0, 1.5, -.5), vol: .6 }); A.toast('Coach party! Three quick customers, double tips. Go go go!') }
+    if (SH.spawned < SH.plan.length && SH.queue.length < SH.cap && SH.next <= 0) { const p = SH.plan[SH.spawned];
+      if (avReady(p.look.av) || SH.waited > 8) { spawn(p); SH.next = p.rush ? 2 : 9 + Math.random() * 9; SH.waited = 0 } else { SH.waited += dt; if (p.look.av) fetchAvatar(p.look.av).catch(() => { SH && (SH.waited = 99) }) } }
     SH.extras.forEach(e => { if (!e.done && SH.el > e.at && (avReady(e.look.av) || SH.el > e.at + 8)) { e.done = true; spawnExtra(e) } });
-    if (SH.spawned >= SH.def.n && !SH.queue.length) endShift(false);
+    if (SH.spawned >= SH.plan.length && !SH.queue.length) endShift(false);
     const np = A.playing;
     SH.queue.forEach(c => { if (c.state !== 'wait' && c.state !== 'upsell') return;
       if (c.state === 'upsell') { c.upT -= dt; if (c.upT <= 0) { talk(c, 'No worries, cheers!', 2); c.state = 'paid'; setTimeout(() => leave(c), 1200) } return }
@@ -569,6 +620,9 @@ function tick(dt) {
     boardT -= dt; if (boardT <= 0) { boardT = 1; drawBoard() }
     hudT -= dt; if (hudT <= 0) { hudT = .5; hud() }
   }
+  for (let b = BURSTS.length - 1; b >= 0; b--) { const B = BURSTS[b]; B.t += dt; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+    B.parts.forEach((p, i) => { p.v.y -= 4.5 * dt; p.v.multiplyScalar(.985); p.p.addScaledVector(p.v, dt); if (p.p.y < .01) { p.p.y = .01; p.v.set(0, 0, 0) } p.r += p.s * dt; q.setFromEuler(e.set(p.r, p.r * .7, 0)); m4.compose(p.p, q, one); B.m.setMatrixAt(i, m4) });
+    B.m.instanceMatrix.needsUpdate = true; if (B.t > 4) { A.scene.remove(B.m); B.m.geometry.dispose(); B.m.material.dispose(); BURSTS.splice(b, 1) } }
   A.camera.getWorldPosition(camP);
   for (let i = people.length - 1; i >= 0; i--) { const c = people[i];
     if (c.sayT > 0) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; drawBubble(c) } }
@@ -579,7 +633,7 @@ function tick(dt) {
       c.legL.rotation.x = s; c.legR.rotation.x = -s; c.armL.rotation.x = -s * .6; c.armR.rotation.x = s * .6; if (c.av) poseAvatar(c, s * 1.4);
     } else {
       c.legL.rotation.x = c.legR.rotation.x = c.armL.rotation.x = c.armR.rotation.x = 0;
-      if (c.state === 'walkin') { c.state = 'wait'; drawBubble(c); if (c.slot === 0) talk(c, pick(['Hiya!', 'Alright?', 'Morning!', 'Hey there.']) + ' ' + reqText(c), 5) }
+      if (c.state === 'walkin') { c.state = 'wait'; drawBubble(c); if (c.slot === 0) { talk(c, pick(['Hiya!', 'Alright?', 'Morning!', 'Hey there.']) + ' ' + reqText(c), 5); if (c.req.type === 'hum') setTimeout(() => hum(c), 1800) } }
       if (c.state === 'leaving') { if (c.thief && !c.caught && SH) { SH.stolen += 8; addCash(-Math.min(8, C.cash)); A.toast('Someone walked out with a record! £8 off your takings.'); snd('no', { vol: .5 }) } A.scene.remove(c.g); disposeAvatar(c); people.splice(i, 1); continue }
       if (c.state === 'browse') { c.browseT -= dt; const look = Math.sin(performance.now() / (c.thief ? 300 : 900) + i) * (c.thief ? .8 : .3); if (c.av) poseAvatar(c, 0, look); else c.head.rotation.y = look;
         if (c.browseT <= 0) { if (!c.thief) talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); c.state = 'leaving'; c.path = exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
@@ -605,6 +659,14 @@ export function init(api) {
   const lm = new THREE.Mesh(new THREE.PlaneGeometry(.4, .125), new THREE.MeshBasicMaterial({ map: lab })); lm.position.set(0, .09, .162); bg.add(lm);
   const bhit = new THREE.Mesh(new THREE.BoxGeometry(.5, .35, .42), new THREE.MeshBasicMaterial({ visible: false })); bhit.position.y = .12; bhit.userData = { type: 'staffbox' }; bg.add(bhit); A.pickables.push(bhit);
   boxPos = new THREE.Vector3(-5.15, 1.1, -1.95);
+  // counter bell: tap it to call the next customer instead of waiting
+  const bell = new THREE.Group(); bell.position.set(-4.3, 1.03, -1.62); A.scene.add(bell);
+  const bm = new THREE.MeshStandardMaterial({ color: 0xd8b25a, metalness: .9, roughness: .25 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(.045, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), bm); dome.position.y = .012; bell.add(dome);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.055, .06, .012, 20), new THREE.MeshStandardMaterial({ color: 0x1a1a1a })); base.position.y = .006; bell.add(base);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.009, 10, 8), bm); knob.position.y = .06; bell.add(knob);
+  const bhit2 = new THREE.Mesh(new THREE.BoxGeometry(.16, .14, .16), new THREE.MeshBasicMaterial({ visible: false })); bhit2.position.y = .05; bhit2.userData = { type: 'counterbell' }; bell.add(bhit2); A.pickables.push(bhit2);
+  bellObj = bell;
   // VR wrist ticket, beside the left hand's guide so they don't overlap
   ticketC = document.createElement('canvas'); ticketC.width = 512; ticketC.height = 360; const tt = new THREE.CanvasTexture(ticketC); tt.colorSpace = THREE.SRGBColorSpace;
   ticket = new THREE.Mesh(new THREE.PlaneGeometry(.15, .105), new THREE.MeshBasicMaterial({ map: tt, depthTest: false })); ticket.renderOrder = 21; ticket.position.set(-.135, .085, .05); ticket.rotation.set(-.85, .35, 0); ticket.visible = false;
@@ -615,6 +677,7 @@ export function init(api) {
   E.pick.customer = (h, hit) => give(h, hit.object.userData.cust);
   E.pick.bubble = (h, hit) => { const c = hit.object.userData.cust; if (!hit.uv || !c) return; const px = hit.uv.x * 640, py = (1 - hit.uv.y) * 400, r = (c.bRows || []).find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (r) { snd('blip', { obj: c.g, y: c.look.h + .3, vol: .5 }); r[4]() } else give(h, c) };
   E.pick.staffbox = h => buy(h);
+  E.pick.counterbell = () => ringBell();
   E.pick.shiftboard = (h, hit) => { if (!hit.uv) return; const y = (1 - hit.uv.y) * 640, r = boardRows.find(([a, b]) => y >= a && y <= b); if (r) r[2](); else if (!SH) { renderPanel(); A.openPanel('pwork') } };
   E.release.push(h => { if (!h.held) return false; const hp = h.anchor.getWorldPosition(new THREE.Vector3());
     if (hp.distanceTo(boxPos) < .35) { buy(h); return true }
@@ -627,7 +690,7 @@ export function init(api) {
       if (held && c.req.type !== 'sell') acts.unshift([c.state === 'upsell' ? `Recommend to ${c.name}` : `Give to ${c.name}`, 'y', () => give(A.screenHand, c)]);
       optionsFor(c).forEach(([t, f]) => acts.push([t, '', f]));
     }
-    if (SH && area !== 'home') acts.push(['Shop shuffle', '', () => A.shopShuffle()]);
+    if (SH && area !== 'home') { if (!c && SH.spawned < SH.plan.length) acts.unshift(['🔔 Next customer', 'y', ringBell]); acts.push(['Shop shuffle', '', () => A.shopShuffle()]) }
     if (held && area !== 'home' && !own(held.al)) acts.push([`Buy for home ${money(priceOf(held.al))}`, '', () => buy(A.screenHand)]);
   });
   document.getElementById('bwork').onclick = () => { renderPanel(); A.openPanel('pwork') };
@@ -636,5 +699,5 @@ export function init(api) {
   renderPanel(); drawBoard();
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }
