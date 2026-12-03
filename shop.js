@@ -476,24 +476,25 @@ function grab(h,slotMesh,opts={}){
   h.held={kind:'sleeve',al,obj:rec,song:SONGPICK.get(al.key),sticky:opts.sticky!==false};if(SP.connected()&&!al.single)SP.matchAlbum(al.a,al.t).catch(()=>{});buzz(h,.3,40);
   fly(rec,worldOf(h.anchor),opts.near?.12:.3,()=>{h.anchor.attach(rec);rec.position.set(0,0,0);rec.quaternion.identity()});ui();
 }
-/* slide the vinyl out of its sleeve, into the same hand (the sleeve goes home) or into the other hand (the sleeve stays) */
-function takeOut(h,to){
-  if(!h.held||h.held.kind!=='sleeve'||h.held.busy||h.held.empty)return;to=to||h;if(to!==h&&to.held)return;
-  const rec=h.held.obj,disc=rec.userData.disc,al=h.held.al,song=h.held.song,sticky=h.held.sticky;
-  h.held.busy=true;buzz(h,.15,25);let t=0;const out=al.single?.2:.33;
-  // runs on the render loop: the page's own frame timer pauses while a VR headset is in use
-  const slide=dt=>{t+=dt;disc.position.x=Math.min(out,t*1.1);if(t*1.1<out){buzz(h,.08,12);return false}
-    to.anchor.attach(disc);fly(disc,worldOf(to.anchor),.16,()=>{to.anchor.attach(disc);disc.position.set(0,0,0);disc.quaternion.identity()});
-    if(to===h){returnHome(rec,h.home,h.homeQ);h.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song,sticky}}
-    else{h.held.busy=false;h.held.empty=true;rec.userData.disc=null;to.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song,sticky:false};to.home=h.home;to.homeQ=h.homeQ}
-    buzz(to,.45,45);ui();return true};
-  tasks.push(slide);
+/* taking the vinyl out, in two pulls: the first slides it halfway out, the second pulls it free.
+   The state changes at once; the movement is only for show, so nothing can get stuck. */
+function slideTo(disc,x,sec){const x0=disc.position.x;let t=0;tasks.push(dt=>{t+=dt;const k=Math.min(1,t/sec);disc.position.x=x0+(x-x0)*k;return k>=1})}
+function takeOut(h,to,opts={}){
+  if(!h.held||h.held.kind!=='sleeve'||h.held.empty)return;to=to||h;if(to!==h&&to.held)return;
+  const H=h.held,rec=H.obj,disc=rec.userData.disc,al=H.al,out=al.single?.2:.33;if(!disc)return;
+  if(to===h&&!opts.full&&H.stage!=='half'){H.stage='half';slideTo(disc,out*.55,.25);buzz(h,.35,40);ui();return}
+  // pull it free
+  H.stage='out';buzz(to,.5,50);
+  to.anchor.attach(disc);fly(disc,worldOf(to.anchor),.18,()=>{to.anchor.attach(disc);disc.position.set(0,0,0);disc.quaternion.identity()});
+  if(to===h){returnHome(rec,h.home,h.homeQ);h.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song:H.song,sticky:H.sticky}}
+  else{H.empty=true;H.stage=null;rec.userData.disc=null;to.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song:H.song,sticky:false};to.home=h.home;to.homeQ=h.homeQ}
+  ui();
 }
 function returnHome(obj,home,homeQ,done){const al=obj.userData.album;fly(obj,()=>{const m=slotFor(al);if(m){m.updateMatrixWorld();return [m.getWorldPosition(new THREE.Vector3()),m.getWorldQuaternion(new THREE.Quaternion())]}return [home,homeQ]},.6,()=>{obj.removeFromParent();
   if(![...hands].some(x=>x.held&&x.held.al===al)&&!(playing&&playing.al===al)){OUT.delete(al.key);rerenderFor(al)}done&&done()})}
 function putBack(h){if(!h.held)return;const H=h.held;h.held=null;
   if(H.kind==='disc'){const sh=hands.find(o=>o!==h&&o.held&&o.held.kind==='sleeve'&&o.held.empty&&o.held.al===H.al);
-    if(sh){const rec=sh.held.obj;fly(H.obj,worldOf(rec),.22,()=>{rec.attach(H.obj);H.obj.position.set(0,0,0);H.obj.quaternion.identity()});rec.userData.disc=H.obj;sh.held.empty=false;buzz(sh,.35,35);ui();return}}
+    if(sh){const rec=sh.held.obj;fly(H.obj,worldOf(rec),.22,()=>{rec.attach(H.obj);H.obj.position.set(0,0,0);H.obj.quaternion.identity()});rec.userData.disc=H.obj;sh.held.empty=false;sh.held.stage=null;buzz(sh,.35,35);ui();return}}
   returnHome(H.obj,h.home||H.home,h.homeQ||H.homeQ);ui()}
 function place(h){
   if(!h.held||h.held.kind!=='disc')return;
@@ -697,6 +698,7 @@ function nearRecord(st){
   return best;
 }
 function onTrigger(st){
+  st.flashT=performance.now()+450;
   const h=st.h,hit=ctrlHit(st),u=hit?hit.object.userData:{};
   if(['page','np','spotify','stop','pad'].includes(u.type))return act(h,hit,hit.point);
   if(h.held){const H=h.held;
@@ -724,11 +726,13 @@ function onGripDown(st){
 function onGripUp(st){const h=st.h;if(!h.held||h.held.sticky)return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
 function hintFor(st){
   if(st.sayT>performance.now())return [st.sayText];
+  if(!st.h.held&&st.flashT>performance.now())return ['Trigger ✓'];
   const h=st.h,H=h.held,o=other(st),left=st.src&&st.src.handedness==='left';
-  if(H&&H.kind==='sleeve'&&H.busy)return ['Sliding it out…'];
-  if(H&&H.kind==='sleeve'&&!H.empty)return ['Trigger or A/X: vinyl out','or grip it with your other hand',H.sticky?'Grip: put it back':'Let go: put it back'];
+  const fl=st.flashT>performance.now()?'Trigger ✓  ':'';
+  if(H&&H.kind==='sleeve'&&!H.empty&&H.stage==='half')return [fl+'Trigger again: pull it out','(or A/X, or grip with other hand)',H.sticky?'Grip: put it back':'Let go: put it back'];
+  if(H&&H.kind==='sleeve'&&!H.empty)return [fl+'Trigger: slide the vinyl out','or grip it with your other hand',H.sticky?'Grip: put it back':'Let go: put it back'];
   if(H&&H.kind==='sleeve')return ['Empty sleeve',H.sticky?'Grip: put it back':'Let go: put it back'];
-  if(H&&H.kind==='disc')return nearDeck(h)?['Let go or trigger','to drop the needle ▶']:['Take it to the turntable',areaOf(dolly.position.x)==='room'?'it’s on the cabinet ahead':'Listening room: right-hand door',H.sticky?'Grip: put it back':'Let go: put it back'];
+  if(H&&H.kind==='disc')return nearDeck(h)?[(st.flashT>performance.now()?'Trigger ✓  ':'')+'Let go or trigger','to drop the needle ▶']:['Take it to the turntable',areaOf(dolly.position.x)==='room'?'it’s on the cabinet ahead':'Listening room: right-hand door',H.sticky?'Grip: put it back':'Let go: put it back'];
   if(o&&o.h.held&&o.h.held.kind==='sleeve'&&!o.h.held.empty)return ['Grip near the sleeve','to pull the vinyl out'];
   if(st.hover)return ['Grip: hold it','Trigger: pick it up'];
   return left?['Stick: walk','Grip or trigger: pick up','B/Y on a crate: flip back']:['Stick ↑: jump · ←→: turn','Grip or trigger: pick up','Trigger on a crate: flip'];
@@ -777,7 +781,7 @@ renderer.xr.addEventListener('sessionend',()=>{camera.position.set(0,1.6,0);yaw=
 function ui(){
   const h=screenHand.held,acts=[];const area=areaOf(dolly.position.x);
   if(h){const al=h.al;$('held').innerHTML=`<div><b>${esc(al.t)}</b><br><span>${esc(al.a)} · ${fmt(al.n)} plays · ${al.single?'7" single':'#'+(al.i+1)}${genreOf(al)?' · '+esc(genreOf(al)):''}</span></div>`;
-    if(h.kind==='sleeve')acts.push(['Take the vinyl out','y',()=>takeOut(screenHand)]);
+    if(h.kind==='sleeve')acts.push(['Take the vinyl out','y',()=>takeOut(screenHand,screenHand,{full:true})]);
     else acts.push([area==='room'?'Play':'Play in the listening room','y',playHeld]);
     acts.push(['Put back','',()=>putBack(screenHand)]);
     SHELVES.slice(0,3).forEach((s2,i)=>acts.push([`+ ${s2.name}`,'',()=>addToShelf(al,i)]));
