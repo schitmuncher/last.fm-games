@@ -458,7 +458,7 @@ addPendant(8.5,H,0.34,-4.5,2.0,1.1);
   fixtureBulbs.forEach(([x,y,z],i)=>{m4.compose(new THREE.Vector3(x,y,z),q0,new THREE.Vector3(1,1,1));bulbMesh.setMatrixAt(i,m4)});
   fixtureCones.forEach(([x,y,z,r,h],i)=>{m4.compose(new THREE.Vector3(x,y,z),q0,new THREE.Vector3(r,h,r));coneMesh.setMatrixAt(i,m4)});
   bulbMesh.instanceMatrix.needsUpdate=true;coneMesh.instanceMatrix.needsUpdate=true;
-  scene.add(bulbMesh,coneMesh);
+  coneMesh.name='cones';scene.add(bulbMesh,coneMesh);
 })();
 
 /* ---------- neon sign + wall glow ---------- */
@@ -921,7 +921,7 @@ async function startMusic(al,song){
     const s2=songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12))&&norm(x.collectionName||'').startsWith(nt.slice(0,8)))||songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12)))||songs[0];
     if(!playing||playing.al!==al||playing.song!==song)return;
     if(!s2){drawNowPlaying(al,'No preview found. Play it in Spotify.');return}
-    if(audio)audio.pause();audio=new Audio(s2.previewUrl);audio.loop=true;audio.volume=.85;await audio.play();drawNowPlaying(al,`Preview: “${s2.trackName}”`);
+    if(audio)audio.pause();audio=new Audio(s2.previewUrl);audio.loop=true;audio.volume=QS.vol;await audio.play();drawNowPlaying(al,`Preview: “${s2.trackName}”`);
   }catch(e){if(playing&&playing.al===al)drawNowPlaying(al,'Preview unavailable here. Play it in Spotify.')}
 }
 function onSpState(st){
@@ -1154,18 +1154,90 @@ function stepVR(dt,now){
       else{
         if(y<-.65){st.aim=true;st.land=aimArc(st)}
         else if(st.aim&&y>-.35){st.aim=false;arc.visible=false;tring.visible=false;if(st.land){teleportTo(st.land);buzz(st.h,.3,30)}}
-        if(!st.aim&&Math.abs(x)>.65&&now-st.lastTurn>320){st.lastTurn=now;const ang=-Math.sign(x)*Math.PI/6;camera.getWorldPosition(_p);dolly.position.sub(_p).applyAxisAngle(new THREE.Vector3(0,1,0),ang).add(_p);dolly.rotation.y+=ang;dolly.position.y=0}
+        if(!st.aim&&QS.smooth&&Math.abs(x)>.2)turnBy(-x*dt*2.2);
+        else if(!st.aim&&Math.abs(x)>.65&&now-st.lastTurn>320){st.lastTurn=now;turnBy(-Math.sign(x)*QS.snap*Math.PI/180)}
       }
       const b4=!!(gp.buttons[4]&&gp.buttons[4].pressed),b5=!!(gp.buttons[5]&&gp.buttons[5].pressed),H=st.h.held;
       if(b4&&!st.b4){if(H&&H.kind==='sleeve')takeOut(st.h);else if(H&&H.kind==='disc'){if(nearDeck(st.h))place(st.h);else putBack(st.h)}}
       if(b5&&!st.b5){if(H)addToShelf(H.al);else if(hit&&hit.object.userData.type==='crate')flip(hit.object.userData.crate,-1);else if(hit&&hit.object.userData.crate)flip(hit.object.userData.crate,-1)}
       st.b4=b4;st.b5=b5;
+      // quick menu: the left menu button (if the browser passes it on) or a left thumbstick click
+      if(st.src.handedness==='left'){const pro=(st.src.profiles||[]).some(p=>p.includes('pro'));const mb=!!(gp.buttons[3]&&gp.buttons[3].pressed)||(!pro&&Array.from(gp.buttons).slice(6).some(b=>b&&b.pressed));if(mb&&!st.mb)toggleQuick(st);st.mb=mb}
     }
+    st.hint.m.visible=QS.hints&&!(qMenu.visible&&qMenu.parent===st.grip);
     drawHint(st,hintFor(st));
   });
   setHover(hov);showLabel(hov);
   ghost.visible=anyDisc&&closest<.9;if(ghost.visible){ghost.material.opacity=closest<.42?.6+.25*Math.sin(now/120):.22}
+  dolly.position.y=QS.seated?.5:0;
+  if(qMenu.visible&&now-qMenu.userData.drawn>1000)drawQuick();
 }
+
+/* =========================================================
+   VR QUICK MENU: left menu button or left thumbstick click.
+   Point the right controller at a tile and pull the trigger.
+   ========================================================= */
+const QS=Object.assign({snap:30,smooth:false,hints:true,seated:false,perf:false,vol:.85,bright:1.06},LS.get('ss-vrq',{}));
+const saveQS=()=>LS.set('ss-vrq',QS);
+function turnBy(ang){camera.getWorldPosition(_p);dolly.position.sub(_p).applyAxisAngle(new THREE.Vector3(0,1,0),ang).add(_p);dolly.rotation.y+=ang;dolly.position.y=0}
+function turnToward(pt){if(!renderer.xr.isPresenting)return;camera.getWorldDirection(_dv);camera.getWorldPosition(_p);const want=Math.atan2(-(pt.x-_p.x),-(pt.z-_p.z)),have=Math.atan2(-_dv.x,-_dv.z);let d=want-have;d=Math.atan2(Math.sin(d),Math.cos(d));turnBy(d)}
+function applyPerf(){shopSpot.castShadow=roomSpot.castShadow=!QS.perf;moteMesh.visible=!QS.perf;const c=scene.getObjectByName('cones');if(c)c.visible=!QS.perf;renderer.toneMappingExposure=QS.bright}
+const qC=document.createElement('canvas');qC.width=768;qC.height=1024;const qT=new THREE.CanvasTexture(qC);qT.colorSpace=THREE.SRGBColorSpace;
+const qMenu=new THREE.Mesh(new THREE.PlaneGeometry(.26,.3467),new THREE.MeshBasicMaterial({map:qT,transparent:true,depthTest:false}));
+qMenu.renderOrder=22;qMenu.visible=false;qMenu.position.set(0,.2,-.01);qMenu.rotation.x=-.6;qMenu.userData={type:'qmenu',drawn:0};pickables.push(qMenu);
+const QTABS=['Go','Music','Work & home','Settings'];let qTab=0,qCells=[];
+const freeHand=()=>{const r=ctrls.find(s=>s.src&&s.src.handedness==='right');return r&&!r.h.held?r.h:hands.find(h=>!h.held&&h.id!=='screen')||screenHand};
+function spinRandom(){const pool=ALB.slice(0,120),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return toast('Free up a hand first');
+  grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});
+  takeOut(h,h,{full:true});const P=areaOf(dolly.position.x)==='home'&&EXT.decks[0]?EXT.decks[0]:platter;setTimeout(()=>place(h,P),350);toast(`Spinning “${al.t}” by ${al.a}`)}
+function songStep(d){if(!playing)return toast('Nothing playing');const sg=playing.al.songs||[];if(sg.length<2)return toast('Only one song on this one');const i=Math.max(0,sg.findIndex(x=>x[0]===playing.song));playSong(sg[(i+d+sg.length)%sg.length][0])}
+function luckyDip(){const ok=crates.filter(c=>c.list&&c.list.length);if(!ok.length)return toast('The Stacks are still being built');const c=ok[Math.floor(Math.random()*ok.length)];const [p]=crateStand(c);
+  if(renderer.xr.isPresenting){teleportTo(p);c.g.updateMatrixWorld();turnToward(c.g.getWorldPosition(new THREE.Vector3()))}else go(p);toast(`Lucky dip: crate ${short(c.list[0].a)}–${short(c.list[c.list.length-1].a)}`)}
+function quickItems(){
+  const W=window.WORK,Hm=window.HOME,area=areaOf(dolly.position.x),on=v=>v?'ON':'OFF';
+  if(qTab===0)return [
+    ['Shop floor',area==='shop'?'you are here':'',()=>goShop()],['Listening room',area==='room'?'you are here':'',()=>goRoom()],
+    ['The Stacks','every album, A to Z',()=>goStacks()],['Home','your bedroom',()=>EXT.goHome&&EXT.goHome()],
+    ['The till','work counter',()=>{if(renderer.xr.isPresenting){teleportTo(V(-3.8,-3.1));turnToward(V3(-4.6,1.4,-.7))}else go(V(-3.8,-3.1))}],
+    ['Lucky dip','random crate',luckyDip],['Turn around','180°',()=>turnBy(Math.PI),1],
+    ['Face the room','turn to the middle',()=>{const a=area;turnToward(a==='home'?V3(16.75,1,-5):a==='room'?V3(8.5,1,-5):a==='hall'?V3(-14,1,-5):V3(0,1,-5))},1]];
+  if(qTab===1){const np=playing?`${playing.song||playing.al.t}`:'nothing playing';return [
+    ['Stop',np,()=>stop(),1],['Next song',playing?'skip':'',()=>songStep(1),1],['Previous song','',()=>songStep(-1),1],
+    ['Spin something','random favourite',spinRandom],['Preview volume',Math.round(QS.vol*100)+'%',()=>{QS.vol=QS.vol>=1?.25:Math.min(1,QS.vol+.25);if(audio)audio.volume=QS.vol;saveQS()},1],
+    ['Put it all back','empty both hands',()=>{hands.forEach(h=>h.held&&putBack(h))},1],
+    ['Add to My picks',hands.some(h=>h.held)?'record in hand':'hold a record',()=>{const h=hands.find(x=>x.held);if(h)addToShelf(h.held.al);else toast('Hold a record first')},1],
+    ['Spotify',SP.connected()?'connected':'not connected',()=>toast(SP.connected()?'Playing through Spotify':'Connect Spotify on the page, outside VR'),1]]}
+  if(qTab===2){const it=[];
+    if(W){const SH=W.SH,c=W.front&&W.front();
+      if(!SH){const ok=W.SHIFTS.map((s,i)=>[s,i]).filter(([s])=>W.C.shifts>=s.need);ok.slice(-3).reverse().forEach(([s,i])=>it.push([`Clock in`,s.name,()=>W.startShift(i)]))}
+      else{it.push(['Say that again',c?c.name:'no one waiting',()=>c&&W.give({held:null},c),1],['Another clue',c&&c.req.type==='vague'?`${c.req.clues.length-c.req.shown} left`:'vague ones only',()=>c&&W.clue(c),1],
+        ['Ask the till','halves the tip',()=>c&&W.askTill(c),1],['End shift','',()=>W.endShift(true)])}}
+    if(Hm){it.push(['Telly',Hm.G.on?'on':'off',()=>Hm.togglePower(),1]);
+      it.push(['Wallpaper','next one you own',()=>{const C=W.C;const own=[0,1,2,3].filter(i=>i===0||C.items['wall'+i]);Hm.chooseWall(own[(own.indexOf(C.room.wall||0)+1)%own.length])},1])}
+    return it}
+  return [['Snap turn',QS.smooth?'smooth':QS.snap+'°',()=>{if(QS.smooth){QS.smooth=false;QS.snap=30}else if(QS.snap===30)QS.snap=45;else if(QS.snap===45)QS.snap=90;else QS.smooth=true;saveQS()},1],
+    ['Controller guides',on(QS.hints),()=>{QS.hints=!QS.hints;saveQS()},1],['Seated mode',on(QS.seated),()=>{QS.seated=!QS.seated;saveQS()},1],
+    ['Performance mode',QS.perf?'ON (no shadows/dust)':'OFF',()=>{QS.perf=!QS.perf;applyPerf();saveQS()},1],
+    ['Brightness',QS.bright<1?'dim':QS.bright>1.1?'bright':'normal',()=>{QS.bright=QS.bright<1?1.06:QS.bright>1.1?.9:1.3;applyPerf();saveQS()},1],
+    ['Recentre','face forward',()=>{dolly.rotation.y=0;toast('Recentred')},1],
+    ['Exit VR','back to the page',()=>{const s=renderer.xr.getSession();s&&s.end()}]]}
+function drawQuick(){
+  const x=qC.getContext('2d'),W=768,H=1024;qMenu.userData.drawn=performance.now();qCells=[];
+  x.clearRect(0,0,W,H);x.fillStyle='rgba(20,16,16,.94)';x.beginPath();x.roundRect(4,4,W-8,H-8,40);x.fill();x.strokeStyle='#ffd23f';x.lineWidth=5;x.stroke();
+  const Wk=window.WORK,cash=Wk?'£'+Wk.C.cash.toFixed(2):'';
+  x.fillStyle='#ffd23f';x.font='52px "Archivo Black",sans-serif';x.textAlign='left';x.fillText('Quick menu',36,82);
+  x.fillStyle='#fff6f2';x.font='800 30px Archivo,sans-serif';x.textAlign='right';x.fillText(cash+(Wk&&Wk.SH?' · on shift':''),W-36,80);
+  QTABS.forEach((t,i)=>{const w=(W-72)/4,x0=36+i*w;x.fillStyle=i===qTab?'#ffd23f':'rgba(255,255,255,.1)';x.beginPath();x.roundRect(x0+4,112,w-8,74,20);x.fill();
+    x.fillStyle=i===qTab?'#170707':'#fff6f2';x.textAlign='center';x.font=`800 ${t.length>8?24:30}px Archivo,sans-serif`;x.fillText(t,x0+w/2,160);qCells.push([x0,112,x0+w,186,()=>{qTab=i},1])});
+  const it=quickItems();it.slice(0,12).forEach(([l,sub,f,keep],k)=>{const col=k%2,row=k>>1,cw=(W-84)/2,x0=36+col*(cw+12),y0=208+row*132;
+    x.fillStyle='rgba(255,255,255,.1)';x.beginPath();x.roundRect(x0,y0,cw,118,22);x.fill();x.textAlign='left';x.fillStyle='#fff6f2';x.font='36px "Archivo Black",sans-serif';x.fillText(l,x0+20,y0+54,cw-36);
+    x.fillStyle='#ffd23f';x.font='700 26px Archivo,sans-serif';x.fillText(sub||'',x0+20,y0+94,cw-36);qCells.push([x0,y0,x0+cw,y0+118,f,keep])});
+  if(!it.length){x.fillStyle='#fff6f2';x.textAlign='center';x.font='700 30px Archivo,sans-serif';x.fillText('Nothing here yet',W/2,400)}
+  x.fillStyle='rgba(255,246,242,.6)';x.textAlign='center';x.font='600 24px Archivo,sans-serif';x.fillText('Point with your right hand and pull the trigger · stick click closes',W/2,H-30,W-60);
+  qT.needsUpdate=true}
+function toggleQuick(st){if(qMenu.visible&&qMenu.parent===st.grip){qMenu.visible=false;buzz(st.h,.2,20);return}st.grip.add(qMenu);qMenu.visible=true;drawQuick();buzz(st.h,.35,30)}
+EXT.pick.qmenu=(h,hit)=>{if(!hit.uv)return;const px=hit.uv.x*768,py=(1-hit.uv.y)*1024,c=qCells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);if(!c)return;buzz(h,.3,25);c[4]();if(c[5])drawQuick();else{qMenu.visible=false;ui()}};
+applyPerf();
 /* floor pads that take you straight to each room */
 function makePads(){
   const pad=(x,z,text,go)=>{const t=canvasTex(512,512,(c,w,h)=>{c.fillStyle='rgba(29,185,84,.9)';c.beginPath();c.arc(w/2,h/2,w/2-8,0,TAU);c.fill();c.strokeStyle='#fff';c.lineWidth=14;c.stroke();c.fillStyle='#fff';c.textAlign='center';c.font='72px "Archivo Black",sans-serif';c.fillText('GO',w/2,h/2-20);c.font='800 52px Archivo,sans-serif';wrap(c,text,w/2,h/2+50,w-90,58,2)});
@@ -1310,7 +1382,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
