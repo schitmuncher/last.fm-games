@@ -547,7 +547,7 @@ function makeRack(x,z,ry){
 }
 // placement: island faces first (custom shelves), then the back wall from the middle outwards, then the side and front walls
 const RACKSPOTS=[[-2.68,-2.4,Math.PI/2],[-2.92,-2.4,-Math.PI/2],[0,-8.72,0],[-2.2,-8.72,0],[2.2,-8.72,0],[-4.4,-8.72,0],[4.4,-8.72,0],
-  [-5.72,-7.4,Math.PI/2],[-5.72,-2.6,Math.PI/2],[5.72,-7.7,-Math.PI/2],[5.72,-1.6,-Math.PI/2],[2.2,-.28,Math.PI],[4.4,-.28,Math.PI]];
+  [-5.72,-7.4,Math.PI/2],[5.72,-7.7,-Math.PI/2],[5.72,-1.6,-Math.PI/2],[2.2,-.28,Math.PI],[4.4,-.28,Math.PI]];
 RACKSPOTS.forEach(p=>makeRack(...p));
 (()=>{
   const dM=new THREE.InstancedMesh(rackDarkGeo,M.woodDark,racks.length);
@@ -857,14 +857,17 @@ function takeOut(h,to,opts={}){
    ========================================================= */
 // counter by the entrance (matches the BLOCK entries) + till
 (()=>{
-  const top=box(2.0,.06,.95,M.woodDark,-4.65,1.0,-.72);top.castShadow=top.receiveShadow=true;
-  const body=box(1.9,.97,.85,M.wood,-4.65,.485,-.72);body.castShadow=body.receiveShadow=true;
-  box(1.92,.08,.02,M.brass,-4.65,.9,-1.155);
-  const till=box(.42,.2,.36,M.black,-4.0,1.13,-.72);till.castShadow=true;
-  const scr=box(.3,.16,.02,M.black,-4.0,1.33,-.82);scr.rotation.x=-.35;
-  const glow=new THREE.Mesh(new THREE.PlaneGeometry(.26,.12),new THREE.MeshBasicMaterial({color:0x2bd47a}));glow.position.set(-4.0,1.33,-.832);glow.rotation.set(-.35,Math.PI,0);scene.add(glow);
-  addContactShadow(-4.65,.003,-.72,2.3,1.25,0);
-  [-5.3,-4.65].forEach((x,i)=>{const s=box(.3,.02,.3,M.edge,x,1.04+i*.012,-.7);s.rotation.y=.2*i-.1});
+  // the counter stands out from the wall: staff stand behind it (z -1.4 to -0.5), customers queue in front
+  const CZ=-1.95;
+  const top=box(1.75,.06,.9,M.woodDark,-4.6,1.0,CZ);top.castShadow=top.receiveShadow=true;
+  const body=box(1.65,.97,.8,M.wood,-4.6,.485,CZ);body.castShadow=body.receiveShadow=true;
+  box(1.67,.08,.02,M.brass,-4.6,.9,CZ-.405);
+  const till=box(.42,.2,.36,M.black,-3.95,1.13,CZ);till.castShadow=true;
+  const scr=box(.3,.16,.02,M.black,-3.95,1.33,CZ+.1);scr.rotation.x=.35;
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(.26,.12),new THREE.MeshBasicMaterial({color:0x2bd47a}));glow.position.set(-3.95,1.33,CZ+.112);glow.rotation.set(-.35,0,0);scene.add(glow);
+  box(1.3,.04,.3,M.woodDark,-4.6,.45,CZ+.25); // shelf on the staff side
+  addContactShadow(-4.6,.003,CZ,2.0,1.15,0);
+  [-4.75,-4.4].forEach((x,i)=>{const s=box(.3,.02,.3,M.edge,x,1.04+i*.012,CZ+.05);s.rotation.y=.2*i-.1});
 })();
 
 // chalkboard above the counter, filled in from your scrobbles
@@ -995,7 +998,7 @@ function nearDeck(h){return deckDist(h)<.42}
 /* =========================================================
    MOVEMENT
    ========================================================= */
-const BLOCK=[[-3.45,-2.15,-3.75,-1.05],[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.65,-3.65,-1.2,-0.25],[-3.65,-3.05,-1.05,-0.4]];
+const BLOCK=[[-3.45,-2.15,-3.75,-1.05],[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.55,-3.65,-2.45,-1.45]];
 function walkable(x,z){
   if(EXT.walk.some(f=>f(x,z)))return true;
   if(BLOCK.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))return false;
@@ -1194,7 +1197,7 @@ function stepVR(dt,now){
   });
   setHover(hov);showLabel(hov);
   ghost.visible=anyDisc&&closest<.9;if(ghost.visible){ghost.material.opacity=closest<.42?.6+.25*Math.sin(now/120):.22}
-  dolly.position.y=QS.seated?.5:0;
+  dolly.position.y=(QS.seated?.5:0)+QS.h;
   if(qMenu.visible&&now-qMenu.userData.drawn>1000)drawQuick();
 }
 
@@ -1202,11 +1205,28 @@ function stepVR(dt,now){
    VR QUICK MENU: left menu button or left thumbstick click.
    Point the right controller at a tile and pull the trigger.
    ========================================================= */
-const QS=Object.assign({snap:30,smooth:false,hints:true,seated:false,perf:false,vol:.85,bright:1.06},LS.get('ss-vrq',{}));
+const QS=Object.assign({snap:30,smooth:false,hints:true,seated:false,q:'balanced',h:0,vol:.85,bright:1.06},LS.get('ss-vrq',{}));
+if(QS.perf===true){QS.q='fast';delete QS.perf}
+const QUALITY=['high','balanced','fast','potato'],QNAME={high:'High',balanced:'Balanced',fast:'Fast',potato:'Potato'};
 const saveQS=()=>LS.set('ss-vrq',QS);
 function turnBy(ang){camera.getWorldPosition(_p);dolly.position.sub(_p).applyAxisAngle(new THREE.Vector3(0,1,0),ang).add(_p);dolly.rotation.y+=ang;dolly.position.y=0}
 function turnToward(pt){if(!renderer.xr.isPresenting)return;camera.getWorldDirection(_dv);camera.getWorldPosition(_p);const want=Math.atan2(-(pt.x-_p.x),-(pt.z-_p.z)),have=Math.atan2(-_dv.x,-_dv.z);let d=want-have;d=Math.atan2(Math.sin(d),Math.cos(d));turnBy(d)}
-function applyPerf(){shopSpot.castShadow=roomSpot.castShadow=!QS.perf;moteMesh.visible=!QS.perf;['cones','cones2'].forEach(n=>{const c=scene.getObjectByName(n);if(c)c.visible=!QS.perf});renderer.toneMappingExposure=QS.bright}
+/* quality levels: High (sharper shadows), Balanced (default), Fast (no shadows or glow effects), Potato (also lower resolution and fewer lights) */
+let envKeep=null;const extraLights=[];
+function applyPerf(){
+  const q=QS.q,lvl=QUALITY.indexOf(q);
+  [shopSpot,roomSpot].forEach(l=>{const sz=q==='high'?1024:512;if(l.shadow.mapSize.x!==sz){l.shadow.mapSize.set(sz,sz);if(l.shadow.map){l.shadow.map.dispose();l.shadow.map=null}}l.castShadow=lvl<2});
+  moteMesh.visible=lvl<2;['cones','cones2'].forEach(n=>{const c=scene.getObjectByName(n);if(c)c.visible=lvl<2});
+  if(!extraLights.length)scene.traverse(o=>{if(o.isPointLight&&o.distance>0&&o.distance<=9&&o.parent===scene)extraLights.push(o)});
+  extraLights.forEach(l=>l.visible=lvl<3);
+  if(envKeep===null)envKeep=scene.environment;scene.environment=lvl<3?envKeep:null;
+  if(!renderer.xr.isPresenting){renderer.setPixelRatio([Math.min(devicePixelRatio,2),Math.min(devicePixelRatio,1.5),1,.75][lvl]);renderer.setSize(innerWidth,innerHeight)}
+  try{renderer.xr.setFramebufferScaleFactor([1.2,1,.85,.7][lvl])}catch(e){}
+  try{renderer.xr.setFoveation([0,.5,1,1][lvl])}catch(e){}
+  renderer.toneMappingExposure=QS.bright;
+  if(!renderer.xr.isPresenting)camera.position.y=1.6+QS.h;
+  const sel=$('sq');if(sel){sel.value=q;$('sh').value=Math.round(QS.h*100);$('shv').textContent=(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm'}
+}
 const qC=document.createElement('canvas');qC.width=768;qC.height=1024;const qT=new THREE.CanvasTexture(qC);qT.colorSpace=THREE.SRGBColorSpace;
 const qMenu=new THREE.Mesh(new THREE.PlaneGeometry(.26,.3467),new THREE.MeshBasicMaterial({map:qT,transparent:true,depthTest:false}));
 qMenu.renderOrder=22;qMenu.visible=false;qMenu.position.set(0,.2,-.01);qMenu.rotation.x=-.6;qMenu.userData={type:'qmenu',drawn:0};pickables.push(qMenu);
@@ -1223,7 +1243,7 @@ function quickItems(){
   if(qTab===0)return [
     ['Shop floor',area==='shop'?'you are here':'',()=>goShop()],['Listening room',area==='room'?'you are here':'',()=>goRoom()],
     ['The Stacks','every album, A to Z',()=>goStacks()],['Home','your bedroom',()=>EXT.goHome&&EXT.goHome()],
-    ['The till','work counter',()=>{if(renderer.xr.isPresenting){teleportTo(V(-3.8,-3.1));turnToward(V3(-4.6,1.4,-.7))}else go(V(-3.8,-3.1))}],
+    ['Behind the counter','serve customers',()=>{if(renderer.xr.isPresenting){teleportTo(V(-4.6,-.95));turnToward(V3(-4.6,1.4,-3))}else{go(V(-4.6,-.95));faceTo=0}}],
     ['Lucky dip','random crate',luckyDip],['Turn around','180°',()=>turnBy(Math.PI),1],
     ['Face the room','turn to the middle',()=>{const a=area;turnToward(a==='home'?V3(16.75,1,-5):a==='room'?V3(8.5,1,-5):a==='hall'?V3(-14,1,-5):V3(0,1,-5))},1]];
   if(qTab===1){const np=playing?`${playing.song||playing.al.t}`:'nothing playing';return [
@@ -1242,7 +1262,9 @@ function quickItems(){
     return it}
   return [['Snap turn',QS.smooth?'smooth':QS.snap+'°',()=>{if(QS.smooth){QS.smooth=false;QS.snap=30}else if(QS.snap===30)QS.snap=45;else if(QS.snap===45)QS.snap=90;else QS.smooth=true;saveQS()},1],
     ['Controller guides',on(QS.hints),()=>{QS.hints=!QS.hints;saveQS()},1],['Seated mode',on(QS.seated),()=>{QS.seated=!QS.seated;saveQS()},1],
-    ['Performance mode',QS.perf?'ON (no shadows/dust)':'OFF',()=>{QS.perf=!QS.perf;applyPerf();saveQS()},1],
+    ['Quality',QNAME[QS.q]+(QS.q==='fast'||QS.q==='potato'?' (smoother)':''),()=>{QS.q=QUALITY[(QUALITY.indexOf(QS.q)+1)%4];applyPerf();saveQS();toast(`Quality: ${QNAME[QS.q]}. Resolution changes apply next time you enter VR.`)},1],
+    ['Taller','height '+(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm',()=>{QS.h=Math.min(.6,Math.round((QS.h+.05)*100)/100);applyPerf();saveQS()},1],
+    ['Shorter','height '+(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm',()=>{QS.h=Math.max(-.6,Math.round((QS.h-.05)*100)/100);applyPerf();saveQS()},1],
     ['Brightness',QS.bright<1?'dim':QS.bright>1.1?'bright':'normal',()=>{QS.bright=QS.bright<1?1.06:QS.bright>1.1?.9:1.3;applyPerf();saveQS()},1],
     ['Recentre','face forward',()=>{dolly.rotation.y=0;toast('Recentred')},1],
     ['Exit VR','back to the page',()=>{const s=renderer.xr.getSession();s&&s.end()}]]}
@@ -1271,7 +1293,7 @@ function makePads(){
   pad(2.6,-5.6,'Listening room',goRoom);pad(-4.4,-5.8,'The Stacks',goStacks);pad(7.6,-3,'Back to the shop',goShop);if(HALL.ok)pad(-7,-6.6,'Back to the shop',goShop);
 }
 renderer.xr.addEventListener('sessionstart',()=>{camera.position.set(0,0,0);camera.rotation.set(0,0,0);dolly.rotation.y=yaw;screenHand.anchor.visible=false;$('st').textContent='In VR: follow the guide on each controller.'});
-renderer.xr.addEventListener('sessionend',()=>{camera.position.set(0,1.6,0);yaw=dolly.rotation.y;dolly.rotation.y=0;screenHand.anchor.visible=true;ui()});
+renderer.xr.addEventListener('sessionend',()=>{camera.position.set(0,1.6+QS.h,0);applyPerf();yaw=dolly.rotation.y;dolly.rotation.y=0;screenHand.anchor.visible=true;ui()});
 
 /* =========================================================
    UI
@@ -1331,6 +1353,7 @@ const panels=['pfind','pshelves','pposters','phelp','pspotify','pwork','phome'];
 const openPanel=id=>panels.forEach(p=>$(p).classList.toggle('on',p===id));
 $('bfind').onclick=()=>{openPanel('pfind');setTimeout(()=>$('fq').focus(),250)};$('bshelves').onclick=()=>{openPanel('pshelves');renderShelves()};$('bposters').onclick=()=>openPanel('pposters');$('bhelp').onclick=()=>openPanel('phelp');
 $('bsp').onclick=()=>{openPanel('pspotify');spStatus()};
+$('sq').onchange=e=>{QS.q=e.target.value;applyPerf();saveQS()};$('sh').oninput=e=>{QS.h=+e.target.value/100;applyPerf();saveQS()};applyPerf();
 $('spgo').onclick=()=>SP.login();$('spout').onclick=()=>{SP.logout();LS.set('ss-sp-dev','');spStatus();toast('Spotify disconnected')};
 $('sprf').onclick=()=>spStatus();$('spdev').onchange=e=>{LS.set('ss-sp-dev',e.target.value);if(e.target.value==='turntable')SP.activate();toast('Records will play on '+e.target.selectedOptions[0].textContent)};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openPanel(null));

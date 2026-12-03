@@ -6,6 +6,9 @@
    the shop through that api object and the api.EXT hooks (pick, tick, acts, release, find, board).
    Visuals are deliberately simple (boxes and canvases) so they can be restyled later. */
 
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AVATARS, AV_BASE } from './avatars.js';
+
 let A, THREE;
 
 /* ---------------------------------------------------------------
@@ -149,7 +152,8 @@ const SND = {
 /* ---------------------------------------------------------------
    CUSTOMER FIGURES
    --------------------------------------------------------------- */
-const DOOR = [0, -0.25], PATH_IN = [[0, -0.25], [-1.6, -0.75], [-3.2, -1.2]], SPOTS = [[-4.25, -1.75], [-4.6, -2.5], [-4.9, -3.25]];
+// customers come in the door, walk round the end of the island and queue in front of the counter (staff stand behind it)
+const DOOR = [0, -0.25], PATH_IN = [[0, -0.25], [-1.5, -1.3], [-1.85, -4.2], [-3.9, -4.15]], SPOTS = [[-4.6, -2.9], [-4.9, -3.6], [-4.3, -4.3]];
 const people = [];
 function figure(look) {
   const g = new THREE.Group(), mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 });
@@ -185,8 +189,64 @@ function figure(look) {
 }
 function newLook(kind) {
   const base = { h: 1.6 + Math.random() * .28, shirt: pick(SHIRT), skin: pick(SKIN), hair: pick(HAIR), legs: pick([0x1d2733, 0x222222, 0x4a3b2a, 0x2f4f6f]), long: Math.random() < .4, hat: false, hatC: pick(SHIRT) };
-  return Object.assign(base, kind && kind.style || {});
+  Object.assign(base, kind && kind.style || {}); base.av = kind ? avatarFor(kind) : null; return base;
 }
+
+/* ---------------------------------------------------------------
+   REAL AVATARS (VRM from the Open Source Avatars registry, loaded as glTF)
+   The blocky figure shows straight away; the avatar swaps in once it has loaded.
+   If a model can't load (offline, blocked), the blocky figure simply stays.
+   --------------------------------------------------------------- */
+const AVBUF = new Map(); // url -> Promise<ArrayBuffer>
+function avatarFor(kind) { const pool = Math.random() < .12 ? AVATARS.wild : (AVATARS[kind.k] || AVATARS['Regular browser']); return pool && pool.length ? pick(pool)[1] : null }
+function fetchAvatar(id) {
+  const url = AV_BASE + id;
+  if (!AVBUF.has(url)) AVBUF.set(url, (async () => { const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
+    try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.arrayBuffer() } finally { clearTimeout(t) } })().catch(e => { AVBUF.delete(url); throw e }));
+  return AVBUF.get(url);
+}
+const HB = ['hips', 'spine', 'head', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm'];
+async function loadAvatar(id, height) {
+  const buf = await fetchAvatar(id);
+  const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf.slice(0), '', res, rej));
+  const json = gltf.parser.json, ext = json.extensions || {}, vrm0 = ext.VRM, vrm1 = ext.VRMC_vrm;
+  const nodeObj = {}; gltf.scene.traverse(o => { const a = gltf.parser.associations.get(o); if (a && a.nodes !== undefined) nodeObj[a.nodes] = o });
+  const bones = {};
+  if (vrm0 && vrm0.humanoid) vrm0.humanoid.humanBones.forEach(b => { if (HB.includes(b.bone) && nodeObj[b.node]) bones[b.bone] = nodeObj[b.node] });
+  else if (vrm1 && vrm1.humanoid) Object.entries(vrm1.humanoid.humanBones).forEach(([k, v]) => { if (HB.includes(k) && nodeObj[v.node]) bones[k] = nodeObj[v.node] });
+  const root = gltf.scene;
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m.map) m.map.colorSpace = THREE.SRGBColorSpace }) } });
+  // rest pose: arms down from the T-pose (worked out in model space, before scaling or placing)
+  root.updateMatrixWorld(true);
+  const Q = () => new THREE.Quaternion(), V3 = () => new THREE.Vector3();
+  ['left', 'right'].forEach(sd => { const u = bones[sd + 'UpperArm'], l = bones[sd + 'LowerArm']; if (!u || !l) return;
+    const d = l.getWorldPosition(V3()).sub(u.getWorldPosition(V3())); if (d.lengthSq() < 1e-8) return; d.normalize();
+    if (d.y < -.6) return; // already down
+    const tgt = new THREE.Vector3(Math.sign(d.x) * .22, -1, 0).normalize(), rot = Q().setFromUnitVectors(d, tgt);
+    const wq = u.getWorldQuaternion(Q()), pq = u.parent.getWorldQuaternion(Q()).invert(); u.quaternion.copy(pq.multiply(rot.multiply(wq))); u.updateMatrixWorld(true) });
+  root.updateMatrixWorld(true);
+  const rig = {}; Object.entries(bones).forEach(([k, b]) => { rig[k] = { b, rest: b.quaternion.clone(), pW: b.parent.getWorldQuaternion(Q()) } });
+  // size and place: feet on the floor, the requested height, facing +z like the blocky figures
+  const box = new THREE.Box3().setFromObject(root), size = box.getSize(V3()), k = height / Math.max(.3, size.y);
+  const wrap = new THREE.Group(); root.scale.setScalar(k); root.position.set(-(box.min.x + box.max.x) / 2 * k, -box.min.y * k, -(box.min.z + box.max.z) / 2 * k);
+  const turn = new THREE.Group(); turn.add(root); if (vrm0 || !vrm1) turn.rotation.y = Math.PI; wrap.add(turn);
+  return { wrap, rig, h: size.y * k };
+}
+function poseAvatar(c, swing) {
+  const rig = c.av.rig, X = c._axis || (c._axis = new THREE.Vector3(1, 0, 0)), q = c._q || (c._q = new THREE.Quaternion()), t = c._t || (c._t = new THREE.Quaternion());
+  const set = (n, ang) => { const r = rig[n]; if (!r) return; t.setFromAxisAngle(X, ang); q.copy(r.pW).invert().multiply(t).multiply(r.pW).multiply(r.rest); r.b.quaternion.copy(q) };
+  set('leftUpperLeg', swing * .5); set('rightUpperLeg', -swing * .5); set('leftUpperArm', -swing * .35); set('rightUpperArm', swing * .35);
+  set('leftLowerLeg', -Math.max(0, swing) * .4); set('rightLowerLeg', Math.min(0, swing) * .4);
+}
+function attachAvatar(c) {
+  const id = c.look.av; if (!id) return;
+  loadAvatar(id, c.look.h).then(av => {
+    if (!c.g.parent) return; // already gone
+    c.g.children.forEach(o => { if (o !== c.bubble && o !== c.hit) o.visible = false });
+    c.av = av; c.g.add(av.wrap); c.bubble.position.y = Math.max(av.h, 1.2) + .38;
+  }).catch(() => { /* keep the blocky figure */ });
+}
+function disposeAvatar(c) { if (!c.av) return; c.av.wrap.traverse(o => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.map && m.map.dispose(); m.dispose() }) } }) }
 
 /* ---------------------------------------------------------------
    SHIFT STATE
@@ -199,8 +259,8 @@ function startShift(def) {
   if (C.shifts < def.need) return A.toast(`Unlocks after ${def.need} shifts`);
   SH = { def, t0: performance.now(), spawned: 0, queue: [], log: [], tips: 0, comm: 0, streak: 0, next: 1.5, ended: false };
   A.openPanel(null);
-  A.teleport(-3.8, -3.1, Math.PI * .89);
-  A.toast(`Clocked in: ${def.name}. Customers wait by the till.`); drawBoard(); A.ui(); hud();
+  A.teleport(-4.6, -0.95, 0);
+  A.toast(`Clocked in: ${def.name}. You're behind the counter; customers queue in front.`); drawBoard(); A.ui(); hud();
 }
 function spawn() {
   const def = SH.def; let reg = null;
@@ -213,11 +273,11 @@ function spawn() {
   c.patMax = def.patience * kind.pat * (c.req.type === 'vague' ? 1.35 : 1);
   f.hit.userData = { type: 'customer', cust: c }; A.pickables.push(f.hit);
   f.g.position.set(DOOR[0], 0, DOOR[1]); f.g.rotation.y = Math.PI;
-  SH.queue.push(c); SH.spawned++; people.push(c); SND.bell(); drawBubble(c); drawBoard();
+  SH.queue.push(c); SH.spawned++; people.push(c); SND.bell(); drawBubble(c); drawBoard(); attachAvatar(c);
 }
 function leave(c) {
   c.state = 'leaving'; const back = [...PATH_IN].reverse().map(([x, z]) => new THREE.Vector3(x, 0, z)); back.push(new THREE.Vector3(0, 0, .6));
-  c.path = [new THREE.Vector3(-3.6, 0, -1.3), ...back];
+  c.path = back;
   const i = A.pickables.indexOf(c.hit); if (i >= 0) A.pickables.splice(i, 1);
   SH.queue = SH.queue.filter(x => x !== c); SH.queue.forEach((x, k) => { if (x.slot !== k) { x.slot = k; x.path = [new THREE.Vector3(SPOTS[k][0], 0, SPOTS[k][1])]; if (x.state === 'wait') x.state = 'walkin' } });
   drawBubble(c); drawBoard(); hud(); A.ui();
@@ -381,7 +441,7 @@ export function renderPanel() {
     h += `<div class="shelf"><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shifts</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${sf.from}:00–${sf.to}:00 · ${sf.n} customers · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
   h += `<div class="row" style="margin-top:10px"><button class="b" data-w="home">🏠 Go home</button></div>
   <h3>How shifts work</h3><ul class="help">
-  <li>Customers queue by the till and say what they want in a speech bubble (it's on the chalkboard and at the top of the screen too).</li>
+  <li>Clocking in puts you behind the counter. Customers queue in front of it and say what they want in a speech bubble (it's on the chalkboard and at the top of the screen too).</li>
   <li>Find the record on the racks or in The Stacks, pick it up and hand it over: tap the customer (or <b>Give</b>). In VR, point and pull the trigger at them, or let go of the record next to them.</li>
   <li>Quick, exact answers earn the best tips and build a streak. Wrong records cost patience; three strikes and they walk out.</li>
   <li>Stuck? <b>Another clue</b> (vague requests) or <b>Ask the till</b>, which halves the tip. Using Find also counts as asking the till.</li>
@@ -415,11 +475,11 @@ function tick(dt) {
     const tgt = c.path[0];
     if (tgt) { const d = tgt.clone().sub(c.g.position); d.y = 0; const L = d.length(), sp = 1.25 * dt;
       if (L <= sp) { c.g.position.copy(tgt); c.path.shift() } else { d.multiplyScalar(sp / L); c.g.position.add(d); c.g.rotation.y = Math.atan2(d.x, d.z) }
-      c.walk = (c.walk || 0) + dt * 9; const s = Math.sin(c.walk) * .45; c.legL.rotation.x = s; c.legR.rotation.x = -s; c.armL.rotation.x = -s * .6; c.armR.rotation.x = s * .6;
+      c.walk = (c.walk || 0) + dt * 9; const s = Math.sin(c.walk) * .45; c.legL.rotation.x = s; c.legR.rotation.x = -s; c.armL.rotation.x = -s * .6; c.armR.rotation.x = s * .6; if (c.av) poseAvatar(c, s * 1.4);
     } else {
-      c.legL.rotation.x = c.legR.rotation.x = c.armL.rotation.x = c.armR.rotation.x = 0;
+      c.legL.rotation.x = c.legR.rotation.x = c.armL.rotation.x = c.armR.rotation.x = 0; if (c.av && c.walk) { poseAvatar(c, 0); c.walk = 0 }
       if (c.state === 'walkin') { c.state = 'wait'; drawBubble(c); if (c.slot === 0) talk(c, pick(['Hiya!', 'Alright?', 'Morning!', 'Hey there.']) + ' ' + (c.req.type === 'vague' ? c.req.text + ' ' + c.req.clues.slice(0, c.req.shown).join(' ') : c.req.text), 5) }
-      if (c.state === 'leaving') { A.scene.remove(c.g); people.splice(i, 1); continue }
+      if (c.state === 'leaving') { A.scene.remove(c.g); disposeAvatar(c); people.splice(i, 1); continue }
       // face the player
       const want = Math.atan2(camP.x - c.g.position.x, camP.z - c.g.position.z); let df = want - c.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); c.g.rotation.y += df * Math.min(1, dt * 3);
       c.head.position.y = c.look.h * .87 + Math.sin(performance.now() / 600 + i) * .004;
@@ -440,13 +500,13 @@ export function init(api) {
   camP = new THREE.Vector3();
 
   // staff box on the counter
-  const bg = new THREE.Group(); bg.position.set(-5.3, 1.03, -.75); A.scene.add(bg);
+  const bg = new THREE.Group(); bg.position.set(-5.15, 1.03, -1.95); A.scene.add(bg);
   const wood = A.M.crateWood || A.M.wood;
   [[.42, .02, .32, 0, 0, 0], [.42, .16, .02, 0, .08, .15], [.42, .16, .02, 0, .08, -.15], [.02, .16, .32, .2, .08, 0], [.02, .16, .32, -.2, .08, 0]].forEach(([w, h, d, x, y, z]) => A.box(w, h, d, wood, x, y, z, bg));
   const lab = A.canvasTex(512, 160, (x, w, h) => { x.fillStyle = '#ffd23f'; x.fillRect(0, 0, w, h); x.fillStyle = '#170707'; x.textAlign = 'center'; x.font = '54px "Archivo Black",sans-serif'; x.fillText('STAFF BOX', w / 2, 70); x.font = '800 30px Archivo,sans-serif'; x.fillText('drop a record in: take it home', w / 2, 120) });
-  const lm = new THREE.Mesh(new THREE.PlaneGeometry(.4, .125), new THREE.MeshBasicMaterial({ map: lab })); lm.position.set(0, .09, -.162); lm.rotation.y = Math.PI; bg.add(lm);
+  const lm = new THREE.Mesh(new THREE.PlaneGeometry(.4, .125), new THREE.MeshBasicMaterial({ map: lab })); lm.position.set(0, .09, .162); bg.add(lm);
   const bhit = new THREE.Mesh(new THREE.BoxGeometry(.5, .35, .42), new THREE.MeshBasicMaterial({ visible: false })); bhit.position.y = .12; bhit.userData = { type: 'staffbox' }; bg.add(bhit); A.pickables.push(bhit);
-  boxPos = new THREE.Vector3(-5.3, 1.1, -.75);
+  boxPos = new THREE.Vector3(-5.15, 1.1, -1.95);
 
   // VR wrist ticket
   ticketC = document.createElement('canvas'); ticketC.width = 512; ticketC.height = 300; const tt = new THREE.CanvasTexture(ticketC); tt.colorSpace = THREE.SRGBColorSpace;

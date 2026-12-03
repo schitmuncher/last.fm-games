@@ -52,11 +52,11 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 18 · Gemini textures</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 19 · real customers</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v18</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v19</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
@@ -105,6 +105,10 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 </div>
 <div class="panel" id="phelp" aria-label="How to play"><button class="b x" data-close>✕</button>
   <h2>How it works</h2>
+  <h3>Settings</h3>
+  <div class="row" style="align-items:center"><label for="sq" style="font-weight:800;min-width:80px">Quality</label><select id="sq" style="flex:1 1 180px;width:auto"><option value="high">High: sharper shadows</option><option value="balanced">Balanced</option><option value="fast">Fast: no shadows or glow</option><option value="potato">Potato: smoothest, plainest</option></select></div>
+  <div class="row" style="align-items:center;margin-top:8px"><label for="sh" style="font-weight:800;min-width:80px">Height</label><input type="range" id="sh" min="-60" max="60" step="5" value="0" style="flex:1 1 160px"><span id="shv" class="hint">+0 cm</span></div>
+  <p class="hint">In VR these are in the quick menu (left menu button or left stick click) under Settings. Resolution changes take effect the next time you enter VR.</p>
   <h3>On a phone or computer</h3>
   <ul class="help"><li>Drag to look around. Tap the floor to walk there (WASD or arrow keys work too).</li><li>Tap a record to pick it up. Then use the buttons at the bottom: take the vinyl out, add it to a shelf or put it back.</li><li>Go to the <b>Listening room</b> through the door on the right, then tap <b>Play</b> or tap the turntable. Tap a song on the board to hear it.</li><li><b>Work</b> a shift: clock in at the chalkboard above the till (or the Work button), find what customers ask for and hand it over. Spend your wages on records and stuff for your 90s bedroom: tap <b>Go home</b>.</li><li><b>The Stacks</b>, through the arch on the left, hold every album you've ever played, A to Z by artist, plus 7-inch singles for tracks with no album. Stand at a crate and use <b>Flip</b>, or tap the records behind the front one.</li></ul>
   <h3>In VR (Quest and other headsets)</h3>

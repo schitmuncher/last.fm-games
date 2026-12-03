@@ -47,7 +47,7 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 - Pick a record up, slide the vinyl out of its sleeve, carry it to the Listening room and drop it on the turntable. It spins, the tonearm moves, a 30-second iTunes preview plays, and the album opens in Spotify (as a search, which works without signing in)
 - Find any album and walk straight to it, and manage custom shelves
 - Posters printed from your scrobbles (a festival line-up of your top artists, your big numbers, your biggest obsession, your top 9), plus any pictures you hang yourself. Images in `posters/` hang for everyone
-- VR controls: grip holds a record (reach in, or point), trigger or A/X slides the vinyl out, or pull it out with your other hand; letting go of the vinyl puts it back in the sleeve, and letting go over the turntable (a green ring shows when it's close) plays it. Left stick walks, right stick turns or aims a teleport arc, floor pads jump between rooms, B/Y adds to your shelf or flips a crate back. The left menu button (or a left thumbstick click) opens a quick menu: rooms, home, lucky dip, random record, song skip, volume, shift actions, telly, wallpaper, snap/smooth turning, seated mode, performance mode, brightness and exit. Each controller shows a live guide, records show their name when you point at them, and haptics confirm every step
+- VR controls: grip holds a record (reach in, or point), trigger or A/X slides the vinyl out, or pull it out with your other hand; letting go of the vinyl puts it back in the sleeve, and letting go over the turntable (a green ring shows when it's close) plays it. Left stick walks, right stick turns or aims a teleport arc, floor pads jump between rooms, B/Y adds to your shelf or flips a crate back. The left menu button (or a left thumbstick click) opens a quick menu: rooms, home, lucky dip, random record, song skip, volume, shift actions, telly, wallpaper, snap/smooth turning, seated mode, height, quality (High, Balanced, Fast, Potato), brightness and exit. Height and quality are also in the ? panel on screen. Each controller shows a live guide, records show their name when you point at them, and haptics confirm every step
 
 ### Work a shift (work.js)
 
@@ -55,6 +55,8 @@ Clock in at the chalkboard above the till (or the **Work** button) and run the s
 
 - Four shifts that unlock as you go: Saturday morning, Weekday afternoon, Rainy Friday night and Record Store Day. Each one has more customers, shorter patience and better tips
 - Tips depend on how exact and how quick you are, with a streak bonus. Wrong records cost patience; three strikes and they walk out. **Another clue** and **Ask the till** help but cut the tip, and so does using Find
+- Customers are real low-poly characters from [100Avatars](https://github.com/ToxSam/open-source-avatars) by Polygonal Mind (CC0), matched to each type (`avatars.js`). They load from Arweave as glTF and walk with simple bone animation; if a model can't load, a blocky stand-in is used
+- Clocking in puts you behind the counter, which stands out from the wall with room to walk round behind it; customers queue in front
 - Happy customers can come back as regulars who remember what you sold them
 - Shift reports, a star rating and your wallet are saved on the device. In VR the current order shows on a ticket on your left wrist
 - The **staff box** on the counter sells you any record at a staff price for your home collection
@@ -106,6 +108,7 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `stats.js` | Interactive stats |
 | `export.js` | Gemini pack export |
 | `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
+| `avatars.js` | Customer avatars (100Avatars, CC0) grouped by customer type |
 | `work.js`, `home.js` | Work mode (shifts and customers) and your bedroom, plugged into `shop.js` through its `EXT` hooks |
 | `spotify.js` | Spotify sign-in, matching and playback for the shop |
 | `catalog.json` | Every album (with its songs) and single, for the shop. Rebuild with `Agg.catalogue(csvText)` |
