@@ -49,6 +49,16 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 - Posters printed from your scrobbles (a festival line-up of your top artists, your big numbers, your biggest obsession, your top 9), plus any pictures you hang yourself. Images in `posters/` hang for everyone
 - VR controls: left stick moves, right stick snap-turns, trigger picks up / slides the vinyl out / plays, grip puts back, A or X adds the held record to your first shelf, and you can point at the floor to jump there
 
+### Spotify
+
+With a Spotify app's Client ID in `config.js` (`window.SPOTIFY_CLIENT_ID`), the shop's **Spotify** button signs in with Authorization Code + PKCE (no client secret, nothing stored on a server). Then:
+
+- each record is matched to its album (or track, for singles) on Spotify, and the match is remembered
+- dropping the needle plays the album from the chosen song, either in the browser through the Web Playback SDK ("the turntable") or on any Spotify Connect device such as a phone or speaker, so it keeps playing in the background
+- tapping a song on the listening room board jumps to it, Stop pauses, and "Open in Spotify" opens the exact album
+
+Spotify's Development Mode rules apply: the app owner needs Premium, and up to five accounts must be added under User Management in the Spotify dashboard. Redirect URIs to register: `https://schitmuncher.github.io/last.fm-games/vr.html` and `https://schitmuncher.github.io/last.fm-games/`.
+
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 ## Album art wallpaper
@@ -82,9 +92,10 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `stats.js` | Interactive stats |
 | `export.js` | Gemini pack export |
 | `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
+| `spotify.js` | Spotify sign-in, matching and playback for the shop |
 | `catalog.json` | Every album (with its songs) and single, for the shop. Rebuild with `Agg.catalogue(csvText)` |
 | `posters/` | Optional shop posters for everyone |
 | `agg.js` | Turns a CSV export or last.fm API pages into the game's data |
 | `data.json` | Default scrobble library |
-| `config.js` | Optional last.fm API key |
+| `config.js` | Optional last.fm API key and the Spotify Client ID |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Android install and offline support |

@@ -1,6 +1,7 @@
 /* Scrobble Records: a walk-in (and VR) record shop stocked only with your albums */
 import * as THREE from 'three';
 import {VRButton} from './lib/VRButton.js';
+import * as SP from './spotify.js';
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-GB');
@@ -468,7 +469,7 @@ function grab(h,slotMesh){
   const al=slotMesh.userData.album;if(!al||h.held)return;
   const rec=makeRecord(al);slotMesh.updateMatrixWorld();rec.position.copy(slotMesh.getWorldPosition(_p));rec.quaternion.copy(slotMesh.getWorldQuaternion(_q));scene.add(rec);
   OUT.add(al.key);slotMesh.visible=false;rerenderFor(al);h.home=slotMesh.getWorldPosition(new THREE.Vector3());h.homeQ=slotMesh.getWorldQuaternion(new THREE.Quaternion());
-  h.held={kind:'sleeve',al,obj:rec,song:SONGPICK.get(al.key)};buzz(h,.3,40);
+  h.held={kind:'sleeve',al,obj:rec,song:SONGPICK.get(al.key)};if(SP.connected()&&!al.single)SP.matchAlbum(al.a,al.t).catch(()=>{});buzz(h,.3,40);
   fly(rec,worldOf(h.anchor),.35,()=>{h.anchor.attach(rec);rec.position.set(0,0,0);rec.quaternion.identity()});ui();
 }
 function takeOut(h){
@@ -483,7 +484,7 @@ function putBack(h){if(!h.held)return;const {obj}=h.held,home=h.home||h.held.hom
 function place(h){
   if(!h.held||h.held.kind!=='disc')return;
   const {obj,al}=h.held,song=h.held.song||firstSong(al);
-  if(!renderer.xr.isPresenting&&LS.get('ss-autospotify',true))openSpotify(al,song); // still inside the tap, so pop-up blockers allow it
+  if(SP.connected())SP.activate();else if(!renderer.xr.isPresenting&&LS.get('ss-autospotify',true))openSpotify(al,song); // still inside the tap, so pop-up blockers allow it
   h.held=null;
   if(playing)stop(true);
   playing={al,obj,home:h.home,homeQ:h.homeQ,song};
@@ -491,14 +492,20 @@ function place(h){
   fly(obj,worldOf(platter,new THREE.Vector3(0,.017,0),flat),.6,()=>{platter.attach(obj);armTarget=-.42;startMusic(al,song)});
   drawNowPlaying(al,'Dropping the needle…');ui();
 }
-function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(audio){audio.pause();audio=null}returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
+function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(audio){audio.pause();audio=null}if(p.sp)SP.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
 let armTarget=0;
 const firstSong=al=>al.songs&&al.songs[0]?al.songs[0][0]:al.t;
 const spotifyURL=(al,song)=>`https://open.spotify.com/search/${encodeURIComponent(al.a+' '+(song&&!al.single?song:al.t))}`;
-function openSpotify(al,song){const w=window.open(spotifyURL(al,song),'_blank');if(!w)toast('Your browser blocked the pop-up. Tap Open in Spotify.')}
-function playSong(song){if(!playing)return;playing.song=song;if(audio){audio.pause();audio=null}drawNowPlaying(playing.al,`Finding “${song}”…`);startMusic(playing.al,song);ui()}
+function openSpotify(al,song){const m=!al.single&&SP.cachedAlbum(al.a,al.t);const w=window.open(m?`https://open.spotify.com/album/${m.id}`:spotifyURL(al,song),'_blank');if(!w)toast('Your browser blocked the pop-up. Tap Open in Spotify.')}
+function playSong(song){if(!playing)return;SP.activate();playing.song=song;if(audio){audio.pause();audio=null}drawNowPlaying(playing.al,`Finding “${song}”…`);startMusic(playing.al,song);ui()}
 async function startMusic(al,song){
   song=song||firstSong(al);
+  if(SP.connected()){
+    drawNowPlaying(al,'Finding it on Spotify…');
+    try{const r=await SP.play({artist:al.a,album:al.t,song,single:al.single,device:LS.get('ss-sp-dev','')});
+      if(!playing||playing.al!==al||playing.song!==song)return;playing.sp=true;drawNowPlaying(al,`On Spotify: “${r.track}” on ${r.device}`);spStatus();return}
+    catch(e){if(!playing||playing.al!==al)return;toast(e.message);drawNowPlaying(al,e.message.slice(0,60))}
+  }
   try{const r=await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=20&term=${encodeURIComponent(al.a+' '+song)}`);const j=await r.json(),na=norm(al.a),ns=norm(song),nt=norm(al.t);
     const songs=(j.results||[]).filter(x=>x.previewUrl&&norm(x.artistName||'').includes(na.slice(0,8)));
     const s2=songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12))&&norm(x.collectionName||'').startsWith(nt.slice(0,8)))||songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12)))||songs[0];
@@ -506,6 +513,21 @@ async function startMusic(al,song){
     if(!s2){drawNowPlaying(al,'No preview found. Play it in Spotify.');return}
     if(audio)audio.pause();audio=new Audio(s2.previewUrl);audio.loop=true;audio.volume=.85;await audio.play();drawNowPlaying(al,`Preview: “${s2.trackName}”`);
   }catch(e){if(playing&&playing.al===al)drawNowPlaying(al,'Preview unavailable here. Play it in Spotify.')}
+}
+function onSpState(st){
+  if(!st||!playing||!playing.sp)return;const t=st.track_window&&st.track_window.current_track;if(!t)return;
+  const n=x=>norm(x).replace(/remaster.*$/,''),sg=(playing.al.songs||[]).find(([x])=>n(x)===n(t.name));
+  if(sg&&sg[0]!==playing.song){playing.song=sg[0];drawNowPlaying(playing.al,`On Spotify: “${t.name}” on the turntable`);ui()}
+}
+async function spStatus(){
+  const on=SP.connected();$('spgo').hidden=on;$('spout').hidden=!on;$('spdevw').hidden=!on;$('bsp').textContent=on?'Spotify ✓':'Spotify';
+  if(!SP.enabled()){$('spst').textContent='Add a Spotify Client ID to config.js to turn this on.';$('spgo').hidden=true;return}
+  if(!on){$('spst').textContent='Connect Spotify and the turntable plays the real album, from the song you choose.';return}
+  $('spst').textContent=SP.sdkReady()?'Connected. The turntable can play right here in this browser.':SP.sdkProblem()?`Connected. This browser can’t play Spotify itself (${SP.sdkProblem()}), so pick your phone, speaker or computer below.`:'Connected. Getting the turntable ready…';
+  let list=[];try{list=await SP.devices()}catch(e){$('spst').textContent=e.message}
+  const pref=LS.get('ss-sp-dev','');const opts=[['','Whatever is playing Spotify now']];if(SP.sdkReady())opts.unshift(['turntable','The turntable (this browser)']);
+  list.filter(d=>d.name!=='Scrobble Records turntable').forEach(d=>opts.push([d.id,`${d.name} (${d.type.toLowerCase()})${d.is_active?' · active':''}`]));
+  $('spdev').innerHTML='';opts.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;if(v===pref)o.selected=true;$('spdev').appendChild(o)});
 }
 function addToShelf(al,idx=0){const s=SHELVES[idx];if(!s)return;if(!s.keys.includes(al.key)){s.keys.push(al.key);saveShelves();toast(`Added to ${s.name}`)}else toast(`Already on ${s.name}`)}
 function buzz(h,i,ms){try{const gp=h.src&&h.src.gamepad;gp&&gp.hapticActuators&&gp.hapticActuators[0]&&gp.hapticActuators[0].pulse(i,ms)}catch(e){}}
@@ -667,9 +689,12 @@ function status(){
   if(!renderer.xr.isPresenting)$('st').textContent=parts.join(' · ')||'Drag to look · tap the floor to walk · tap a record to pick it up';
 }
 // panels
-const panels=['pfind','pshelves','pposters','phelp'];
+const panels=['pfind','pshelves','pposters','phelp','pspotify'];
 const openPanel=id=>panels.forEach(p=>$(p).classList.toggle('on',p===id));
 $('bfind').onclick=()=>{openPanel('pfind');setTimeout(()=>$('fq').focus(),250)};$('bshelves').onclick=()=>{openPanel('pshelves');renderShelves()};$('bposters').onclick=()=>openPanel('pposters');$('bhelp').onclick=()=>openPanel('phelp');
+$('bsp').onclick=()=>{openPanel('pspotify');spStatus()};
+$('spgo').onclick=()=>SP.login();$('spout').onclick=()=>{SP.logout();LS.set('ss-sp-dev','');spStatus();toast('Spotify disconnected')};
+$('sprf').onclick=()=>spStatus();$('spdev').onchange=e=>{LS.set('ss-sp-dev',e.target.value);if(e.target.value==='turntable')SP.activate();toast('Records will play on '+e.target.selectedOptions[0].textContent)};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openPanel(null));
 let SEARCH=[],fqT=0;
 $('fq').addEventListener('input',()=>{clearTimeout(fqT);fqT=setTimeout(findRun,140)});
@@ -736,4 +761,7 @@ window.SHOP={racks,crates,camera,THREE,dolly};
   relayout();drawNowPlaying(null);makeDataPosters();assignPosters();loadUserPosters();loadArt();ui();status();
   $('load').style.opacity=0;setTimeout(()=>$('load').remove(),450);
   sortGenres();
+  if(SP.enabled()){const m=await SP.handleRedirect().catch(e=>e.message);if(m==='ok'){toast('Spotify connected');openPanel('pspotify')}else if(m)toast(m);
+    if(SP.connected()){if(!LS.get('ss-sp-dev',null))LS.set('ss-sp-dev','');SP.initPlayer({ready:()=>{if(LS.get('ss-sp-dev','')==='')LS.set('ss-sp-dev','turntable');spStatus()},error:()=>spStatus(),change:()=>spStatus(),state:onSpState})}
+    spStatus()}else $('bsp').hidden=true;
 })();
