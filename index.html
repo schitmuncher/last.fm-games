@@ -89,6 +89,57 @@ summary::after{content:"+";margin-left:auto;font-size:24px}details[open] summary
 .dbody{display:grid;gap:14px;padding-bottom:16px}
 input[type=color]{width:56px;min-height:48px;border:0;border-radius:12px;padding:4px;background:var(--on)}
 .ctl .urow select{flex:1 1 180px;width:auto}
+/* stats */
+h3{font:400 20px/1.15 "Archivo Black",sans-serif;margin:0}
+.chd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg.sm button{min-height:40px;font-size:14px;flex:0 1 auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 6px}
+.tile{background:var(--bg2);border-radius:14px;padding:12px 14px;border:0;color:inherit;text-align:left;font:inherit}
+.card .tile{background:rgba(255,255,255,.08)}
+.tile b{display:block;font:400 clamp(20px,5vw,30px)/1.1 "Archivo Black",sans-serif;overflow-wrap:anywhere}
+.tile span{font-size:13px;opacity:.85;display:block}
+.tl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.tl li button{position:relative;width:100%;display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:8px;align-items:center;min-height:48px;padding:6px 10px;border:0;border-radius:10px;background:rgba(255,255,255,.07);color:var(--on);font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.tl li button::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:rgba(255,210,63,.22)}
+.tl li button>*{position:relative}
+.tl .r{font-weight:800;opacity:.7;font-variant-numeric:tabular-nums}.tl .nm{font-weight:800;overflow-wrap:anywhere}.tl .nm small{display:block;font-weight:600;opacity:.75}
+.tl .c{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=search]{min-height:46px;border-radius:12px;border:0;padding:0 12px;font:16px Archivo,sans-serif;background:var(--on);color:#170707;width:100%}
+.info{min-height:44px;margin-top:10px;font-size:15px;background:rgba(0,0,0,.18);border-radius:10px;padding:10px 12px}
+.ib{min-width:44px;min-height:44px;border-radius:12px;border:2px solid var(--on);background:transparent;color:var(--on);font:800 20px Archivo,sans-serif;cursor:pointer}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:12px}
+.calm b{display:block;font-size:13px;margin-bottom:4px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.calg i{aspect-ratio:1;border-radius:2px;background:rgba(255,255,255,.08);cursor:pointer}
+.calg i.x{background:none;cursor:default}.calg i.on{outline:2px solid #fff;outline-offset:1px}
+.hm{display:grid;grid-template-columns:2.4em repeat(24,minmax(0,1fr));gap:2px;font-size:11px;align-items:center}
+.hm i{aspect-ratio:1;border-radius:2px;cursor:pointer}.hm i.on{outline:2px solid #fff;outline-offset:1px}
+.hm span{opacity:.8;white-space:nowrap}
+.race{position:relative;height:calc(10 * 34px)}
+.rb{position:absolute;left:0;right:0;height:30px;display:flex;align-items:center;transition:transform .35s ease}
+.rb i{height:100%;border-radius:6px;transition:width .35s ease;min-width:4px}
+.rb span{position:absolute;left:8px;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 70px);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.rb em{position:absolute;right:6px;font-style:normal;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.rb,.rb i{transition:none}}
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px}
+.rec2{background:rgba(255,255,255,.08);border-radius:14px;padding:14px;border:0;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.rec2 small{display:block;font-weight:800;font-size:13px;color:var(--acc)}.rec2 b{display:block;font:400 22px/1.15 "Archivo Black",sans-serif;margin:4px 0;overflow-wrap:anywhere}.rec2 span{font-size:14px;opacity:.9}
+.cmpg{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px 10px;align-items:center;font-size:15px}
+.cmpg .l{text-align:right;font-weight:800}.cmpg .m{opacity:.75;font-size:13px;text-align:center}.cmpg .rr{font-weight:800}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pill{background:rgba(255,255,255,.12);border:0;color:inherit;border-radius:999px;padding:6px 12px;font:700 14px Archivo,sans-serif;cursor:pointer}
+.sgrp{margin-top:14px}.sgrp>b{display:block;font-size:13px;opacity:.85;margin-bottom:6px}
+.site{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.07);margin-bottom:6px;color:inherit;text-decoration:none;min-height:56px}
+.site b{display:block}.site span{font-size:13px;opacity:.85}.site em{font-style:normal;font-weight:800;font-size:13px;background:var(--acc);color:#170707;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.site em.cp{background:var(--on);color:var(--bg2)}
+dialog{border:0;padding:0;background:var(--bg2);color:var(--on);border-radius:22px 22px 0 0;width:100%;max-width:720px;max-height:88vh;margin:auto auto 0;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+@media(min-width:760px){dialog{border-radius:22px;margin:auto}}
+.shin{padding:20px max(18px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));position:relative}
+.shx{position:absolute;right:14px;top:14px}
+.toast{position:fixed;left:50%;bottom:calc(var(--navh) + 20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 /* wallpaper */
 .wl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start;margin-top:14px}
 .prev{position:sticky;top:12px;display:grid;justify-items:center;gap:8px}
@@ -98,7 +149,7 @@ input[type=color]{width:56px;min-height:48px;border:0;border-radius:12px;padding
 .fld{display:grid;gap:6px}.fld>span{font-weight:800;font-size:14px}
 select,input[type=text]{min-height:48px;border-radius:12px;border:0;padding:0 12px;font:16px Archivo,sans-serif;background:var(--on);color:#170707;width:100%}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg button{flex:1 1 0;min-height:44px;border-radius:12px;border:2px solid var(--on);background:transparent;color:var(--on);font:800 15px Archivo,sans-serif;cursor:pointer;white-space:nowrap;padding:0 10px}
+.seg button{flex:1 1 auto;min-height:44px;border-radius:12px;border:2px solid var(--on);background:transparent;color:var(--on);font:800 15px Archivo,sans-serif;cursor:pointer;white-space:nowrap;padding:0 10px}
 .seg button[aria-pressed=true]{background:var(--on);color:var(--bg2)}
 input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 .tog{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:800;cursor:pointer}
@@ -215,9 +266,58 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 
 <section class="view" id="v-stats" hidden>
   <h2 id="sh">Your scrobbles</h2>
-  <div class="kpis" id="kpis"></div>
-  <div class="yrs" id="yrs"></div>
-  <p class="note" id="note"></p>
+  <div class="chips" id="per" role="group" aria-label="Time period"></div>
+  <div class="tiles" id="kpis"></div>
+
+  <div class="card">
+    <div class="chd"><h3>Top charts</h3><div class="seg sm" id="ttab" role="group" aria-label="Chart type"><button data-v="a" aria-pressed="true">Artists</button><button data-v="t" aria-pressed="false">Tracks</button><button data-v="b" aria-pressed="false">Albums</button></div></div>
+    <input type="search" id="tq" placeholder="Search this chart" aria-label="Search this chart">
+    <ol class="tl" id="tlist"></ol>
+    <button class="btn ghost" id="tmore" style="margin-top:10px">Show more</button>
+  </div>
+
+  <div class="card">
+    <div class="chd"><h3>Every month</h3><span class="hint" style="margin:0">Tap or drag across the bars</span></div>
+    <div class="fig" id="mfig" style="min-height:180px"><svg id="msvg" aria-label="Scrobbles per month"></svg></div>
+    <div class="info" id="minfo"></div>
+    <label class="fld" style="margin-top:12px"><span>Overlay an artist</span><input type="text" id="mart" list="alist" placeholder="Start typing an artist" autocomplete="off"></label>
+  </div>
+
+  <div class="card">
+    <div class="chd"><h3>Calendar</h3><div class="row"><button class="ib" id="cprev" aria-label="Previous year">‹</button><b id="cyear" style="min-width:3em;text-align:center;align-self:center"></b><button class="ib" id="cnext" aria-label="Next year">›</button></div></div>
+    <div class="cal" id="cal"></div>
+    <div class="info" id="cinfo">Tap a day.</div>
+  </div>
+
+  <div class="card">
+    <div class="chd"><h3>Listening clock</h3><span class="hint" style="margin:0" id="hper"></span></div>
+    <div class="hm" id="hm"></div>
+    <div class="info" id="hinfo">Tap a square to see that hour.</div>
+    <div class="tiles" id="hfacts" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <div class="chd"><h3>Artist race</h3><b id="rmon"></b></div>
+    <div class="race" id="race"></div>
+    <div class="row" style="align-items:center;margin-top:10px"><button class="btn" id="rplay">Play</button><input type="range" id="rpos" min="0" max="1" value="0" style="flex:1 1 160px" aria-label="Month"></div>
+  </div>
+
+  <div class="card"><h3>Records</h3><div class="recs" id="recs"></div></div>
+
+  <div class="card">
+    <h3>Compare two years</h3>
+    <div class="row"><select id="cya" aria-label="First year" style="flex:1 1 120px;width:auto"></select><select id="cyb" aria-label="Second year" style="flex:1 1 120px;width:auto"></select></div>
+    <div id="cmp" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h3>More last.fm fun</h3>
+    <p class="hint" style="margin-top:0">Other sites that do fun things with last.fm. Last.fm's own pages open straight to the username below. For the rest, tapping copies the username so you can paste it in.</p>
+    <label class="fld" style="margin:10px 0"><span>last.fm username</span><input type="text" id="fsu" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div id="sites"></div>
+    <p class="hint">Since 1 December 2026 last.fm charges for API keys, so some of these sites may stop working if their makers don't pay.</p>
+  </div>
+
   <div class="card">
     <h2>Settings</h2>
     <div class="dbody" style="padding:0">
@@ -251,7 +351,11 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
     <button class="btn ghost" id="reset" hidden>Back to Sam's scrobbles</button></div>
     <div id="lstat" aria-live="polite" style="font-weight:800;margin-top:10px"></div>
   </div>
+  <p class="note" id="note"></p>
 </section>
+<dialog id="sheet" aria-labelledby="shn"><div class="shin"><button class="ib shx" id="shx" aria-label="Close">✕</button><div id="shb"></div></div></dialog>
+<datalist id="alist"></datalist>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 </main>
 
 <nav class="nav" aria-label="Sections">
@@ -264,4 +368,5 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 <script src="agg.js"></script>
 <script src="game.js"></script>
 <script src="wall.js"></script>
+<script src="stats.js"></script>
 </body></html>

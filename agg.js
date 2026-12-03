@@ -32,12 +32,17 @@ const mon=u=>new Date(u*1000).toLocaleDateString('en-GB',{month:'short',year:'nu
 
 function builder(user){
   const A=new Map(),T=new Map(),AL=new Map(),ALM=new Map(),YAL=new Map(),first=new Map(),AY=new Map(),YA=new Map(),YN=new Map();
-  let total=0,lo=Infinity,hi=0;
+  const DAY=new Map(),HW=new Map(),MON=new Map(),MONN=new Map(),AM=new Map(),DT=new Map(),YT=new Map();
+  let total=0,lo=Infinity,hi=0,firstRec=null;
   function add(a,t,al,u,mb){
     a=(a||'').trim();if(!a||!(u>=1000000000))return;
-    const y=new Date(u*1000).getUTCFullYear();
+    const d=new Date(u*1000),y=d.getFullYear(),m=d.getMonth()+1,dk=y*10000+m*100+d.getDate(),mk=y*100+m;
+    if(u<lo)firstRec=[a,(t||'').trim(),u];
     total++;lo=Math.min(lo,u);hi=Math.max(hi,u);
-    inc(A,a);inc(T,a+'\u0001'+cleanT(t||''));
+    const tk=a+'\u0001'+cleanT(t||'');
+    inc(A,a);inc(T,tk);
+    inc(DAY,dk);let hw=HW.get(y);if(!hw){hw=new Array(168).fill(0);HW.set(y,hw)}hw[((d.getDay()+6)%7)*24+d.getHours()]++;
+    inc(sub(MON,mk),a);inc(MONN,mk);inc(sub(AM,a),mk);inc(sub(DT,dk),tk);inc(sub(YT,y),tk);
     al=(al||'').trim();if(al){const k=a+'\u0001'+cleanAl(al);inc(AL,k);inc(sub(YAL,y),k);if(mb&&!ALM.has(k))ALM.set(k,mb)}
     if(!first.has(a)||u<first.get(a))first.set(a,u);
     inc(sub(AY,a),y);inc(sub(YA,y),a);inc(YN,y);
@@ -49,6 +54,27 @@ function builder(user){
     const trks=top(T,400).map(split),albm=e=>{const r=split(e);r.push(ALM.get(e[0])||'');return r},albs=top(AL,300).map(albm);
     const years={};[...YN.keys()].sort().forEach(y=>years[y]={n:YN.get(y),top:top(YA.get(y),30),albs:top(YAL.get(y)||new Map(),30).map(albm)});
     const deepSet=new Set(arts.slice(0,60).map(a=>a[0])),deep={};
+    /* ---- extra stats ---- */
+    const firstY=new Map();for(const [a,u] of first)firstY.set(a,new Date(u*1000).getFullYear());
+    const topT=new Map(),artSet=new Set(arts.map(x=>x[0]));
+    for(const [k,n] of T){const i=k.indexOf('\u0001'),a=k.slice(0,i);if(artSet.has(a)&&(!topT.has(a)||topT.get(a)[1]<n))topT.set(a,[k.slice(i+1),n])}
+    arts.forEach(x=>x.push(topT.get(x[0])||['',0]));
+    for(const y of Object.keys(years)){
+      const disc=[];let nA=0;for(const [a,fy] of firstY)if(fy==y){nA++;disc.push([a,A.get(a)])}
+      disc.sort((p,q)=>q[1]-p[1]);
+      Object.assign(years[y],{newA:nA,disc:disc.slice(0,8),uA:YA.get(+y).size,uT:YT.get(+y).size,trks:top(YT.get(+y),25).map(split),hw:HW.get(+y)});
+    }
+    const dks=[...DAY.keys()].sort((p,q)=>p-q),dU=k=>Date.UTC(k/10000|0,(k/100|0)%100-1,k%100),d0=dU(dks[0]);
+    const days=new Array(Math.round((dU(dks[dks.length-1])-d0)/864e5)+1).fill(0);for(const [k,n] of DAY)days[Math.round((dU(k)-d0)/864e5)]=n;
+    const mks=[...MONN.keys()].sort((p,q)=>p-q),mons=[];
+    for(let k=mks[0];k<=mks[mks.length-1];k=(k%100===12)?k+89:k+1)mons.push([k,MONN.get(k)||0,MON.has(k)?top(MON.get(k),5):[]]);
+    const midx=new Map(mons.map((x,i)=>[x[0],i])),tl={};
+    arts.slice(0,100).forEach(([a])=>{const arr=new Array(mons.length).fill(0);for(const [k,n] of AM.get(a))arr[midx.get(k)]=n;tl[a]=arr});
+    const dayTop=[],obs=[];
+    for(const [k,m] of DT){const tt=top(m,3).map(split);dayTop.push([k,DAY.get(k),tt]);obs.push([k,...tt[0]])}
+    dayTop.sort((p,q)=>q[1]-p[1]);obs.sort((p,q)=>q[3]-p[3]);
+    const seen=new Set(),obsU=[];for(const o of obs){const kk=o[1]+o[2];if(seen.has(kk))continue;seen.add(kk);obsU.push(o);if(obsU.length>=8)break}
+    const extra={tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),day0:dks[0],days,mons,tl,big:dayTop.slice(0,10),obs:obsU,firstRec};
     for(const e of T){const [a,t,n]=split(e);if(deepSet.has(a)&&t)(deep[a]=deep[a]||[]).push([t,n])}
     for(const a in deep){
       let l=deep[a].sort((x,z)=>z[1]-x[1]);
@@ -56,7 +82,7 @@ function builder(user){
       if(l.length>60){const rest=l.slice(40),step=rest.length/20;l=l.slice(0,40).concat(Array.from({length:20},(_,i)=>rest[Math.floor(i*step)]))}
       deep[a]=l;
     }
-    return {user:user||'You',total,nArt:A.size,nTrk:T.size,lo,hi,arts,trks,albs,years,deep};
+    return Object.assign({user:user||'You',total,nArt:A.size,nTrk:T.size,lo,hi,arts,trks,albs,years,deep},extra);
   }
   return {add,done};
 }

@@ -1,6 +1,6 @@
 // Offline support: keeps the game's own files cached. last.fm API calls always go to the network.
-const CACHE = 'scrobble-showdown-v3';
-const FILES = ['./', 'index.html', 'agg.js', 'game.js', 'wall.js', 'config.js', 'data.json', 'manifest.webmanifest',
+const CACHE = 'scrobble-showdown-v4';
+const FILES = ['./', 'index.html', 'agg.js', 'game.js', 'wall.js', 'stats.js', 'config.js', 'data.json', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', e => {

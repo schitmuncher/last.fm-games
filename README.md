@@ -12,6 +12,19 @@ Quiz games built from last.fm scrobbles. It runs entirely in the browser and ins
 
 Settings (in the Stats tab) cover the next-question speed (or tap to continue), sound effects, vibration, which items higher or lower uses, and 5 or 10 round Pointless games.
 
+## Stats
+
+The Stats tab is interactive. Pick All time or any year and everything updates:
+
+- Summary tiles (scrobbles, artists, tracks, new artists, daily average, days with music, busiest month, top artist)
+- Searchable top charts for artists, tracks and albums. Tap any row for an artist page with plays by year, best month, top songs and albums, and shortcuts to last.fm, a wallpaper or the month chart
+- Every month: tap or drag across 13 years of monthly bars, and overlay any top-100 artist
+- Calendar heatmap for each year, plus a listening clock (day of week × hour) with night-owl and weekend shares
+- Artist race: an animated bar chart of your top artists building up month by month
+- Records: longest streak, biggest day, one-song obsessions, best month, most loyal artist, one-song wonders, discovery years, longest break, first ever scrobble
+- Compare two years: side by side numbers and taste overlap
+- More last.fm fun: links to popular last.fm tools. Last.fm's own pages open with the username filled in; for other sites, tapping copies the username so you can paste it
+
 ## Album art wallpaper
 
 The Wallpaper tab turns your top albums (all time, a single year, or one artist) into a wallpaper. There are ten styles: Grid, Mosaic, Photomosaic (your #1 cover rebuilt from your other covers), Galaxy, Polaroids, Record crate, Turntable, Spines (a record shelf), Spotlight and Barcode. Options include colour filters and duotones, backgrounds, rainbow ordering, tilt, rank badges, vignette, film grain, room for the lock screen clock and caption placement, plus Surprise me. Sizes cover this screen, phones, desktops up to 4K, and square. Big tiles use 1200px covers so they stay sharp. Covers come from the Cover Art Archive using the album IDs in your scrobbles, then Apple's iTunes search. Any album with no cover found gets a printed sleeve instead. Save it, or share it straight to your gallery, then set it as your wallpaper from Photos.

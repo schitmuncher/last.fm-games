@@ -27,7 +27,7 @@ function setData(d){
   D=d;YEARS=Object.keys(D.years).map(Number);
   buildPool();
   $('sub').textContent=`How well do you know ${mine()?'your own':D.user+"'s"} last.fm? Every question comes from ${fmt(D.total)} real scrobbles.`;
-  stats();restart();
+  restart();
   window.dispatchEvent(new CustomEvent('scrobbles',{detail:D}));
 }
 window.Scrobbles={get:()=>D};
@@ -195,17 +195,6 @@ document.addEventListener('keydown',e=>{
   if(n>=1&&n<=bs.length&&!bs[n-1].disabled){pick(n-1);return}
   if((e.key===' '||e.key==='Enter')&&cur&&cur.skip&&timer){e.preventDefault();next()}
 });
-
-/* ---------- stats ---------- */
-function stats(){
-  const span=new Date(D.hi*1000).getUTCFullYear()-new Date(D.lo*1000).getUTCFullYear()+1;
-  $('sh').textContent=`${fmt(D.total)} scrobbles over ${span} year${span>1?'s':''}`;
-  $('kpis').innerHTML=[[fmt(D.nArt),'different artists'],[fmt(D.nTrk),'different tracks'],[D.arts[0][0],`most played artist, ${fmt(D.arts[0][1])} plays`]].map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
-  const mx=Math.max(...YEARS.map(y=>D.years[y].n));
-  $('yrs').innerHTML=YEARS.map(y=>{const v=D.years[y];return `<div class="yr"><span>${y}</span><div><small>${esc(fmt(v.n)+' · '+v.top[0][0])}</small><i style="width:${(v.n/mx*100).toFixed(1)}%"></i></div></div>`}).join('');
-  const d=u=>new Date(u*1000).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-  $('note').textContent=`Plays per year and that year's top artist, from ${D.user}'s scrobbles, ${d(D.lo)} to ${d(D.hi)}. Remaster and version tags are trimmed so plays of the same song count together.`;
-}
 
 /* ---------- loading another library ---------- */
 const loaded=d=>{setData(d);$('reset').hidden=false;location.hash='#play'};
