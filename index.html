@@ -140,6 +140,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .shx{position:absolute;right:14px;top:14px}
 .toast{position:fixed;left:50%;bottom:calc(var(--navh) + 20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.xl{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.xl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(255,255,255,.07);border-radius:12px;padding:8px 12px;min-height:52px}
+.xl li b{display:block;overflow-wrap:anywhere}.xl li span{font-size:13px;opacity:.85}
+.xl li button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--on);background:transparent;color:var(--on);font:800 14px Archivo,sans-serif;cursor:pointer}
+.pr{background:rgba(255,255,255,.07);border-radius:12px;padding:12px;margin-bottom:8px}
+.pr b{display:block}.pr p{margin:4px 0 8px;font-size:14px;opacity:.9}
 /* wallpaper */
 .wl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start;margin-top:14px}
 .prev{position:sticky;top:12px;display:grid;justify-items:center;gap:8px}
@@ -264,6 +270,38 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   </div>
 </section>
 
+<section class="view" id="v-export" hidden>
+  <h2>Use your scrobbles in Gemini</h2>
+  <p class="sub">Make a Gemini pack: one ZIP that Gemini can read, chart and build things from. It has a summary Gemini reads straight away, plus tidy tables it can analyse with code.</p>
+
+  <div class="card">
+    <h3>1. What to include</h3>
+    <div class="seg" id="xsrc" role="group" aria-label="Source" style="margin-top:12px">
+      <button data-v="loaded" aria-pressed="true">Summary of loaded scrobbles</button><button data-v="file" aria-pressed="false">Full history from a CSV</button></div>
+    <p class="hint" id="xsrch"></p>
+    <div id="xfilew" hidden style="margin-top:10px"><label class="file">Choose your last.fm CSV<input type="file" id="xfile" accept=".csv,text/csv"></label></div>
+    <div class="fld" style="margin-top:14px"><span>Files</span><div id="xfiles"></div></div>
+  </div>
+
+  <div class="card">
+    <h3>2. Build the pack</h3>
+    <div class="row" style="margin-top:12px"><button class="btn" id="xbuild">Build Gemini pack</button></div>
+    <div class="info" id="xstat">Nothing built yet.</div>
+    <div id="xout" hidden>
+      <ul class="xl" id="xlist"></ul>
+      <div class="row" style="margin-top:12px"><button class="btn" id="xzip">Download ZIP</button><button class="btn ghost" id="xshare" hidden>Share to Gemini</button><button class="btn ghost" id="xcopy">Copy summary</button></div>
+      <p class="hint">On a phone, <b>Copy summary</b> is the quickest way: paste it straight into a Gemini chat. For charts and deeper digging, attach the ZIP or the CSV files.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>3. Ask Gemini to make something</h3>
+    <p class="hint" style="margin-top:6px">Attach the pack (or paste the summary), then copy one of these prompts.</p>
+    <div id="xprompts" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px"><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open Gemini</a></div>
+  </div>
+</section>
+
 <section class="view" id="v-stats" hidden>
   <h2 id="sh">Your scrobbles</h2>
   <div class="chips" id="per" role="group" aria-label="Time period"></div>
@@ -362,6 +400,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   <a href="#play" data-v="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Play</a>
   <a href="#wallpaper" data-v="wallpaper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>Wallpaper</a>
   <a href="#stats" data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Stats</a>
+  <a href="#export" data-v="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>Export</a>
 </nav>
 
 <script src="config.js"></script>
@@ -369,4 +408,5 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 <script src="game.js"></script>
 <script src="wall.js"></script>
 <script src="stats.js"></script>
+<script src="export.js"></script>
 </body></html>

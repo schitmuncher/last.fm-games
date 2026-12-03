@@ -25,6 +25,17 @@ The Stats tab is interactive. Pick All time or any year and everything updates:
 - Compare two years: side by side numbers and taste overlap
 - More last.fm fun: links to popular last.fm tools. Last.fm's own pages open with the username filled in; for other sites, tapping copies the username so you can paste it
 
+## Export for Gemini
+
+The Export tab builds a Gemini pack: one ZIP (fewer than 10 files, as Gemini allows) that Gemini can read and analyse.
+
+- `README_FOR_GEMINI.md` explains every file and column
+- `summary.md` (about 10,000 tokens) has the headline stats, top charts, every year and every month, so it fits even the free plan's context and can be pasted straight into a chat
+- `scrobbles.csv` (full mode only) has every play, oldest first, in four columns
+- `artists.csv`, `tracks.csv`, `albums.csv`, `daily.csv` and `monthly_artists.csv` are tidy tables for Gemini to analyse with code
+
+Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export on the device: a 27 MB export with 153,585 scrobbles becomes a 14.3 MB pack. The tab also has ready-made prompts (music autobiography, era charts, a Canvas timeline app, forgotten-favourites playlist, recommendations, pub quiz, festival poster, roast).
+
 ## Album art wallpaper
 
 The Wallpaper tab turns your top albums (all time, a single year, or one artist) into a wallpaper. There are ten styles: Grid, Mosaic, Photomosaic (your #1 cover rebuilt from your other covers), Galaxy, Polaroids, Record crate, Turntable, Spines (a record shelf), Spotlight and Barcode. Options include colour filters and duotones, backgrounds, rainbow ordering, tilt, rank badges, vignette, film grain, room for the lock screen clock and caption placement, plus Surprise me. Sizes cover this screen, phones, desktops up to 4K, and square. Big tiles use 1200px covers so they stay sharp. Covers come from the Cover Art Archive using the album IDs in your scrobbles, then Apple's iTunes search. Any album with no cover found gets a printed sleeve instead. Save it, or share it straight to your gallery, then set it as your wallpaper from Photos.

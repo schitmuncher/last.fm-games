@@ -104,6 +104,6 @@ function fromAPI(pages,user){
   for(const tr of pages)for(const t of tr){if(t.date&&t.date.uts)B.add(t.artist&&(t.artist['#text']||t.artist.name),t.name,t.album&&t.album['#text'],+t.date.uts,t.album&&t.album.mbid)}
   return B.done();
 }
-return {fromCSV,fromAPI};
+return {fromCSV,fromAPI,parseCSV,toUts,cleanT,cleanAl};
 })();
 if(typeof module!=='undefined')module.exports=Agg;

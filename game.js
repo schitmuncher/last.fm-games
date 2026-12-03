@@ -202,7 +202,7 @@ $('file').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
   $('lstat').textContent=`Reading ${f.name}…`;
   const m=f.name.match(/recenttracks-(.+?)-\d+\.csv$/i);const user=m?m[1]:f.name.replace(/\.csv$/i,'');
-  f.text().then(txt=>{$('lstat').textContent=`Crunching ${fmt(Math.round(f.size/1024))} KB…`;
+  f.text().then(txt=>{window.lastCSV={text:txt,user};$('lstat').textContent=`Crunching ${fmt(Math.round(f.size/1024))} KB…`;
     setTimeout(()=>{try{const d=Agg.fromCSV(txt,user);$('lstat').textContent=`Loaded ${fmt(d.total)} scrobbles for ${d.user}.`;loaded(d)}
       catch(err){$('lstat').textContent='Could not read that file: '+err.message}},30)});
 });
@@ -250,7 +250,7 @@ function settingsUI(){
 settingsUI();
 
 /* ---------- views (bottom tab bar) ---------- */
-const VIEWS=['play','wallpaper','stats'];
+const VIEWS=['play','wallpaper','stats','export'];
 function route(){
   const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'play';
   VIEWS.forEach(n=>$('v-'+n).hidden=n!==v);
