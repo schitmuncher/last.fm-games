@@ -24,7 +24,7 @@ const store={get(k){try{const v=localStorage.getItem(key(k));return v==null?null
 const mine=()=>D.user==='Samdiddysam';
 
 function setData(d){
-  D=d;YEARS=Object.keys(D.years).map(Number);
+  D=d;try{if(BASE&&d!==BASE)sessionStorage.setItem('ss-D',JSON.stringify(d));else sessionStorage.removeItem('ss-D')}catch(e){}YEARS=Object.keys(D.years).map(Number);
   buildPool();
   $('sub').textContent=`How well do you know ${mine()?'your own':D.user+"'s"} last.fm? Every question comes from ${fmt(D.total)} real scrobbles.`;
   restart();

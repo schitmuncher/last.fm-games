@@ -146,6 +146,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .xl li button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--on);background:transparent;color:var(--on);font:800 14px Archivo,sans-serif;cursor:pointer}
 .pr{background:rgba(255,255,255,.07);border-radius:12px;padding:12px;margin-bottom:8px}
 .pr b{display:block}.pr p{margin:4px 0 8px;font-size:14px;opacity:.9}
+.shopcard{display:grid;gap:4px;margin-top:22px;padding:16px;border-radius:16px;background:#141010;color:#fff6f2;text-decoration:none;box-shadow:0 5px 0 var(--bg2)}
+.shopcard b{font:400 20px "Archivo Black",sans-serif;color:#ff5a63}.shopcard span{font-size:14px;opacity:.9}.shopcard em{font-style:normal;font-weight:800;color:var(--acc);margin-top:4px}
 /* wallpaper */
 .wl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start;margin-top:14px}
 .prev{position:sticky;top:12px;display:grid;justify-items:center;gap:8px}
@@ -218,6 +220,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   <div class="msg" id="msg" aria-live="polite"></div>
   <div id="over"></div>
   <div class="best" id="best"></div>
+  <a class="shopcard" href="vr.html"><b>New: Scrobble Records</b><span>Walk around a record shop stocked with your albums, in VR or on your phone. Pull a record, drop the needle.</span><em>Open the shop</em></a>
 </section>
 
 <section class="view" id="v-wallpaper" hidden>
@@ -232,7 +235,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   </div>
   <div class="wl">
     <div class="prev"><canvas id="wc" width="540" height="1200" aria-label="Wallpaper preview"></canvas><div class="wstat" id="wstat" aria-live="polite"></div>
-      <div class="row" style="justify-content:center"><button class="btn" id="wsave">Save</button><button class="btn ghost" id="wshare" hidden>Share</button><button class="btn ghost" id="wshuf">Shuffle</button><button class="btn ghost" id="wrand">Surprise me</button></div></div>
+      <div class="row" style="justify-content:center"><button class="btn" id="wsave">Save</button><button class="btn ghost" id="wshare" hidden>Share</button><button class="btn ghost" id="wshop">Hang in the record shop</button><button class="btn ghost" id="wshuf">Shuffle</button><button class="btn ghost" id="wrand">Surprise me</button></div></div>
     <div class="ctl">
       <details open><summary>Albums</summary><div class="dbody">
         <label class="fld"><span>Albums from</span><select id="wsrc"></select></label>
@@ -401,6 +404,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   <a href="#wallpaper" data-v="wallpaper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>Wallpaper</a>
   <a href="#stats" data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Stats</a>
   <a href="#export" data-v="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>Export</a>
+  <a href="vr.html" class="shopnav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3a9 9 0 0 1 9 9"/></svg>Shop</a>
 </nav>
 
 <script src="config.js"></script>

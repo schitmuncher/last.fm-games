@@ -36,6 +36,19 @@ The Export tab builds a Gemini pack: one ZIP (fewer than 10 files, as Gemini all
 
 Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export on the device: a 27 MB export with 153,585 scrobbles becomes a 14.3 MB pack. The tab also has ready-made prompts (music autobiography, era charts, a Canvas timeline app, forgotten-favourites playlist, recommendations, pub quiz, festival poster, roast).
 
+## Scrobble Records (VR record shop)
+
+`vr.html` is a walk-in record shop stocked only with your albums. It works in VR (Quest and other WebXR headsets) and on a phone or computer.
+
+- Racks for your top 18, every genre (sorted using MusicBrainz tags, with iTunes as a fallback, and remembered on the device), your own custom shelves on the island, and "Old flames" from artists you loved years ago. Arrows on the signs flip through pages
+- Real album art from the Cover Art Archive and iTunes
+- Pick a record up, slide the vinyl out of its sleeve, carry it to the Listening room and drop it on the turntable. It spins, the tonearm moves, a 30-second iTunes preview plays, and the album opens in Spotify (as a search, which works without signing in)
+- Find any album and walk straight to it, and manage custom shelves
+- Posters printed from your scrobbles (a festival line-up of your top artists, your big numbers, your biggest obsession, your top 9), plus any pictures you hang yourself. Images in `posters/` hang for everyone
+- VR controls: left stick moves, right stick snap-turns, trigger picks up / slides the vinyl out / plays, grip puts back, A or X adds the held record to your first shelf, and you can point at the floor to jump there
+
+three.js r160 is bundled in `lib/` so the shop also works offline.
+
 ## Album art wallpaper
 
 The Wallpaper tab turns your top albums (all time, a single year, or one artist) into a wallpaper. There are ten styles: Grid, Mosaic, Photomosaic (your #1 cover rebuilt from your other covers), Galaxy, Polaroids, Record crate, Turntable, Spines (a record shelf), Spotlight and Barcode. Options include colour filters and duotones, backgrounds, rainbow ordering, tilt, rank badges, vignette, film grain, room for the lock screen clock and caption placement, plus Surprise me. Sizes cover this screen, phones, desktops up to 4K, and square. Big tiles use 1200px covers so they stay sharp. Covers come from the Cover Art Archive using the album IDs in your scrobbles, then Apple's iTunes search. Any album with no cover found gets a printed sleeve instead. Save it, or share it straight to your gallery, then set it as your wallpaper from Photos.
@@ -64,6 +77,10 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `index.html` | Page layout and styles |
 | `game.js` | Game modes, stats, loading and install |
 | `wall.js` | Album art wallpaper maker |
+| `stats.js` | Interactive stats |
+| `export.js` | Gemini pack export |
+| `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
+| `posters/` | Optional shop posters for everyone |
 | `agg.js` | Turns a CSV export or last.fm API pages into the game's data |
 | `data.json` | Default scrobble library |
 | `config.js` | Optional last.fm API key |

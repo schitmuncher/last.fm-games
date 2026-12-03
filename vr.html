@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scrobble Records</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141010">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a late-night independent record shop that only stocks your records
+   IDEA: crate digging: walk the racks, pull a sleeve, slide the vinyl out, drop the needle
+   PICTURE: the 3D shop itself, full screen; the page chrome stays out of the way
+   COLOUR and TYPE: warm lamp-lit wood, scrobble red signage, vinyl black; Archivo Black + Archivo
+   LAYOUT: canvas fills the screen; a slim top bar, a context bar at the bottom, sliding panels */
+:root{--red:#d0141b;--ink:#fff6f2;--acc:#ffd23f;--glass:rgba(20,16,16,.82)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#141010;color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));background:linear-gradient(var(--glass),rgba(20,16,16,0));z-index:3;flex-wrap:wrap}
+.bar h1{font:400 20px/1 "Archivo Black",sans-serif;margin:0 auto 0 4px;white-space:nowrap}
+.b{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:rgba(20,16,16,.5);color:var(--ink);font:800 14px Archivo,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.b.y{background:var(--acc);border-color:var(--acc);color:#170707}
+.b.r{background:var(--red);border-color:var(--red)}
+.b:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#VRButton{position:static!important;transform:none!important;left:auto!important;bottom:auto!important;width:auto!important;min-height:44px;padding:0 16px!important;border-radius:999px!important;border:2px solid var(--acc)!important;background:var(--acc)!important;color:#170707!important;font:800 14px Archivo,sans-serif!important;opacity:1!important}
+.ctx{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:10px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(rgba(20,16,16,0),var(--glass) 30%);display:grid;gap:8px}
+.held{display:flex;gap:10px;align-items:center;min-height:24px}
+.held b{font:400 17px/1.15 "Archivo Black",sans-serif}.held span{font-size:13px;opacity:.85}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.st{font-size:13px;opacity:.85}
+.panel{position:fixed;right:0;top:0;bottom:0;width:min(420px,100%);background:#1c1414;z-index:5;transform:translateX(100%);transition:transform .25s;padding:max(16px,env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow:auto;box-shadow:-10px 0 30px rgba(0,0,0,.5)}
+.panel.on{transform:none}
+.panel h2{font:400 24px/1.1 "Archivo Black",sans-serif;margin:0 0 12px;padding-right:50px}
+.panel h3{font:800 15px Archivo,sans-serif;margin:18px 0 8px}
+.x{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top))}
+input[type=text],input[type=search],select{min-height:46px;border-radius:12px;border:0;padding:0 12px;font:16px Archivo,sans-serif;background:var(--ink);color:#170707;width:100%}
+.shelf{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.shelf .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:rgba(255,255,255,.12);border:0;color:inherit;border-radius:999px;padding:6px 10px;font:700 13px Archivo,sans-serif;cursor:pointer}
+.hint{font-size:13px;opacity:.8;margin:6px 0}
+.load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:10px;z-index:9;background:#141010;transition:opacity .4s}
+.load b{font:400 28px "Archivo Black",sans-serif}
+.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;font-weight:800;opacity:0;pointer-events:none;transition:.25s;z-index:8;max-width:92vw;text-align:center}
+.toast.on{opacity:1}
+.help li{margin-bottom:6px}
+@media(max-width:560px){.bar h1{font-size:16px}.b{padding:0 11px;font-size:13px}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head><body>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span></div>
+<canvas id="c" aria-label="3D record shop"></canvas>
+<div class="bar">
+  <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
+  <h1>Scrobble Records</h1>
+  <button class="b" id="bfind">Find</button>
+  <button class="b" id="bshelves">Shelves</button>
+  <button class="b" id="bposters">Posters</button>
+  <button class="b" id="bhelp" aria-label="How to play">?</button>
+  <span id="vrslot"></span>
+</div>
+<div class="ctx">
+  <div class="held" id="held"></div>
+  <div class="row" id="acts"></div>
+  <div class="st" id="st" aria-live="polite"></div>
+</div>
+
+<div class="panel" id="pfind" aria-label="Find an album"><button class="b x" data-close>✕</button>
+  <h2>Find an album</h2>
+  <input type="search" id="fq" placeholder="Album or artist" autocomplete="off">
+  <div id="fres" style="margin-top:10px"></div>
+</div>
+<div class="panel" id="pshelves" aria-label="Your shelves"><button class="b x" data-close>✕</button>
+  <h2>Your shelves</h2>
+  <p class="hint">Your own shelves sit on the island in the middle of the shop. Pick up a record and tap <b>Add to shelf</b>, or add albums here.</p>
+  <div class="row"><input type="text" id="nsn" placeholder="New shelf name" maxlength="28" style="flex:1 1 160px;width:auto"><button class="b y" id="nsb">Add shelf</button></div>
+  <div id="slist" style="margin-top:12px"></div>
+</div>
+<div class="panel" id="pposters" aria-label="Posters"><button class="b x" data-close>✕</button>
+  <h2>Posters</h2>
+  <p class="hint">Hang any picture on the shop walls: album wallpapers you've saved, Higgsfield art, gig photos. Pictures stay on this device.</p>
+  <div class="row"><label class="b y" style="position:relative">Hang a picture<input type="file" id="pfile" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label><button class="b" id="pclear">Take them all down</button></div>
+  <div id="plist" class="chips"></div>
+  <p class="hint">The shop also prints its own posters from your scrobbles: a festival line-up of your top artists, your big numbers, your biggest obsession and your top albums.</p>
+</div>
+<div class="panel" id="phelp" aria-label="How to play"><button class="b x" data-close>✕</button>
+  <h2>How it works</h2>
+  <h3>On a phone or computer</h3>
+  <ul class="help"><li>Drag to look around. Tap the floor to walk there (WASD or arrow keys work too).</li><li>Tap a record to pick it up. Then use the buttons at the bottom: take the vinyl out, add it to a shelf or put it back.</li><li>Go to the <b>Listening room</b> through the door on the right, then tap <b>Play</b> or tap the turntable.</li></ul>
+  <h3>In VR (Quest and other headsets)</h3>
+  <ul class="help"><li>Left stick moves, right stick turns. Point at the floor and pull the trigger to jump there.</li><li>Point at a record and pull the trigger to pick it up. Pull again to slide the vinyl out of its sleeve.</li><li>Carry the vinyl to the turntable and pull the trigger to drop the needle. Grip puts anything back. A or X adds the record you're holding to your first shelf.</li><li>Tap the arrows on a rack's sign to flip through more records.</li></ul>
+  <h3>Playing music</h3>
+  <p class="hint">The turntable plays a 30-second preview from Apple's iTunes and opens the album in Spotify, where you can play it in the background. Spotify links open a search for the album, as that works without signing in.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="shop.js"></script>
+</body></html>

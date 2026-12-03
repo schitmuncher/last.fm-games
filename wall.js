@@ -341,6 +341,11 @@ $('wsave').addEventListener('click',async()=>{
   catch(e){$('wstat').textContent='Could not save the picture on this browser.'}
 });
 try{if(navigator.canShare&&navigator.canShare({files:[new File([''],'x.png',{type:'image/png'})]}))$('wshare').hidden=false}catch(e){}
+$('wshop').addEventListener('click',async()=>{
+  try{const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.88));const db=await new Promise((res,rej)=>{const q=indexedDB.open('scrobble-showdown',1);q.onupgradeneeded=()=>q.result.createObjectStore('posters',{autoIncrement:true});q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+    await new Promise(r=>{const t=db.transaction('posters','readwrite');t.objectStore('posters').add(b);t.oncomplete=r});$('wstat').textContent='Hung on the record shop wall. Open the Shop tab to see it.'}
+  catch(e){$('wstat').textContent='Could not save it for the shop on this browser.'}
+});
 $('wshare').addEventListener('click',async()=>{try{const b=await png();await navigator.share({files:[new File([b],fname(),{type:'image/png'})],title:'My album wallpaper'})}catch(e){}});
 
 showFor();
