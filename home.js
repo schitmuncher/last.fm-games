@@ -205,7 +205,7 @@ function tvPress(side) {
   if (right) { G.score++; beepTV(880) } else { beepTV(140); if (G.score > C.tvHi) { const bonus = Math.min(5, (G.score - C.tvHi) * .5); C.tvHi = G.score; G.newHi = true; save(); addCash(bonus); A.toast(`New high score: ${G.score}! +${money(bonus)}`) } }
   drawTV();
 }
-let tac = null; function beepTV(f) { try { tac = tac || new AudioContext(); const o = tac.createOscillator(), g = tac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = .04; g.gain.exponentialRampToValueAtTime(.0001, tac.currentTime + .25); o.connect(g).connect(tac.destination); o.start(); o.stop(tac.currentTime + .26) } catch (e) {} }
+function beepTV(f) { A.SFX && A.SFX.play('blip', { at: new THREE.Vector3(16.2, .8, -6.9), rate: f / 660, vol: .6 }) }
 function drawTV() {
   const x = tvC.getContext('2d'), W = 512, H = 384;
   if (!G.on) { const g = x.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 300); g.addColorStop(0, '#2a2f33'); g.addColorStop(1, '#0c0e10'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(255,255,255,.06)'; x.beginPath(); x.ellipse(170, 110, 120, 50, -.4, 0, 6.3); x.fill(); tvT.needsUpdate = true; tvLight.intensity = 0; return }

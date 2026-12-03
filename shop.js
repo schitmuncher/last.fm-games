@@ -6,8 +6,10 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SP from './spotify.js';
 import * as WORK from './work.js';
 import * as HOME from './home.js';
+import * as SFX from './sound.js';
+import * as STACKS from './stacks.js';
 /* hooks for the add-on modes (work.js: running the shop, home.js: your bedroom) */
-const EXT={pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[]};
+const EXT={pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[],block:[]};
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-GB');
@@ -161,6 +163,7 @@ const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.05,60);came
 const dolly=new THREE.Group();dolly.add(camera);scene.add(dolly);camera.position.y=1.6;dolly.position.set(0,0,-4.6);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
+SFX.init(THREE,camera,scene);
 const pmrem=new THREE.PMREMGenerator(renderer);
 const envRT=pmrem.fromScene(new RoomEnvironment(renderer),0.04);
 scene.environment=envRT.texture;
@@ -721,7 +724,7 @@ function renderCrate(c){
 }
 function setFront(c){const m=c.front.material[4];if(c.f<0)return;const al=c.list[c.f];
   if(c.near||al.single){m.map=tex(al);m.color.set(0xffffff);wantCover(al)}else{m.map=null;_col.setHSL(hueOf(al.t+al.a)/360,.4,.38);m.color.copy(_col)}m.needsUpdate=true}
-function flip(c,dir){const L=c.list.length;let i=c.idx+dir;if(i<0||i>=L){toast(dir>0?'That’s the back of the crate':'That’s the front of the crate');return}
+function flip(c,dir){SFX.play('flip',{obj:c.front,vol:.5,rate:.9+Math.random()*.3});const L=c.list.length;let i=c.idx+dir;if(i<0||i>=L){toast(dir>0?'That’s the back of the crate':'That’s the front of the crate');return}
   c.idx=i;c.anim=.16;c.dir=dir;renderCrate(c);const nx=c.list[c.f+1];if(nx&&c.near)wantCover(nx);if(focusCrate===c)ui()}
 function sliceColour(al,bm){const c=crateOf.get(al.key);if(!c)return;if(COLOURS[al.key]){const v=COLOURS[al.key];_col.setRGB(v[0]/255,v[1]/255,v[2]/255,THREE.SRGBColorSpace);sliceMesh.setColorAt(c.crate.start+c.i,_col);sliceMesh.instanceColor.needsUpdate=true;return}const k=document.createElement('canvas');k.width=k.height=4;const x=k.getContext('2d');x.drawImage(bm,0,0,4,4);const d=x.getImageData(0,0,4,4).data;let r=0,g=0,b=0;for(let i=0;i<64;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}
   _col.setRGB(r/16/255,g/16/255,b/16/255,THREE.SRGBColorSpace);sliceMesh.setColorAt(c.crate.start+c.i,_col);sliceMesh.instanceColor.needsUpdate=true}
@@ -834,7 +837,7 @@ function grab(h,slotMesh,opts={}){
   const al=slotMesh.userData.album;if(!al||h.held)return;
   const rec=makeRecord(al);slotMesh.updateMatrixWorld();rec.position.copy(slotMesh.getWorldPosition(_p));rec.quaternion.copy(slotMesh.getWorldQuaternion(_q));scene.add(rec);
   OUT.add(al.key);slotMesh.visible=false;rerenderFor(al);h.home=slotMesh.getWorldPosition(new THREE.Vector3());h.homeQ=slotMesh.getWorldQuaternion(new THREE.Quaternion());
-  h.held={kind:'sleeve',al,obj:rec,song:SONGPICK.get(al.key),sticky:opts.sticky!==false};if(SP.connected()&&!al.single)SP.matchAlbum(al.a,al.t).catch(()=>{});buzz(h,.3,40);
+  h.held={kind:'sleeve',al,obj:rec,song:SONGPICK.get(al.key),sticky:opts.sticky!==false};SFX.play('flip',{obj:h.anchor,vol:.6});if(SP.connected()&&!al.single)SP.matchAlbum(al.a,al.t).catch(()=>{});buzz(h,.3,40);
   fly(rec,worldOf(h.anchor),opts.near?.12:.3,()=>{h.anchor.attach(rec);rec.position.set(0,0,0);rec.quaternion.identity()});ui();
 }
 /* taking the vinyl out, in two pulls: the first slides it halfway out, the second pulls it free.
@@ -843,9 +846,9 @@ function slideTo(disc,x,sec){const x0=disc.position.x;let t=0;tasks.push(dt=>{t+
 function takeOut(h,to,opts={}){
   if(!h.held||h.held.kind!=='sleeve'||h.held.empty)return;to=to||h;if(to!==h&&to.held)return;
   const H=h.held,rec=H.obj,disc=rec.userData.disc,al=H.al,out=al.single?.2:.33;if(!disc)return;
-  if(to===h&&!opts.full&&H.stage!=='half'){H.stage='half';slideTo(disc,out*.55,.25);buzz(h,.35,40);ui();return}
+  if(to===h&&!opts.full&&H.stage!=='half'){H.stage='half';slideTo(disc,out*.55,.25);buzz(h,.35,40);SFX.play('sleeve',{obj:h.anchor,vol:.5,rate:1.3});ui();return}
   // pull it free
-  H.stage='out';buzz(to,.5,50);
+  H.stage='out';buzz(to,.5,50);SFX.play('sleeve',{obj:to.anchor,vol:.6});
   to.anchor.attach(disc);fly(disc,worldOf(to.anchor),.18,()=>{to.anchor.attach(disc);disc.position.set(0,0,0);disc.quaternion.identity()});
   if(to===h){returnHome(rec,h.home,h.homeQ);h.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song:H.song,sticky:H.sticky}}
   else{H.empty=true;H.stage=null;rec.userData.disc=null;to.held={kind:'disc',al,obj:disc,home:h.home,homeQ:h.homeQ,song:H.song,sticky:false};to.home=h.home;to.homeQ=h.homeQ}
@@ -919,26 +922,29 @@ function putBack(h){if(!h.held)return;const H=h.held;h.held=null;
   returnHome(H.obj,h.home||H.home,h.homeQ||H.homeQ);ui()}
 function deckFor(h,P){if(P)return P;let best=platter,bd=deckDist(h,platter);EXT.decks.forEach(p=>{const d=deckDist(h,p);if(d<bd){bd=d;best=p}});
   if(bd>.42&&areaOf(dolly.position.x)==='home'&&EXT.decks[0])return EXT.decks[0];return best}
+/* records you own (or the shop shuffle at work, or free play) play in full; anything else gets a 30-second listening-post preview */
+let shuffleNext=false;
 function place(h,P){
   if(!h.held||h.held.kind!=='disc')return;P=deckFor(h,P);
   const {obj,al}=h.held,song=h.held.song||firstSong(al);
-  if(SP.connected())SP.activate();else if(!renderer.xr.isPresenting&&LS.get('ss-autospotify',true))openSpotify(al,song); // still inside the tap, so pop-up blockers allow it
+  const full=QS.free||shuffleNext||!EXT.canPlay||EXT.canPlay(al);const viaShuffle=shuffleNext;shuffleNext=false;
+  if(full){if(SP.connected())SP.activate();else if(!renderer.xr.isPresenting&&LS.get('ss-autospotify',true))openSpotify(al,song)} // still inside the tap, so pop-up blockers allow it
   h.held=null;
   if(playing)stop(true);
-  playing={al,obj,home:h.home,homeQ:h.homeQ,song,platter:P};
+  playing={al,obj,home:h.home,homeQ:h.homeQ,song,platter:P,preview:!full,shuffle:viaShuffle};
   const flat=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
-  fly(obj,worldOf(P,new THREE.Vector3(0,.017,0),flat),.6,()=>{P.attach(obj);if(P===platter)armTarget=-.42;startMusic(al,song)});
-  drawNowPlaying(al,'Dropping the needle…');ui();
+  fly(obj,worldOf(P,new THREE.Vector3(0,.017,0),flat),.6,()=>{P.attach(obj);if(P===platter)armTarget=-.42;SFX.play('needle',{obj:P,vol:.8});if(playing&&playing.obj===obj)playing.crackle=SFX.play('crackle',{obj:P,vol:.25,loop:true});startMusic(al,song)});
+  drawNowPlaying(al,full?'Dropping the needle…':'Listening post: 30-second preview');if(!full)toast(`Listening post: a 30-second taste. Buy it from the staff box to hear the whole record${EXT.price?' ('+EXT.price(al)+')':''}.`);ui();
 }
-function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(audio){audio.pause();audio=null}if(p.sp)SP.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
+function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
 let armTarget=0;
 const firstSong=al=>al.songs&&al.songs[0]?al.songs[0][0]:al.t;
 const spotifyURL=(al,song)=>`https://open.spotify.com/search/${encodeURIComponent(al.a+' '+(song&&!al.single?song:al.t))}`;
 function openSpotify(al,song){const m=!al.single&&SP.cachedAlbum(al.a,al.t);const w=window.open(m?`https://open.spotify.com/album/${m.id}`:spotifyURL(al,song),'_blank');if(!w)toast('Your browser blocked the pop-up. Tap Open in Spotify.')}
 function playSong(song){if(!playing)return;SP.activate();playing.song=song;if(audio){audio.pause();audio=null}drawNowPlaying(playing.al,`Finding “${song}”…`);startMusic(playing.al,song);ui()}
 async function startMusic(al,song){
-  song=song||firstSong(al);
-  if(SP.connected()){
+  song=song||firstSong(al);const preview=playing&&playing.preview;
+  if(SP.connected()&&!preview){
     drawNowPlaying(al,'Finding it on Spotify…');
     try{const r=await SP.play({artist:al.a,album:al.t,song,single:al.single,device:LS.get('ss-sp-dev','')});
       if(!playing||playing.al!==al||playing.song!==song)return;playing.sp=true;drawNowPlaying(al,`On Spotify: “${r.track}” on ${r.device}`);spStatus();return}
@@ -949,7 +955,12 @@ async function startMusic(al,song){
     const s2=songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12))&&norm(x.collectionName||'').startsWith(nt.slice(0,8)))||songs.find(x=>norm(x.trackName||'').startsWith(ns.slice(0,12)))||songs[0];
     if(!playing||playing.al!==al||playing.song!==song)return;
     if(!s2){drawNowPlaying(al,'No preview found. Play it in Spotify.');return}
-    if(audio)audio.pause();audio=new Audio(s2.previewUrl);audio.loop=true;audio.volume=QS.vol;await audio.play();drawNowPlaying(al,`Preview: “${s2.trackName}”`);
+    if(audio)audio.pause();
+    const mk=cors=>{const a=new Audio();if(cors)a.crossOrigin='anonymous';a.src=s2.previewUrl;a.loop=!preview;a.volume=QS.vol;return a};
+    audio=mk(QS.spatial);try{await audio.play()}catch(e){audio=mk(false);await audio.play()}
+    if(playing&&playing.platter)SFX.musicFrom(audio,playing.platter);
+    const p0=playing;if(preview)setTimeout(()=>{if(playing===p0){stop();toast(`That was the 30-second listening post. Own “${al.t}” to hear all of it.`)}},30000);
+    drawNowPlaying(al,preview?`Listening post (30s): “${s2.trackName}”`:`Preview: “${s2.trackName}”`);
   }catch(e){if(playing&&playing.al===al)drawNowPlaying(al,'Preview unavailable here. Play it in Spotify.')}
 }
 function onSpState(st){
@@ -1000,6 +1011,7 @@ function nearDeck(h){return deckDist(h)<.42}
    ========================================================= */
 const BLOCK=[[-3.45,-2.15,-3.75,-1.05],[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.55,-3.65,-2.45,-1.45]];
 function walkable(x,z){
+  if(EXT.block.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))return false;
   if(EXT.walk.some(f=>f(x,z)))return true;
   if(BLOCK.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))return false;
   if(x>SHOP.x0+.8&&x<SHOP.x1-.8&&z>SHOP.z0+.8&&z<SHOP.z1-.45)return true;
@@ -1092,10 +1104,10 @@ function aimArc(st){
 }
 function teleportTo(p){camera.getWorldPosition(_hd);dolly.position.x+=p.x-_hd.x;dolly.position.z+=p.z-_hd.z;dolly.position.y=0}
 /* a little guide on each controller saying what the buttons do right now */
-function makeHint(grip){const c=document.createElement('canvas');c.width=512;c.height=196;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(.15,.0574),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.renderOrder=21;m.position.set(0,.075,.06);m.rotation.x=-.85;grip.add(m);return {c,t,m,key:''}}
-function drawHint(st,lines){const k=lines.join('|');if(st.hint.key===k)return;st.hint.key=k;const x=st.hint.c.getContext('2d');x.clearRect(0,0,512,196);if(!lines.length){st.hint.t.needsUpdate=true;return}
-  x.fillStyle='rgba(20,16,16,.88)';x.beginPath();x.roundRect(2,2,508,192,22);x.fill();lines.forEach((l,i)=>{x.fillStyle=i===0?'#ffd23f':'#fff6f2';x.font=(i===0?'800 34px':'600 30px')+' Archivo,sans-serif';x.fillText(l,20,52+i*58,472)});st.hint.t.needsUpdate=true}
+function makeHint(grip){const c=document.createElement('canvas');c.width=512;c.height=220;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.15,.0645),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.renderOrder=21;m.position.set(0,.075,.06);m.rotation.x=-.85;grip.add(m);return {c,t,m,key:''}}
+function drawHint(st,lines){const k=lines.join('|');if(st.hint.key===k)return;st.hint.key=k;const x=st.hint.c.getContext('2d');x.clearRect(0,0,512,220);if(!lines.length){st.hint.t.needsUpdate=true;return}
+  x.fillStyle='rgba(20,16,16,.88)';x.beginPath();x.roundRect(2,2,508,216,22);x.fill();lines.slice(0,3).forEach((l,i)=>{x.fillStyle=i===0?'#ffd23f':'#fff6f2';x.font=(i===0?'800 34px':'600 30px')+' Archivo,sans-serif';x.fillText(l,20,54+i*64,472)});st.hint.t.needsUpdate=true}
 function say(st,text){st.sayT=performance.now()+2600;st.sayText=text;buzz(st.h,.2,30)}
 const ctrls=[0,1].map(i=>{
   const c=renderer.xr.getController(i);dolly.add(c);
@@ -1205,7 +1217,7 @@ function stepVR(dt,now){
    VR QUICK MENU: left menu button or left thumbstick click.
    Point the right controller at a tile and pull the trigger.
    ========================================================= */
-const QS=Object.assign({snap:30,smooth:false,hints:true,seated:false,q:'balanced',h:0,vol:.85,bright:1.06},LS.get('ss-vrq',{}));
+const QS=Object.assign({snap:30,smooth:false,hints:true,seated:false,q:'balanced',h:0,vol:.85,bright:1.06,spatial:true,sfx:true,free:false},LS.get('ss-vrq',{}));
 if(QS.perf===true){QS.q='fast';delete QS.perf}
 const QUALITY=['high','balanced','fast','potato'],QNAME={high:'High',balanced:'Balanced',fast:'Fast',potato:'Potato'};
 const saveQS=()=>LS.set('ss-vrq',QS);
@@ -1223,9 +1235,9 @@ function applyPerf(){
   if(!renderer.xr.isPresenting){renderer.setPixelRatio([Math.min(devicePixelRatio,2),Math.min(devicePixelRatio,1.5),1,.75][lvl]);renderer.setSize(innerWidth,innerHeight)}
   try{renderer.xr.setFramebufferScaleFactor([1.2,1,.85,.7][lvl])}catch(e){}
   try{renderer.xr.setFoveation([0,.5,1,1][lvl])}catch(e){}
-  renderer.toneMappingExposure=QS.bright;
+  renderer.toneMappingExposure=QS.bright;SFX.S.spatial=QS.spatial;SFX.S.sfx=QS.sfx;
   if(!renderer.xr.isPresenting)camera.position.y=1.6+QS.h;
-  const sel=$('sq');if(sel){sel.value=q;$('sh').value=Math.round(QS.h*100);$('shv').textContent=(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm'}
+  const sel=$('sq');if(sel){sel.value=q;$('ssp').checked=QS.spatial;$('ssf').checked=QS.sfx;$('sfp').checked=QS.free;$('sh').value=Math.round(QS.h*100);$('shv').textContent=(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm'}
 }
 const qC=document.createElement('canvas');qC.width=768;qC.height=1024;const qT=new THREE.CanvasTexture(qC);qT.colorSpace=THREE.SRGBColorSpace;
 const qMenu=new THREE.Mesh(new THREE.PlaneGeometry(.26,.3467),new THREE.MeshBasicMaterial({map:qT,transparent:true,depthTest:false}));
@@ -1235,6 +1247,11 @@ const freeHand=()=>{const r=ctrls.find(s=>s.src&&s.src.handedness==='right');ret
 function spinRandom(){const pool=ALB.slice(0,120),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return toast('Free up a hand first');
   grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});
   takeOut(h,h,{full:true});const P=areaOf(dolly.position.x)==='home'&&EXT.decks[0]?EXT.decks[0]:platter;setTimeout(()=>place(h,P),350);toast(`Spinning “${al.t}” by ${al.a}`)}
+function shopShuffle(){
+  if(EXT.onShift&&!EXT.onShift()&&!QS.free)return toast('The shop shuffle is for when you’re on shift. At home, play records you own.');
+  const pool=ALL.filter(a=>!a.single&&a.n>=3),al=pool[Math.floor(Math.random()*pool.length)];const h=freeHand();if(!al||h.held)return toast('Free up a hand first');
+  grab(h,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>h.anchor.getWorldPosition(v||new THREE.Vector3()),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()},{sticky:true,near:true});
+  takeOut(h,h,{full:true});setTimeout(()=>{shuffleNext=true;place(h,platter)},350);toast(`Shop shuffle: “${al.t}” by ${al.a}`)}
 function songStep(d){if(!playing)return toast('Nothing playing');const sg=playing.al.songs||[];if(sg.length<2)return toast('Only one song on this one');const i=Math.max(0,sg.findIndex(x=>x[0]===playing.song));playSong(sg[(i+d+sg.length)%sg.length][0])}
 function luckyDip(){const ok=crates.filter(c=>c.list&&c.list.length);if(!ok.length)return toast('The Stacks are still being built');const c=ok[Math.floor(Math.random()*ok.length)];const [p]=crateStand(c);
   if(renderer.xr.isPresenting){teleportTo(p);c.g.updateMatrixWorld();turnToward(c.g.getWorldPosition(new THREE.Vector3()))}else go(p);toast(`Lucky dip: crate ${short(c.list[0].a)}–${short(c.list[c.list.length-1].a)}`)}
@@ -1244,11 +1261,11 @@ function quickItems(){
     ['Shop floor',area==='shop'?'you are here':'',()=>goShop()],['Listening room',area==='room'?'you are here':'',()=>goRoom()],
     ['The Stacks','every album, A to Z',()=>goStacks()],['Home','your bedroom',()=>EXT.goHome&&EXT.goHome()],
     ['Behind the counter','serve customers',()=>{if(renderer.xr.isPresenting){teleportTo(V(-4.6,-.95));turnToward(V3(-4.6,1.4,-3))}else{go(V(-4.6,-.95));faceTo=0}}],
-    ['Lucky dip','random crate',luckyDip],['Turn around','180°',()=>turnBy(Math.PI),1],
+    ['Stacks directory','find any artist',()=>STACKS.goToBoard()],['Lucky dip','random crate',luckyDip],['Turn around','180°',()=>turnBy(Math.PI),1],
     ['Face the room','turn to the middle',()=>{const a=area;turnToward(a==='home'?V3(16.75,1,-5):a==='room'?V3(8.5,1,-5):a==='hall'?V3(-14,1,-5):V3(0,1,-5))},1]];
   if(qTab===1){const np=playing?`${playing.song||playing.al.t}`:'nothing playing';return [
     ['Stop',np,()=>stop(),1],['Next song',playing?'skip':'',()=>songStep(1),1],['Previous song','',()=>songStep(-1),1],
-    ['Spin something','random favourite',spinRandom],['Preview volume',Math.round(QS.vol*100)+'%',()=>{QS.vol=QS.vol>=1?.25:Math.min(1,QS.vol+.25);if(audio)audio.volume=QS.vol;saveQS()},1],
+    ['Shop shuffle','random record (at work)',shopShuffle],['Preview volume',Math.round(QS.vol*100)+'%',()=>{QS.vol=QS.vol>=1?.25:Math.min(1,QS.vol+.25);if(audio)audio.volume=QS.vol;saveQS()},1],
     ['Put it all back','empty both hands',()=>{hands.forEach(h=>h.held&&putBack(h))},1],
     ['Add to My picks',hands.some(h=>h.held)?'record in hand':'hold a record',()=>{const h=hands.find(x=>x.held);if(h)addToShelf(h.held.al);else toast('Hold a record first')},1],
     ['Spotify',SP.connected()?'connected':'not connected',()=>toast(SP.connected()?'Playing through Spotify':'Connect Spotify on the page, outside VR'),1]]}
@@ -1265,6 +1282,8 @@ function quickItems(){
     ['Quality',QNAME[QS.q]+(QS.q==='fast'||QS.q==='potato'?' (smoother)':''),()=>{QS.q=QUALITY[(QUALITY.indexOf(QS.q)+1)%4];applyPerf();saveQS();toast(`Quality: ${QNAME[QS.q]}. Resolution changes apply next time you enter VR.`)},1],
     ['Taller','height '+(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm',()=>{QS.h=Math.min(.6,Math.round((QS.h+.05)*100)/100);applyPerf();saveQS()},1],
     ['Shorter','height '+(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm',()=>{QS.h=Math.max(-.6,Math.round((QS.h-.05)*100)/100);applyPerf();saveQS()},1],
+    ['3D sound',on(QS.spatial),()=>{QS.spatial=!QS.spatial;applyPerf();saveQS()},1],['Sound effects',on(QS.sfx),()=>{QS.sfx=!QS.sfx;applyPerf();saveQS()},1],
+    ['Free play',QS.free?'ON: play anything':'OFF: own it to play it',()=>{QS.free=!QS.free;saveQS()},1],
     ['Brightness',QS.bright<1?'dim':QS.bright>1.1?'bright':'normal',()=>{QS.bright=QS.bright<1?1.06:QS.bright>1.1?.9:1.3;applyPerf();saveQS()},1],
     ['Recentre','face forward',()=>{dolly.rotation.y=0;toast('Recentred')},1],
     ['Exit VR','back to the page',()=>{const s=renderer.xr.getSession();s&&s.end()}]]}
@@ -1292,7 +1311,7 @@ function makePads(){
   EXT.pads.forEach(f=>f(pad));
   pad(2.6,-5.6,'Listening room',goRoom);pad(-4.4,-5.8,'The Stacks',goStacks);pad(7.6,-3,'Back to the shop',goShop);if(HALL.ok)pad(-7,-6.6,'Back to the shop',goShop);
 }
-renderer.xr.addEventListener('sessionstart',()=>{camera.position.set(0,0,0);camera.rotation.set(0,0,0);dolly.rotation.y=yaw;screenHand.anchor.visible=false;$('st').textContent='In VR: follow the guide on each controller.'});
+renderer.xr.addEventListener('sessionstart',()=>{SFX.unlock();camera.position.set(0,0,0);camera.rotation.set(0,0,0);dolly.rotation.y=yaw;screenHand.anchor.visible=false;$('st').textContent='In VR: follow the guide on each controller.'});
 renderer.xr.addEventListener('sessionend',()=>{camera.position.set(0,1.6+QS.h,0);applyPerf();yaw=dolly.rotation.y;dolly.rotation.y=0;screenHand.anchor.visible=true;ui()});
 
 /* =========================================================
@@ -1312,7 +1331,7 @@ function ui(){
       acts.push(['‹ Flip back','',()=>flip(c,-1)],['Flip ›','y',()=>flip(c,1)],['Pick it up','',()=>grab(screenHand,c.front)]);
     }else $('held').innerHTML=playing?`<div><span>Now playing</span><br><b>${esc(playing.song||playing.al.t)}</b> <span>${esc(playing.al.a)} · ${esc(playing.al.t)}</span></div>`:'';
     if(area!=='shop')acts.push(['Back to the shop','',goShop]);
-    if(area!=='hall')acts.push(['The Stacks',area==='shop'?'y':'',goStacks]);
+    if(area!=='hall')acts.push(['The Stacks',area==='shop'?'y':'',goStacks]);else acts.push(['Directory','',()=>STACKS.goToBoard()]);
     if(area!=='room')acts.push(['Listening room',area==='shop'?'y':'',goRoom]);
     if(playing){acts.push(['Open in Spotify','',()=>openSpotify(playing.al,playing.song)]);acts.push(['Stop','',()=>stop()]);if((playing.al.songs||[]).length>1)acts.push(['sel',playing.song,playSong,playing.al])}
   }
@@ -1353,7 +1372,7 @@ const panels=['pfind','pshelves','pposters','phelp','pspotify','pwork','phome'];
 const openPanel=id=>panels.forEach(p=>$(p).classList.toggle('on',p===id));
 $('bfind').onclick=()=>{openPanel('pfind');setTimeout(()=>$('fq').focus(),250)};$('bshelves').onclick=()=>{openPanel('pshelves');renderShelves()};$('bposters').onclick=()=>openPanel('pposters');$('bhelp').onclick=()=>openPanel('phelp');
 $('bsp').onclick=()=>{openPanel('pspotify');spStatus()};
-$('sq').onchange=e=>{QS.q=e.target.value;applyPerf();saveQS()};$('sh').oninput=e=>{QS.h=+e.target.value/100;applyPerf();saveQS()};applyPerf();
+$('sq').onchange=e=>{QS.q=e.target.value;applyPerf();saveQS()};$('ssp').onchange=e=>{QS.spatial=e.target.checked;applyPerf();saveQS()};$('ssf').onchange=e=>{QS.sfx=e.target.checked;applyPerf();saveQS()};$('sfp').onchange=e=>{QS.free=e.target.checked;saveQS()};$('sh').oninput=e=>{QS.h=+e.target.value/100;applyPerf();saveQS()};applyPerf();
 $('spgo').onclick=()=>SP.login();$('spout').onclick=()=>{SP.logout();LS.set('ss-sp-dev','');spStatus();toast('Spotify disconnected')};
 $('sprf').onclick=()=>spStatus();$('spdev').onchange=e=>{LS.set('ss-sp-dev',e.target.value);if(e.target.value==='turntable')SP.activate();toast('Records will play on '+e.target.selectedOptions[0].textContent)};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openPanel(null));
@@ -1430,7 +1449,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={renderer,hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
@@ -1449,9 +1468,9 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
     isOut:k=>OUT.has(k),posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
-    goShop,makePad:null};
+    goShop,makePad:null,SFX,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
   WORK.init(API);HOME.init(API);
-  buildStacks();flushAOAndShadows();makePads();
+  buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);
   makeDataPosters();assignPosters();loadUserPosters();loadArt();ui();status();

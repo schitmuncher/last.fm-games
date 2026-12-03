@@ -61,6 +61,21 @@ Clock in at the chalkboard above the till (or the **Work** button) and run the s
 - Shift reports, a star rating and your wallet are saved on the device. In VR the current order shows on a ticket on your left wrist
 - The **staff box** on the counter sells you any record at a staff price for your home collection
 
+- Customers talk like real people and tell you *why* a record is wrong ("that's Rock, I'm after Jazz"). Matching forgives editions and remasters, "The", collaborations, near-miss genres, and artists whose genre isn't known yet
+- Speech bubbles have buttons: **Chat** (calms them, sometimes lets slip a clue), **Tell me more** (a hint, small tip cut) and **Ask the till**. Happy customers may ask you to recommend a second record
+- **Sellers** bring records in to sell: haggle and they go straight into your collection. **Browsers** wander the shop, and sometimes one is a shoplifter: tap them before they reach the door
+- **Shop music sets the mood**: play a customer's genre on the turntable and they wait longer and tip more. **Shop shuffle** plays random records in full while you're on shift
+- Two **daily goals** per shift pay bonuses. Avatars are planned and preloaded when you clock in, cached on the device, and customers only walk in once theirs is ready
+- **Owning records matters**: records you own (bought in the staff box or from sellers) play in full; anything else gets a 30-second listening-post preview. Free play in settings brings back the old play-anything behaviour
+
+### The Stacks directory (stacks.js)
+
+A board at the Stacks entrance: tap a letter, then a second-letter tab (Ba, Be, Bl…) and an artist, and you're taken to the crate with their records, opened at the first one. Also a 7-inch singles button and a lucky dip. In VR it's in the quick menu under Go, and on screen as **Directory** in The Stacks.
+
+### Sound (sound.js)
+
+Every sound is made in code, so there are no audio files to licence: the door bell, the till, coins, needle drops and crackle, sleeves and crate flips, customers' footsteps and Animal Crossing-style babble voices, and rain on Friday nights. Sounds are placed in 3D (the bell at the door, voices from customers, the preview from the turntable) and both 3D sound and sound effects can be switched off in settings.
+
 ### Your bedroom (home.js)
 
 A 90s bedroom across town (tap **Go home**, or the floor pad by the door). Records you buy fill your record wall and play on your own record player. The CRT telly and console run *Scrobble Showdown '96*, a higher-or-lower game about your plays that pays a bonus for a new high score. Tap the poster frames to change them, and spend your wages from the wish list pinboard on upgrades: glow stars, a lava lamp, rug, fairy lights, bean bag, disco ball, a neon name sign, a fish tank, big hi-fi speakers and four wallpapers. The room is built from simple shapes and canvas textures so it can be restyled later.
@@ -108,6 +123,7 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `stats.js` | Interactive stats |
 | `export.js` | Gemini pack export |
 | `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
+| `sound.js`, `stacks.js` | Generated 3D sound effects; The Stacks directory board |
 | `avatars.js` | Customer avatars (100Avatars, CC0) grouped by customer type |
 | `work.js`, `home.js` | Work mode (shifts and customers) and your bedroom, plugged into `shop.js` through its `EXT` hooks |
 | `spotify.js` | Spotify sign-in, matching and playback for the shop |

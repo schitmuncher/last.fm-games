@@ -1,0 +1,71 @@
+/* Scrobble Records: SOUND
+   Every effect is generated in code (no audio files to licence or download).
+   Sounds can be placed in the 3D world (door bell at the door, voices from customers' heads,
+   record previews from the turntable) or played flat. Both can be switched off in settings. */
+let THREE, listener = null, ctx = null, scene = null;
+const BUF = {};
+export const S = { spatial: true, sfx: true, vol: .8 };
+
+/* ---------- making the sounds ---------- */
+function buf(sec, fill, loop) {
+  const sr = ctx.sampleRate, n = Math.floor(sec * sr), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); fill(d, sr, n);
+  if (loop) { const f = Math.floor(.08 * sr); for (let i = 0; i < f; i++) { const k = i / f; d[n - f + i] = d[n - f + i] * (1 - k) + d[i] * k } }
+  let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(d[i])); if (mx > 0) for (let i = 0; i < n; i++) d[i] *= .9 / mx;
+  return b;
+}
+const env = (t, a, dcy) => t < a ? t / a : Math.exp(-(t - a) * dcy);
+function lowpass(d, k) { let y = 0; for (let i = 0; i < d.length; i++) { y += k * (d[i] - y); d[i] = y } }
+function makeAll() {
+  const TAU = Math.PI * 2;
+  BUF.bell = buf(1.6, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; let v = 0;
+    [[0, 1320], [.18, 1760]].forEach(([t0, f]) => { const u = t - t0; if (u > 0) v += (Math.sin(TAU * f * u) + .5 * Math.sin(TAU * f * 2.76 * u) + .25 * Math.sin(TAU * f * 5.4 * u)) * Math.exp(-u * 4) }); d[i] = v } });
+  BUF.till = buf(1.1, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; let v = (t < .03 ? (Math.random() * 2 - 1) * (1 - t / .03) : 0) * .8;
+    const u = t - .06; if (u > 0) v += (Math.sin(TAU * 2093 * u) + .6 * Math.sin(TAU * 3136 * u) + .3 * Math.sin(TAU * 4186 * u)) * Math.exp(-u * 5) * .7; d[i] = v } });
+  BUF.coin = buf(.35, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.sign(Math.sin(TAU * (t < .07 ? 988 : 1319) * t)) * env(t, .005, 9) * .5 } });
+  BUF.no = buf(.5, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr, f = t < .2 ? 220 : 165; d[i] = ((t * f) % 1 * 2 - 1) * env(t % .22, .01, 8) } lowpass(d, .3) });
+  BUF.huff = buf(.6, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * env(t, .08, 6) } lowpass(d, .08) });
+  BUF.needle = buf(1.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.sin(TAU * 60 * t) * env(t, .005, 18) * .8 + (Math.random() < .002 ? (Math.random() * 2 - 1) : 0) + (Math.random() * 2 - 1) * .04 * Math.exp(-t * 2) } });
+  BUF.sleeve = buf(.5, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, t / .45)) * .7 } lowpass(d, .15) });
+  BUF.flip = buf(.18, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * env(t, .004, 30) } lowpass(d, .35) });
+  BUF.step = buf(.12, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = ((Math.random() * 2 - 1) * .6 + Math.sin(TAU * 90 * t)) * env(t, .003, 45) } lowpass(d, .2) });
+  BUF.blip = buf(.12, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.sign(Math.sin(TAU * 660 * t)) * env(t, .003, 25) * .4 } });
+  BUF.crackle = buf(4, (d, sr) => { for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * .03 + (Math.random() < .0008 ? (Math.random() * 2 - 1) * .6 : 0) }, true);
+  BUF.rain = buf(6, (d, sr) => { let b = 0; for (let i = 0; i < d.length; i++) { b = (b + .02 * (Math.random() * 2 - 1)) * .995; d[i] = b * 4 + (Math.random() * 2 - 1) * .12 + (Math.random() < .002 ? (Math.random() * 2 - 1) * .5 : 0) } }, true);
+  BUF.murmur = buf(6, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * (.5 + .5 * Math.sin(t * 7.3) * Math.sin(t * 2.1)) } lowpass(d, .05) }, true);
+  // voice syllables, Animal Crossing style babble: pitch set per customer with playbackRate
+  BUF.syl = [0, 1, 2, 3, 4, 5].map(k => buf(.11, (d, sr) => { const f0 = 200 + k * 18, f1 = [700, 400, 900, 300, 600, 500][k]; for (let i = 0; i < d.length; i++) { const t = i / sr;
+    d[i] = (Math.sin(TAU * f0 * t) + .7 * Math.sin(TAU * f1 * t) * Math.sin(TAU * f0 * t) + .3 * Math.sin(TAU * f0 * 2 * t)) * Math.sin(Math.PI * t / .11) } }));
+}
+
+/* ---------- playing ---------- */
+export function unlock() { try { if (ctx && ctx.state !== 'running') ctx.resume() } catch (e) {} }
+/* play(name, { at: Vector3 | obj: Object3D, vol, rate, loop }) */
+export function play(name, o = {}) {
+  if (!ctx || !S.sfx) return null; const b = Array.isArray(BUF[name]) ? BUF[name][Math.floor(Math.random() * BUF[name].length)] : BUF[name]; if (!b) return null;
+  unlock();
+  const spatial = S.spatial && (o.at || o.obj);
+  const a = spatial ? new THREE.PositionalAudio(listener) : new THREE.Audio(listener);
+  a.setBuffer(b); a.setVolume((o.vol ?? 1) * S.vol); a.setPlaybackRate(o.rate || 1); a.setLoop(!!o.loop);
+  if (spatial) { a.setRefDistance(o.ref || 1.4); a.setRolloffFactor(o.roll || 1.3); a.setDistanceModel('inverse');
+    if (o.obj) { a.position.set(0, o.y || 0, 0); o.obj.add(a) } else { a.position.copy(o.at); scene.add(a) } }
+  a.play(); if (!o.loop) a.onEnded = () => { a.isPlaying = false; a.removeFromParent(); a.disconnect && a.disconnect() };
+  return { stop: () => { try { if (a.isPlaying) a.stop(); a.removeFromParent() } catch (e) {} }, a };
+}
+/* a customer saying something: a run of pitched syllables from their head */
+export function babble(obj, text, pitch = 1, y = 1.6) {
+  if (!ctx || !S.sfx) return; const n = Math.min(14, Math.max(3, Math.round(String(text).length / 6)));
+  for (let i = 0; i < n; i++) setTimeout(() => { if (obj.parent) play('syl', { obj, y, vol: .35, rate: pitch * (.9 + Math.random() * .25) }) }, i * 95);
+}
+/* route the turntable's preview through the 3D world so it sounds like it comes from the deck */
+let musicNode = null;
+export function musicFrom(audioEl, obj) {
+  musicNode && musicNode.stop(); musicNode = null; if (!ctx || !S.spatial || !audioEl.crossOrigin) return false;
+  try { unlock(); const src = ctx.createMediaElementSource(audioEl), a = new THREE.PositionalAudio(listener); a.setNodeSource(src); a.setRefDistance(2.2); a.setRolloffFactor(1); a.setVolume(1); obj.add(a);
+    musicNode = { stop: () => { try { a.disconnect(); a.removeFromParent() } catch (e) {} } }; return true } catch (e) { return false }
+}
+export function init(three, camera, sc) {
+  THREE = three; scene = sc;
+  try { listener = new THREE.AudioListener(); camera.add(listener); ctx = listener.context; makeAll() } catch (e) { ctx = null }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, unlock, { passive: true }));
+}
+export const ready = () => !!ctx;
