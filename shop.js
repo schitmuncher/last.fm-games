@@ -226,7 +226,11 @@ function relayout(){
   const maxY=Math.max(...Object.keys(D.years).map(Number));
   const old=ALB.filter(al=>{const ar=D.arts.find(x=>x[0]===al.a);return ar&&ar[4]<=maxY-4}).slice(0,36);
   const free=racks.length-lists.length-(old.length?1:0)-SHELVES.slice(2).length;
-  while(gl.length>Math.max(0,free-(unk.length?1:0))&&gl.length>1){const s=gl.pop();const e=gl.find(x=>x[0]==='Everything else');if(e)e[1].push(...s[1]);else gl.push(['Everything else',s[1]])}
+  const room=Math.max(1,free-(unk.length?1:0));
+  while(gl.length>room){ // fold the smallest genre into "Everything else" (never "Everything else" itself)
+    let k=-1,min=Infinity;gl.forEach((g,i)=>{if(g[0]!=='Everything else'&&g[1].length<min){min=g[1].length;k=i}});if(k<0)break;
+    const [sm]=gl.splice(k,1);let e=gl.find(x=>x[0]==='Everything else');if(!e){e=['Everything else',[]];gl.push(e)}e[1].push(...sm[1]);
+  }
   gl.forEach(([n,l])=>lists.push({name:n,sub:'genre',list:l}));
   SHELVES.slice(2).forEach(s=>lists.push({name:s.name,sub:'your shelf',list:s.keys.map(k=>byKey.get(k)).filter(Boolean)}));
   if(old.length)lists.push({name:'Old flames',sub:'artists you loved years ago',list:old});
@@ -746,6 +750,8 @@ renderer.setAnimationLoop((now)=>{
 });
 function start(){}
 window.SHOP={racks,crates,camera,THREE,dolly};
+function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
+addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
   try{await Promise.all([document.fonts.load('68px "Archivo Black"'),document.fonts.load('800 30px Archivo'),document.fonts.load('40px "Permanent Marker"')])}catch(e){}
   $('lmsg').textContent='Stocking the shelves…';
