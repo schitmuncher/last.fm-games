@@ -109,6 +109,7 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `work.js`, `home.js` | Work mode (shifts and customers) and your bedroom, plugged into `shop.js` through its `EXT` hooks |
 | `spotify.js` | Spotify sign-in, matching and playback for the shop |
 | `catalog.json` | Every album (with its songs) and single, for the shop. Rebuild with `Agg.catalogue(csvText)` |
+| `textures/` | Photo textures made with Gemini (floor, brick, plaster, rack wood, concrete, velvet, rug) with bump maps; the shop falls back to drawn textures until they load |
 | `posters/` | Optional shop posters for everyone |
 | `agg.js` | Turns a CSV export or last.fm API pages into the game's data |
 | `data.json` | Default scrobble library |

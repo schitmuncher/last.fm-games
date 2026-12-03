@@ -47,15 +47,16 @@ const SHIFTS = [
    PEOPLE
    --------------------------------------------------------------- */
 const NAMES = ['Dave', 'Shaz', 'Kev', 'Priya', 'Gaz', 'Jade', 'Tom', 'Niamh', 'Barry', 'Stacey', 'Ollie', 'Mo', 'Bex', 'Dean', 'Lou', 'Raj', 'Carl', 'Fern', 'Sid', 'Bev', 'Yaz', 'Ian', 'Chloe', 'Mags', 'Wes', 'Tash', 'Ade', 'Rhi'];
+/* outfits follow the customer concept art line-up */
 const KINDS = [
-  { k: 'Regular browser', pat: 1, tip: 1 },
-  { k: 'Crate digger', pat: 1.2, tip: 1.2 },
-  { k: 'Indie kid', pat: .9, tip: .9 },
-  { k: 'Dad on a mission', pat: .75, tip: 1.3 },
-  { k: 'Goth', pat: 1.1, tip: 1 },
-  { k: 'DJ', pat: .8, tip: 1.4 },
-  { k: 'Student', pat: 1, tip: .7 },
-  { k: 'Gift shopper', pat: .85, tip: 1.2 },
+  { k: 'Regular browser', pat: 1, tip: 1, style: { shirt: 0x8d8d92, inner: 0x2a2a2e, legs: 0x5b7aa0, cardigan: true } },
+  { k: 'Crate digger', pat: 1.2, tip: 1.2, style: { shirt: 0xd9822b, legs: 0x4a5130, hat: true, hatC: 0x2f3340, beard: true, backpack: 0x3f6f9c, hood: 0xc9b89a } },
+  { k: 'Indie kid', pat: .9, tip: .9, style: { stripes: [0xf1e6cc, 0x8f2a2a], legs: 0x1a1a1a } },
+  { k: 'Dad on a mission', pat: .75, tip: 1.3, style: { shirt: 0x8e8e8e, legs: 0x6b4a32, glasses: true, hair: 0xb8b8b0, beard: true } },
+  { k: 'Goth', pat: 1.1, tip: 1, style: { shirt: 0x161616, legs: 0x3a3a3a, hair: 0x0d0d0d, hood: 0x161616, long: true, skin: 0xf2e6e2 } },
+  { k: 'DJ', pat: .8, tip: 1.4, style: { shirt: 0x6f93c0, inner: 0x1c1c1c, legs: 0x6d6a4f, headphones: true, beard: true } },
+  { k: 'Student', pat: 1, tip: .7, style: { shirt: 0x5f8a4e, legs: 0x2f4058, glasses: true, tote: true, hood: 0x5f8a4e } },
+  { k: 'Gift shopper', pat: .85, tip: 1.2, style: { shirt: 0xc2272d, legs: 0x1d2a44, scarf: 0x8e2a2a, gift: true, hair: 0xd9d4c8 } },
 ];
 const SKIN = [0xf1c9a5, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x6b4226];
 const HAIR = [0x1a1a1a, 0x4a2c17, 0x8a5a2b, 0xd9b26a, 0xb5401f, 0x777777, 0x2d1b4e, 0xe8e0d0];
@@ -152,7 +153,9 @@ const DOOR = [0, -0.25], PATH_IN = [[0, -0.25], [-1.6, -0.75], [-3.2, -1.2]], SP
 const people = [];
 function figure(look) {
   const g = new THREE.Group(), mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 });
-  const h = look.h, shirt = mat(look.shirt), skin = mat(look.skin), legs = mat(look.legs), hair = mat(look.hair);
+  const h = look.h, skin = mat(look.skin), legs = mat(look.legs), hair = mat(look.hair);
+  let shirt = mat(look.shirt);
+  if (look.stripes) { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); for (let i = 0; i < 8; i++) { x.fillStyle = '#' + look.stripes[i % 2].toString(16).padStart(6, '0'); x.fillRect(0, i * 8, 64, 8) } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; shirt = new THREE.MeshStandardMaterial({ map: t, roughness: .8 }) }
   const cyl = (rt, rb, ht, m, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, ht, 12), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o };
   const legL = cyl(.065, .06, h * .47, legs, -.08, h * .235, 0), legR = cyl(.065, .06, h * .47, legs, .08, h * .235, 0);
   cyl(.17, .15, h * .33, shirt, 0, h * .63, 0);
@@ -162,14 +165,27 @@ function figure(look) {
   const hairM = new THREE.Mesh(new THREE.SphereGeometry(.118, 16, 10, 0, Math.PI * 2, 0, look.long ? Math.PI * .75 : Math.PI * .5), hair); hairM.position.copy(head.position); hairM.position.y += .01; g.add(hairM);
   if (look.hat) { const hat = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, .09, 14), mat(look.hatC)); hat.position.set(0, h * .87 + .09, 0); g.add(hat) }
   [-1, 1].forEach(sx => { const e = new THREE.Mesh(new THREE.SphereGeometry(.014, 8, 6), mat(0x111111)); e.position.set(sx * .04, h * .885, .1); g.add(e) });
+  const hy = h * .87, ty = h * .63, add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o };
+  if (look.inner) add(new THREE.BoxGeometry(.14, h * .3, .02), mat(look.inner), 0, ty, .16);
+  if (look.cardigan) { add(new THREE.BoxGeometry(.06, h * .31, .02), shirt, -.1, ty, .155); add(new THREE.BoxGeometry(.06, h * .31, .02), shirt, .1, ty, .155) }
+  if (look.glasses) { const gm = mat(0x111111); [-1, 1].forEach(sx => add(new THREE.TorusGeometry(.024, .005, 6, 14), gm, sx * .042, hy + .015, .105)); add(new THREE.BoxGeometry(.03, .005, .005), gm, 0, hy + .017, .107) }
+  if (look.beard) { const b = add(new THREE.SphereGeometry(.1, 14, 10, 0, Math.PI * 2, Math.PI * .55, Math.PI * .45), hair, 0, hy + .005, .012); b.scale.set(1, 1.05, 1) }
+  if (look.hood) { const hd = add(new THREE.TorusGeometry(.11, .04, 8, 16), mat(look.hood), 0, h * .8, -.03, Math.PI / 2 - .3) }
+  if (look.headphones) { const hm = mat(0xdedede); const t = add(new THREE.TorusGeometry(.1, .016, 8, 18), hm, 0, h * .79, .01, Math.PI / 2 - .2);[-1, 1].forEach(sx => add(new THREE.CylinderGeometry(.035, .035, .025, 14), hm, sx * .1, h * .79, .02).rotation.z = Math.PI / 2) }
+  if (look.scarf) add(new THREE.TorusGeometry(.09, .035, 8, 16), mat(look.scarf), 0, h * .8, 0, Math.PI / 2);
+  if (look.backpack) add(new THREE.BoxGeometry(.28, h * .26, .14), mat(look.backpack), 0, ty + .02, -.22);
+  if (look.tote) { add(new THREE.BoxGeometry(.04, h * .26, .26), mat(0xe9dfc8), -.26, ty - .2, .02) }
+  if (look.gift) { add(new THREE.BoxGeometry(.16, .12, .14), mat(0xe8dcc0), .14, ty - .05, .2); add(new THREE.BoxGeometry(.165, .125, .03), mat(0xc2272d), .14, ty - .05, .2) }
+  if (!look.gift && !look.tote && Math.random() < .5) { const r = add(new THREE.CylinderGeometry(.15, .15, .006, 28), mat(0x111111), -.17, ty - .04, .14, Math.PI / 2); r.rotation.z = .3 }
   const hit = new THREE.Mesh(new THREE.BoxGeometry(.55, h, .45), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = h / 2; g.add(hit);
   // speech bubble
   const bc = document.createElement('canvas'); bc.width = 640; bc.height = 400; const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
   const bubble = new THREE.Mesh(new THREE.PlaneGeometry(.8, .5), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false })); bubble.position.y = h + .38; bubble.renderOrder = 5; g.add(bubble);
   return { g, hit, bubble, bc, bt, legL, legR, armL, armR, head };
 }
-function newLook() {
-  return { h: 1.6 + Math.random() * .28, shirt: pick(SHIRT), skin: pick(SKIN), hair: pick(HAIR), legs: pick([0x1d2733, 0x222222, 0x4a3b2a, 0x2f4f6f]), long: Math.random() < .4, hat: Math.random() < .25, hatC: pick(SHIRT) };
+function newLook(kind) {
+  const base = { h: 1.6 + Math.random() * .28, shirt: pick(SHIRT), skin: pick(SKIN), hair: pick(HAIR), legs: pick([0x1d2733, 0x222222, 0x4a3b2a, 0x2f4f6f]), long: Math.random() < .4, hat: false, hatC: pick(SHIRT) };
+  return Object.assign(base, kind && kind.style || {});
 }
 
 /* ---------------------------------------------------------------
@@ -189,7 +205,7 @@ function startShift(def) {
 function spawn() {
   const def = SH.def; let reg = null;
   if (C.regulars.length && Math.random() < (def.mix.regular ? .3 : 0)) reg = pick(C.regulars);
-  const look = reg ? reg.look : newLook(), kind = reg ? KINDS[0] : pick(KINDS), name = reg ? reg.name : pick(NAMES.filter(n => !SH.queue.some(c => c.name === n)));
+  const kind = reg ? (KINDS.find(k => k.k === reg.kind) || KINDS[0]) : pick(KINDS), look = reg ? reg.look : newLook(kind), name = reg ? reg.name : pick(NAMES.filter(n => !SH.queue.some(c => c.name === n)));
   const f = figure(look); A.scene.add(f.g);
   const c = { ...f, look, kind, name, regular: reg, state: 'walkin', p: 1, strikes: 0, slot: SH.queue.length, path: [...PATH_IN.slice(1), SPOTS[SH.queue.length]].map(([x, z]) => new THREE.Vector3(x, 0, z)), say: null, sayT: 0, clues: 0, help: 0 };
   let type = wpick(def.mix); if (type === 'regular' && !reg) type = wpick({ ...def.mix, regular: 0 });
@@ -238,7 +254,7 @@ function give(h, c) {
   const comm = 1 + (al.single ? 0 : .5);
   SH.tips += tip; SH.comm += comm; addCash(tip + comm); SND.till();
   if (c.regular) c.regular.n = (c.regular.n || 1) + 1;
-  else if (sc >= .8 && Math.random() < .5) { C.regulars.push({ name: c.name, look: c.look, key: al.key, a: al.a, t: al.t, g: A.genreOf(al) }); if (C.regulars.length > 12) C.regulars.shift() }
+  else if (sc >= .8 && Math.random() < .5) { C.regulars.push({ name: c.name, kind: c.kind.k, look: c.look, key: al.key, a: al.a, t: al.t, g: A.genreOf(al) }); if (C.regulars.length > 12) C.regulars.shift() }
   if (c.regular && sc >= .8) Object.assign(c.regular, { key: al.key, a: al.a, t: al.t, g: A.genreOf(al) });
   const line = sc >= .95 ? pick(['Perfect! Cheers!', 'That’s the one!', 'You’re a legend.', 'Spot on, ta!', 'Oh I love this one!']) : pick(['Close enough, I’ll take it.', 'Not quite, but go on then.', 'Hmm, I’ll give it a go.']);
   talk(c, `${line}  +${money(tip + comm)}${SH.streak > 1 ? `  🔥×${SH.streak}` : ''}`, 2.4);

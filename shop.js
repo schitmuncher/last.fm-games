@@ -358,6 +358,19 @@ const M={
   aoRect:new THREE.MeshBasicMaterial({map:aoRectTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),
   aoStrip:new THREE.MeshBasicMaterial({map:aoStripTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,side:THREE.DoubleSide}),
 };
+/* photo textures made with Gemini (textures/): swapped in when they load; the procedural ones above stay as a fallback */
+const TXL=new THREE.TextureLoader();
+function useTex(mat,name,rep,o={}){
+  const prep=(t,srgb)=>{t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1])}return t};
+  TXL.load(`textures/${name}.jpg`,t=>{const old=mat.map;mat.map=prep(t,true);if(o.color!=null)mat.color.set(o.color);if(o.noRough){mat.roughnessMap=null;mat.roughness=o.noRough}mat.needsUpdate=true;if(old&&old.isTexture)old.dispose()});
+  if(o.normal!==false)TXL.load(`textures/${name}-n.jpg`,n=>{const old=mat.normalMap;mat.normalMap=prep(n,false);mat.normalScale&&mat.normalScale.set(o.ns||1,o.ns||1);mat.needsUpdate=true;if(old&&old!==n)old.dispose()});
+}
+useTex(M.floor,'shop-floor',[3,3],{noRough:.62,ns:.9});
+useTex(M.brick,'shop-brick',[6,2],{ns:1.1});
+useTex(M.shopWall,'shop-plaster',[4,2],{ns:.7});
+useTex(M.wood,'rack-wood',[1,1],{ns:.5,color:0xb98a66});
+useTex(M.concrete,'stacks-concrete',[5,5],{noRough:.5,ns:.5,color:0x9a948e});
+useTex(M.red,'velvet-red',[2,2],{ns:.6});
 const pickables=[];
 function box(w,h,d,mat,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m}
 
@@ -459,6 +472,17 @@ addPendant(8.5,H,0.34,-4.5,2.0,1.1);
   fixtureCones.forEach(([x,y,z,r,h],i)=>{m4.compose(new THREE.Vector3(x,y,z),q0,new THREE.Vector3(r,h,r));coneMesh.setMatrixAt(i,m4)});
   bulbMesh.instanceMatrix.needsUpdate=true;coneMesh.instanceMatrix.needsUpdate=true;
   coneMesh.name='cones';scene.add(bulbMesh,coneMesh);
+})();
+
+/* ---------- festoon string lights (from the concept art) ---------- */
+(()=>{const bulbs=[],pts=[];
+  [[-5.7,-1.1,5.7,-1.1],[-5.7,-4.5,5.7,-4.5],[-5.7,-7.9,5.7,-7.9],[-5.6,-1.4,-1.2,-8.6],[5.6,-1.4,1.2,-8.6]].forEach(([x0,z0,x1,z1])=>{
+    const N=26,line=[];for(let i=0;i<=N;i++){const t=i/N,y=H-.08-Math.sin(Math.PI*t)*.32;const p=new THREE.Vector3(x0+(x1-x0)*t,y,z0+(z1-z0)*t);line.push(p);if(i%2===1)bulbs.push(p.clone().add(new THREE.Vector3(0,-.05,0)))}
+    const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(line),new THREE.LineBasicMaterial({color:0x1a1410}));scene.add(l)});
+  const im=new THREE.InstancedMesh(new THREE.SphereGeometry(.032,10,8),new THREE.MeshBasicMaterial({color:0xffe0a0}),bulbs.length);const m4=new THREE.Matrix4();
+  bulbs.forEach((p,i)=>{m4.makeTranslation(p.x,p.y,p.z);im.setMatrixAt(i,m4)});im.instanceMatrix.needsUpdate=true;scene.add(im);
+  const halo=new THREE.InstancedMesh(new THREE.PlaneGeometry(.22,.22),new THREE.MeshBasicMaterial({map:glowTex,color:0xffc070,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending}),bulbs.length);
+  bulbs.forEach((p,i)=>{m4.makeRotationX(-Math.PI/2).setPosition(p.x,p.y-.01,p.z);halo.setMatrixAt(i,m4)});halo.instanceMatrix.needsUpdate=true;halo.name='cones2';scene.add(halo);
 })();
 
 /* ---------- neon sign + wall glow ---------- */
@@ -575,7 +599,8 @@ function relayout(){
 /* =========================================================
    LISTENING ROOM: turntable, speakers, sofa
    ========================================================= */
-const rug=new THREE.Mesh(new THREE.PlaneGeometry(3,2.2),new THREE.MeshLambertMaterial({map:rugTex}));rug.rotation.x=-Math.PI/2;rug.position.set(8.5,.005,-4.6);scene.add(rug);
+const rug=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),new THREE.MeshLambertMaterial({map:rugTex}));rug.rotation.x=-Math.PI/2;rug.position.set(8.5,.005,-4.6);scene.add(rug);
+TXL.load('textures/room-rug.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;rug.material.map=t;rug.material.needsUpdate=true});
 box(1.6,.9,.5,M.woodDark,8.5,.45,-6.6);box(1.62,.03,.52,M.wood,8.5,.915,-6.6);
 const deck=new THREE.Group();deck.position.set(8.5,.93,-6.55);scene.add(deck);
 box(.52,.08,.4,new THREE.MeshPhongMaterial({color:0x2a1a12,shininess:60}),0,.04,0,deck);
@@ -635,7 +660,7 @@ function buildStacks(){
   HALL.z0=zc(0)-ROWP/2-.6;HALL.z1=zc(rows-1)+ROWP/2+.6;HALL.x0=xc(cols-1)-TD/2-2.15;HALL.gaps=[];for(let k=0;k<=rows;k++)HALL.gaps.push(zc(0)-ROWP/2+k*ROWP);HALL.ok=true;
   // the hall itself
   const W=-6-HALL.x0,L=HALL.z1-HALL.z0,cx=(HALL.x0-6)/2,cz=(HALL.z0+HALL.z1)/2;
-  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,L),M.floor);fl.rotation.x=-Math.PI/2;fl.position.set(cx,0,cz);fl.userData={type:'floor'};scene.add(fl);pickables.push(fl);
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,L),M.concrete);fl.receiveShadow=true;fl.rotation.x=-Math.PI/2;fl.position.set(cx,0,cz);fl.userData={type:'floor'};scene.add(fl);pickables.push(fl);
   const ce=new THREE.Mesh(new THREE.PlaneGeometry(W,L),M.ceil);ce.rotation.x=Math.PI/2;ce.position.set(cx,HH,cz);scene.add(ce);
   wall(HALL.x0,HALL.z0,HALL.x0,HALL.z1,M.brick,0,HH);wall(HALL.x0,HALL.z0,-6,HALL.z0,M.brick,0,HH);wall(HALL.x0,HALL.z1,-6,HALL.z1,M.brick,0,HH);
   wall(-6,-9,-6,HALL.z0,M.brick,0,HH);wall(-6,0,-6,HALL.z1,M.brick,0,HH);wall(-6,-9,-6,0,M.brick,H,HH);
@@ -1181,7 +1206,7 @@ const QS=Object.assign({snap:30,smooth:false,hints:true,seated:false,perf:false,
 const saveQS=()=>LS.set('ss-vrq',QS);
 function turnBy(ang){camera.getWorldPosition(_p);dolly.position.sub(_p).applyAxisAngle(new THREE.Vector3(0,1,0),ang).add(_p);dolly.rotation.y+=ang;dolly.position.y=0}
 function turnToward(pt){if(!renderer.xr.isPresenting)return;camera.getWorldDirection(_dv);camera.getWorldPosition(_p);const want=Math.atan2(-(pt.x-_p.x),-(pt.z-_p.z)),have=Math.atan2(-_dv.x,-_dv.z);let d=want-have;d=Math.atan2(Math.sin(d),Math.cos(d));turnBy(d)}
-function applyPerf(){shopSpot.castShadow=roomSpot.castShadow=!QS.perf;moteMesh.visible=!QS.perf;const c=scene.getObjectByName('cones');if(c)c.visible=!QS.perf;renderer.toneMappingExposure=QS.bright}
+function applyPerf(){shopSpot.castShadow=roomSpot.castShadow=!QS.perf;moteMesh.visible=!QS.perf;['cones','cones2'].forEach(n=>{const c=scene.getObjectByName(n);if(c)c.visible=!QS.perf});renderer.toneMappingExposure=QS.bright}
 const qC=document.createElement('canvas');qC.width=768;qC.height=1024;const qT=new THREE.CanvasTexture(qC);qT.colorSpace=THREE.SRGBColorSpace;
 const qMenu=new THREE.Mesh(new THREE.PlaneGeometry(.26,.3467),new THREE.MeshBasicMaterial({map:qT,transparent:true,depthTest:false}));
 qMenu.renderOrder=22;qMenu.visible=false;qMenu.position.set(0,.2,-.01);qMenu.rotation.x=-.6;qMenu.userData={type:'qmenu',drawn:0};pickables.push(qMenu);

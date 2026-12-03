@@ -61,14 +61,14 @@ function wallTex(i) {
 /* ---------------------------------------------------------------
    THE ROOM
    --------------------------------------------------------------- */
-let wallMat, homePlatter, homeArm, tvC, tvT, tvLight, consoleLed, wallSlots = [], wallPage = 0, wallSign, frames = [], cork, corkRows = [], upg = {};
+let ceilMat, wallMat, homePlatter, homeArm, tvC, tvT, tvLight, consoleLed, wallSlots = [], wallPage = 0, wallSign, frames = [], cork, corkRows = [], upg = {};
 const fish = [];
 function buildRoom() {
   const S = A.scene;
   // floor, ceiling, walls
   const carpet = A.canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#3b2a6b'; x.fillRect(0, 0, w, h); for (let k = 0; k < 9000; k++) { x.fillStyle = ['#5a43a0', '#2a1d52', '#7a5fc4', '#19b5a5'][k % 4]; x.fillRect(Math.random() * w, Math.random() * h, 2, 2) } }, [4, 4]);
   const fl = plane(X1 - X0, Z1 - Z0, std(0xffffff, { map: carpet, roughness: 1 }), (X0 + X1) / 2, 0, (Z0 + Z1) / 2, 0, -Math.PI / 2); fl.receiveShadow = true; fl.userData = { type: 'floor' }; A.pickables.push(fl);
-  plane(X1 - X0, Z1 - Z0, std(0xeeeae0), (X0 + X1) / 2, HH, (Z0 + Z1) / 2, 0, Math.PI / 2);
+  ceilMat = std(0xeeeae0); plane(X1 - X0, Z1 - Z0, ceilMat, (X0 + X1) / 2, HH, (Z0 + Z1) / 2, 0, Math.PI / 2);
   wallMat = std(0xffffff, { map: wallTex(C.room.wall || 0), roughness: .9 });
   const wl = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), m = plane(len, HH, wallMat, (x0 + x1) / 2, HH / 2, (z0 + z1) / 2, Math.atan2(x0 - x1, z0 - z1) + Math.PI / 2); return m };
   wl(X0, Z0, X1, Z0); wl(X1, Z0, X1, Z1); wl(X1, Z1, X0, Z1); wl(X0, Z1, X0, Z0);
@@ -88,9 +88,14 @@ function buildRoom() {
   // bed along the back-right corner
   bx(1.05, .32, 2.05, std(0x5a3a22), 18.95, .16, -6.45);
   bx(.98, .16, 1.98, std(0xf2efe6), 18.95, .4, -6.45);
-  const duvet = A.canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#19b5a5'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff4f9a'; for (let k = 0; k < 8; k++)for (let j = 0; j < 8; j++)if ((k + j) % 2) x.fillRect(k * 32, j * 32, 32, 32); x.fillStyle = 'rgba(255,255,255,.18)'; for (let k = 0; k < 256; k += 8)x.fillRect(0, k, 256, 2) });
+  // rainbow chevron duvet, like the concept art
+  const duvet = A.canvasTex(256, 256, (x, w, h) => { const cols = ['#f25c54', '#f7b267', '#f4e285', '#7bc8a4', '#4f9dde', '#9b6fd6', '#ef7fb6']; for (let r = -1; r < 10; r++) { x.strokeStyle = cols[(r + 7) % 7]; x.lineWidth = 18; x.beginPath(); for (let k = 0; k <= 8; k++) x.lineTo(k * 32, r * 28 + (k % 2 ? 14 : -14)); x.stroke() } });
   bx(1.02, .07, 1.45, std(0xffffff, { map: duvet }), 18.95, .5, -6.15);
-  bx(.7, .12, .38, std(0xffffff), 18.95, .53, -7.15);
+  bx(.7, .12, .38, std(0xffffff, { map: duvet }), 18.95, .53, -7.15);
+  bx(.9, .06, .5, std(0x8a3f3a), 18.95, .55, -5.75); // throw
+  // curtains and a boombox
+  [-1, 1].forEach(s2 => bx(.04, 1.15, .32, std(0x56693a, { roughness: 1 }), X1 - .06, 1.5, -4.0 + s2 * .72));
+  bx(.5, .2, .14, std(0x9a9aa0, { metalness: .5, roughness: .4 }), X0 + .26, .85, -6.2);[-1, 1].forEach(s2 => { const c = new THREE.Mesh(new THREE.CircleGeometry(.06, 20), std(0x222222)); c.position.set(X0 + .335, .85, -6.2 + s2 * .15); c.rotation.y = Math.PI / 2; A.scene.add(c) });
   bx(1.1, .9, .06, std(0x5a3a22), 18.95, .45, -7.45);
   // TV unit, CRT telly, console
   bx(1.2, .5, .45, std(0x2a2a2e), 16.2, .25, -7.25);
@@ -137,7 +142,7 @@ function buildRoom() {
    --------------------------------------------------------------- */
 function buildUpgrades() {
   const S = A.scene;
-  if (owned('stars') && !upg.stars) { const g = new THREE.Group(), m = glowM(0xc8ff9a); for (let k = 0; k < 60; k++) { const s = new THREE.Mesh(new THREE.CircleGeometry(.02 + Math.random() * .025, 5), m); s.position.set(X0 + .3 + Math.random() * (X1 - X0 - .6), HH - .005, Z0 + .3 + Math.random() * (Z1 - Z0 - .6)); s.rotation.x = Math.PI / 2; g.add(s) } S.add(g); upg.stars = g }
+  if (owned('stars') && !upg.stars) { const g = new THREE.Group(), m = glowM(0xc8ff9a); for (let k = 0; k < 60; k++) { const s = new THREE.Mesh(new THREE.CircleGeometry(.02 + Math.random() * .025, 5), m); s.position.set(X0 + .3 + Math.random() * (X1 - X0 - .6), HH - .005, Z0 + .3 + Math.random() * (Z1 - Z0 - .6)); s.rotation.x = Math.PI / 2; g.add(s) } S.add(g); upg.stars = g; ceilMat.color.set(0x1d1f4a) }
   if (owned('lava') && !upg.lava) { const g = new THREE.Group(); g.position.set(X0 + .28, .75, -6.85); S.add(g);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .1, 16), std(0xb0b0b8, { metalness: .8, roughness: .3 })); base.position.y = .05; g.add(base);
     const glass = new THREE.Mesh(new THREE.CylinderGeometry(.035, .06, .28, 16), new THREE.MeshBasicMaterial({ color: 0xff3d7f, transparent: true, opacity: .75 })); glass.position.y = .24; g.add(glass);
@@ -148,7 +153,7 @@ function buildUpgrades() {
   if (owned('fairy') && !upg.fairy) { const cols = [0xff5a63, 0xffd23f, 0x5bd17a, 0x3a86ff, 0xff4f9a], N = 64; const im = new THREE.InstancedMesh(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshBasicMaterial(), N); const m4 = new THREE.Matrix4(), c = new THREE.Color();
     for (let k = 0; k < N; k++) { const f = k / N; let x, z; if (f < .5) { x = X0 + .1 + f * 2 * (X1 - X0 - .2); z = Z0 + .03 } else { x = X1 - .03; z = Z0 + .1 + (f - .5) * 2 * (Z1 - Z0 - .2) } m4.makeTranslation(x, HH - .12 - Math.abs(Math.sin(k * 1.3)) * .07, z); im.setMatrixAt(k, m4); im.setColorAt(k, c.set(cols[k % 5])) }
     S.add(im); upg.fairy = im }
-  if (owned('bean') && !upg.bean) { const b = new THREE.Mesh(new THREE.SphereGeometry(.45, 20, 14), std(0xff4f9a, { roughness: .6 })); b.scale.set(1, .55, 1); b.position.set(16.2, .24, -5.4); b.castShadow = true; S.add(b); upg.bean = b }
+  if (owned('bean') && !upg.bean) { const b = new THREE.Mesh(new THREE.SphereGeometry(.45, 20, 14), std(0x4f6b34, { roughness: 1 })); b.scale.set(1, .55, 1); b.position.set(16.2, .24, -5.4); b.castShadow = true; S.add(b); upg.bean = b }
   if (owned('disco') && !upg.disco) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.16, 2), std(0xdddddd, { metalness: 1, roughness: .12, flatShading: true })); b.position.set(16.75, HH - .45, -5.8); S.add(b);
     const l = new THREE.PointLight(0xff4f9a, 2, 5, 2); S.add(l); bx(.005, .3, .005, std(0x999999), 16.75, HH - .15, -5.8); upg.disco = { b, l } }
   if (owned('neon') && !upg.neon) { const name = A.D && A.D.user ? (A.D.user === 'Samdiddysam' ? 'SAM' : A.D.user.toUpperCase().slice(0, 10)) : 'MY';
