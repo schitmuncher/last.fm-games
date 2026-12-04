@@ -53,7 +53,7 @@ Summary mode works from whatever is loaded. Full mode reads a last.fm CSV export
 
 Clock in at the chalkboard above the till (or the **Work** button) and run the shop. Customers walk in, queue at the counter and ask for records from your own library: a named album, anything by an artist, "the one with this song on it", a genre, "something like…" recommendations, 7-inch singles from The Stacks, the most obscure record you've got, and half-remembered records with clues (first letter, number of words, cover colour). Find it, pick it up and hand it over: tap the customer or **Give**, or in VR point the trigger at them or let go of the record next to them.
 
-- Seven shifts that unlock as you go: Saturday morning, Weekday afternoon, Throwback Night, Rainy Friday night, Era Wars, Obsession Night and Record Store Day. Each one has more customers, shorter patience and better tips
+- Seven shifts that unlock as you go (the shop floor now has 14 racks, including two double-sided islands, so more genres get their own section): Saturday morning, Weekday afternoon, Throwback Night, Rainy Friday night, Era Wars, Obsession Night and Record Store Day. Each one has more customers, shorter patience and better tips
 - Tips depend on how exact and how quick you are, with a streak bonus. Wrong records cost patience; three strikes and they walk out. **Another clue** and **Ask the till** help but cut the tip, and so does using Find
 - Customers are real low-poly characters from [100Avatars](https://github.com/ToxSam/open-source-avatars) by Polygonal Mind (CC0), matched to each type (`avatars.js`). They load from Arweave as glTF and walk with simple bone animation; if a model can't load, a blocky stand-in is used
 - Clocking in puts you behind the counter, which stands out from the wall with room to walk round behind it; customers queue in front
@@ -97,7 +97,7 @@ A board at the Stacks entrance: tap a letter, then a second-letter tab (Ba, Be, 
 
 - Every record has an outline: **green** means it's in your collection and plays in full, **red** means it isn't yours yet, so the turntable only plays a 30-second preview. Turn the outlines off in Comfort or the ? panel.
 - While a record plays, a sign over the turntable (and a badge on the phone) says **PREVIEW 0:23** with a countdown, or **FULL ALBUM**.
-- **RecordFinder 95**: the shop computer on the desk behind the counter (also **Find** on the phone and **Record lookup** in the VR quick menu). Type on its keyboard and pick a result: a green arrow, beam, distance label and floor ring appear on the exact record. **GO** walks you there too.
+- **RecordFinder 95**: the shop computer on the desk behind the counter, and another at the entrance to The Stacks (also **Find** on the phone and **Record lookup** in the VR quick menu). In VR, grip the window to move it; it never opens inside a wall. Type on its keyboard and pick a result: a green arrow, beam, distance label and floor ring appear on the exact record. **GO** walks you there too.
 
 ### Your room (passthrough mixed reality, mr.js)
 
@@ -113,6 +113,24 @@ On Quest, tap **Your room (passthrough)** on the page (or pick **Your room** in 
 - Turning: snap 30°, 45° or 90°, or smooth turning at slow, medium or fast (it eases in as you push the stick).
 - A comfort vignette darkens the edges of your view while you smooth-turn or glide. On by default; switch it off in the quick menu's **Comfort** tab.
 - Real Quest controller models (through three.js's controller model factory) replace the simple stand-ins when the headset is online.
+
+### Off the clock: regulars who know your music
+
+When you're not on shift, three regulars hang around: **Dave** the crate digger (hidden gems: albums by artists you love that you've barely played), **Priya** the DJ (recommendations in your favourite genres) and **Marge** the retired music teacher (old flames you haven't played in years). Walk up to them and ask, or ask for a **deep cut** (the least-played song on an album you love). **Show me** puts the green arrow on the record.
+
+### Music in the shop
+
+- Customers react to whatever's on the turntable: natural dancers and anyone who likes it dance (arms up, bouncing to the beat), others nod along, and people who hate it shake their heads and moan. The regulars dance too.
+- Volume: the amp next to the listening-room turntable has − and + buttons, the phone shows 🔉/🔊 while a record plays, and the VR quick menu's Music tab has Volume down and up. When a customer hums a song, the music drops automatically so you can hear them.
+- **My collection**: the records you own sit on their own rack on the far wall of the listening room, ready to play in full.
+
+### Shifts have a countdown
+
+Each shift has a time limit, shown at the top of the screen, on the chalkboard and on your wrist ticket (it goes amber in the last minute). At closing time the door locks: serve whoever's still in the queue and the shift ends.
+
+### Money
+
+Records cost £16–£37 (singles £6) and shifts pay less, so a good shift buys about one record. Upgrades are a longer-term goal.
 
 ### A real shop's rhythm
 

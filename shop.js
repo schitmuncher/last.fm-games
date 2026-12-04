@@ -516,7 +516,7 @@ const FRAMEG=new THREE.PlaneGeometry(CS+.026,CS+.026),FRAMEG7=new THREE.PlaneGeo
 const ownedAl=al=>!!al&&(!EXT.canPlay||EXT.canPlay(al));
 function addFrame(m,single){const f=new THREE.Mesh(single?FRAMEG7:FRAMEG,NOT_M);f.position.z=-(single?.0024:.0046);f.visible=false;m.add(f);m.userData.fr=f;return f}
 function setFrame(m,al){const f=m&&m.userData.fr;if(!f)return;f.visible=OUTLINES&&!!al;if(al)f.material=ownedAl(al)?OWN_M:NOT_M}
-function refreshOwned(){racks.forEach(r=>renderRack(r));crates.forEach(c=>renderCrate(c));EXT.rerender.forEach(f=>{try{f()}catch(e){}})}
+function refreshOwned(){racks.forEach(r=>renderRack(r));if(typeof collRack!=='undefined')renderCollection();crates.forEach(c=>renderCrate(c));EXT.rerender.forEach(f=>{try{f()}catch(e){}})}
 const racks=[];
 function signTex(){const c=document.createElement('canvas');c.width=1024;c.height=200;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return [c,t]}
 function btnTex(ch){return canvasTex(128,128,(x,w,h)=>{x.fillStyle='#ffd23f';x.beginPath();x.arc(64,64,60,0,TAU);x.fill();x.fillStyle='#170707';x.font='96px "Archivo Black",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(ch,64,70)})}
@@ -561,14 +561,22 @@ function makeRack(x,z,ry){
 }
 // placement: the back wall from the middle outwards, then the side and front walls
 const RACKSPOTS=[[0,-8.72,0],[-2.2,-8.72,0],[2.2,-8.72,0],[-4.4,-8.72,0],[4.4,-8.72,0],
-  [-5.72,-7.4,Math.PI/2],[5.72,-7.7,-Math.PI/2],[5.72,-1.6,-Math.PI/2],[2.2,-.28,Math.PI],[4.4,-.28,Math.PI]];
+  [-5.72,-7.4,Math.PI/2],[5.72,-7.7,-Math.PI/2],[5.72,-1.6,-Math.PI/2],[2.2,-.28,Math.PI],[4.4,-.28,Math.PI],
+  [1.6,-3.8,0],[1.6,-4.2,Math.PI],[1.6,-6.2,0],[1.6,-6.6,Math.PI]];
 RACKSPOTS.forEach(p=>makeRack(...p));
+/* your own records, on the far wall of the listening room (not part of the shop's genre layout) */
+const collRack=makeRack(10.72,-4.5,-Math.PI/2);racks.splice(racks.indexOf(collRack),1);
+function renderCollection(){const W=window.WORK,keys=W?W.C.owned:[];const l=keys.map(k=>byKey.get(k)).filter(Boolean).sort((a,b)=>sortKey(a.a).localeCompare(sortKey(b.a))||a.t.localeCompare(b.t));
+  collRack.list=l;collRack.name='My collection';collRack.sub=l.length?`${l.length} record${l.length===1?'':'s'} you own · plays in full`:'empty: buy records at work to fill it';renderRack(collRack)}
+EXT.slotFor.push(al=>areaOf(dolly.position.x)==='room'?collRack.slots.find(m=>m.userData.album===al)||null:null);
+EXT.rerender.push(()=>renderCollection());
 (()=>{
-  const dM=new THREE.InstancedMesh(rackDarkGeo,M.woodDark,racks.length);
-  const wM=new THREE.InstancedMesh(rackWoodGeo,M.wood,racks.length);
-  const bM=new THREE.InstancedMesh(rackBrassGeo,M.brass,racks.length);
+  const all=[...racks,collRack];
+  const dM=new THREE.InstancedMesh(rackDarkGeo,M.woodDark,all.length);
+  const wM=new THREE.InstancedMesh(rackWoodGeo,M.wood,all.length);
+  const bM=new THREE.InstancedMesh(rackBrassGeo,M.brass,all.length);
   dM.castShadow=dM.receiveShadow=wM.castShadow=wM.receiveShadow=true;
-  racks.forEach((r,i)=>{r.g.updateMatrixWorld();dM.setMatrixAt(i,r.g.matrixWorld);wM.setMatrixAt(i,r.g.matrixWorld);bM.setMatrixAt(i,r.g.matrixWorld)});
+  all.forEach((r,i)=>{r.g.updateMatrixWorld();dM.setMatrixAt(i,r.g.matrixWorld);wM.setMatrixAt(i,r.g.matrixWorld);bM.setMatrixAt(i,r.g.matrixWorld)});
   dM.instanceMatrix.needsUpdate=wM.instanceMatrix.needsUpdate=bM.instanceMatrix.needsUpdate=true;
   scene.add(dM,wM,bM);
 })();
@@ -614,6 +622,16 @@ function relayout(){
 const rug=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),new THREE.MeshLambertMaterial({map:rugTex}));rug.rotation.x=-Math.PI/2;rug.position.set(8.5,.005,-4.6);scene.add(rug);
 TXL.load('textures/room-rug.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;rug.material.map=t;rug.material.needsUpdate=true});
 box(1.6,.9,.5,M.woodDark,8.5,.45,-6.6);box(1.62,.03,.52,M.wood,8.5,.915,-6.6);
+const ampC=document.createElement('canvas');ampC.width=256;ampC.height=96;const ampT=new THREE.CanvasTexture(ampC);ampT.colorSpace=THREE.SRGBColorSpace;
+{const g=new THREE.Group();g.position.set(7.92,.93,-6.55);scene.add(g);box(.36,.1,.28,M.black,0,.05,0,g);const d=new THREE.Mesh(new THREE.PlaneGeometry(.2,.075),new THREE.MeshBasicMaterial({map:ampT}));d.position.set(0,.05,.141);g.add(d);
+  [-1,1].forEach(dir=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.02,20),new THREE.MeshStandardMaterial({color:dir<0?0x9aa0a6:0xffd23f,metalness:.6,roughness:.3}));b.rotation.x=Math.PI/2;b.position.set(dir*.14,.05,.15);b.userData={type:'vol',dir};g.add(b);pickables.push(b);
+    const lt=canvasTex(64,64,(x,w,h)=>{x.fillStyle='#170707';x.font='bold 54px Archivo,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(dir<0?'−':'+',w/2,h/2+2)});const lm=new THREE.Mesh(new THREE.CircleGeometry(.024,16),new THREE.MeshBasicMaterial({map:lt,transparent:true}));lm.position.set(dir*.14,.05,.161);g.add(lm)})}
+function drawAmp(){const x=ampC.getContext('2d');x.fillStyle='#0d120d';x.fillRect(0,0,256,96);x.fillStyle='#7dff9a';x.font='bold 30px "Courier New",monospace';x.fillText(`VOL ${String(Math.round(QS.vol*100)).padStart(3,' ')}%`,14,40);
+  for(let k=0;k<10;k++){x.fillStyle=k<Math.round(QS.vol*10)?(k>7?'#ff5a63':'#7dff9a'):'#1f2a1f';x.fillRect(14+k*23,56,18,26)}ampT.needsUpdate=true}
+let duckT=0;
+function setVol(v,quiet){QS.vol=Math.max(0,Math.min(1,Math.round(v*20)/20));if(audio)audio.volume=QS.vol*(duckT>0?.2:1);saveQS();drawAmp();if(!quiet)toast(`Volume ${Math.round(QS.vol*100)}%${playing&&playing.sp?' (Spotify: use your phone or speaker volume)':''}`);ui()}
+function duck(sec){duckT=Math.max(duckT,sec);if(audio)audio.volume=QS.vol*.2}
+EXT.pick.vol=(h,hit)=>{setVol(QS.vol+hit.object.userData.dir*.1);buzz(h,.25,20);SFX.play('blip',{vol:.3,rate:hit.object.userData.dir<0?.8:1.3})};
 const QUEUE=[],qSleeves=[];
 const deck=new THREE.Group();deck.position.set(8.5,.93,-6.55);scene.add(deck);
 box(.52,.08,.4,new THREE.MeshPhongMaterial({color:0x2a1a12,shininess:60}),0,.04,0,deck);
@@ -761,7 +779,7 @@ function frame(x,y,z,ry,w,h){const g=new THREE.Group();g.position.set(x,y,z);g.r
 // above every wall rack, plus the listening room walls
 RACKSPOTS.slice(2).forEach(([x,z,ry])=>{if(Math.abs(x)<.1&&z<-8)return;const dz=Math.cos(ry)*-.2,dx=Math.sin(ry)*-.2;frame(x+dx,2.68,z+dz,ry,.5,.66)});
 frame(-2.3,1.75,-.04,Math.PI,.75,1.0);
-frame(7.1,1.7,-6.97,0,.6,.8);frame(9.9,1.7,-6.97,0,.6,.8);frame(10.97,1.6,-5.5,-Math.PI/2,.9,1.2);frame(10.97,1.6,-3.5,-Math.PI/2,.9,1.2);frame(7.6,1.6,-2.03,Math.PI,.8,1.05);frame(9.4,1.6,-2.03,Math.PI,.8,1.05);
+frame(7.1,1.7,-6.97,0,.6,.8);frame(9.9,1.7,-6.97,0,.6,.8);frame(6.03,1.7,-6.35,Math.PI/2,.6,.8);frame(6.03,1.7,-2.65,Math.PI/2,.6,.8);frame(7.6,1.6,-2.03,Math.PI,.8,1.05);frame(9.4,1.6,-2.03,Math.PI,.8,1.05);
 const sign=neon('SCROBBLE RECORDS',3.4,.85);sign.position.set(0,2.72,-8.97);scene.add(sign);
 const sign2=neon('LISTENING ROOM',1.6,.4);sign2.position.set(5.98,2.72,-4.5);sign2.rotation.y=-Math.PI/2;scene.add(sign2);
 
@@ -836,7 +854,7 @@ function stepTweens(dt){for(let i=tweens.length-1;i>=0;i--){const t=tweens[i];t.
   t.obj.position.lerpVectors(t.p0,tp,e);t.obj.quaternion.slerpQuaternions(t.q0,tq,e);if(k>=1){tweens.splice(i,1);t.done&&t.done()}}}
 const worldOf=(o,off,rot)=>()=>{o.updateMatrixWorld();const p=off?o.localToWorld(off.clone()):o.getWorldPosition(new THREE.Vector3());const q=o.getWorldQuaternion(new THREE.Quaternion());if(rot)q.multiply(rot);return [p,q]};
 function slotFor(al){for(const f of EXT.slotFor){const m=f(al);if(m)return m}for(const r of racks){const m=r.slots.find(s=>s.userData.album===al);if(m)return m}const c=crateOf.get(al.key);return c?c.crate.front:null}
-function rerenderFor(al){EXT.rerender.forEach(f=>f(al));racks.forEach(r=>{if(r.list.includes(al))renderRack(r)});const c=crateOf.get(al.key);if(c)renderCrate(c.crate)}
+function rerenderFor(al){EXT.rerender.forEach(f=>{try{f(al)}catch(e){}});racks.forEach(r=>{if(r.list.includes(al))renderRack(r)});const c=crateOf.get(al.key);if(c)renderCrate(c.crate)}
 
 /* ---------- hands: the screen, and up to two VR controllers ---------- */
 const hands=[];
@@ -1036,7 +1054,7 @@ function nearDeck(h){return deckDist(h)<.42}
 /* =========================================================
    MOVEMENT
    ========================================================= */
-const BLOCK=[[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.55,-3.65,-2.45,-1.45]];
+const BLOCK=[[.45,2.75,-4.5,-3.5],[.45,2.75,-6.9,-5.9],[7.25,9.75,-2.95,-2],[7.55,9.45,-7,-6.2],[6.85,7.55,-7,-6.25],[9.45,10.15,-7,-6.25],[-5.55,-3.65,-2.45,-1.45]];
 function walkable(x,z){
   if(EXT.block.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))return false;
   if(EXT.walk.some(f=>f(x,z)))return true;
@@ -1164,7 +1182,7 @@ function ctrlHit(st){_m.identity().extractRotation(st.c.matrixWorld);ray.ray.ori
 function nearRecord(st){
   if(mrLock())return EXT.mrNear?EXT.mrNear(st):null;
   st.reach.getWorldPosition(_gp);let best=null,bd=.17;
-  for(const r of racks){r.g.getWorldPosition(_sp);if(_sp.distanceTo(_gp)>1.9)continue;for(const m of r.slots){if(!m.visible||!m.userData.album)continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}}
+  for(const r of [...racks,collRack]){r.g.getWorldPosition(_sp);if(_sp.distanceTo(_gp)>1.9)continue;for(const m of r.slots){if(!m.visible||!m.userData.album)continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}}
   for(const m of EXT.slots){if(!m.visible||!m.userData.album)continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}
   for(const c of crates){if(!(c.dist<3)||!c.front.visible)continue;c.front.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd+.04){bd=d;best=c.front}}
   return best;
@@ -1187,6 +1205,7 @@ function onTrigger(st){
 }
 function onGripDown(st){
   const h=st.h,o=other(st);
+  if(!h.held&&lkWin.visible){const hit=ctrlHit(st);if(hit&&hit.object===lkWin){st.dragWin=true;st.c.attach(lkWin);buzz(h,.3,30);say(st,'Moving the window: let go of grip to drop it');return}}
   if(h.held){if(h.held.sticky)putBack(h);return}
   const oh=o&&o.h.held;
   if(oh&&oh.kind==='sleeve'&&!oh.empty){o.h.anchor.getWorldPosition(_p);st.reach.getWorldPosition(_gp);if(_p.distanceTo(_gp)<.38)return takeOut(o.h,h)}
@@ -1197,7 +1216,7 @@ function onGripDown(st){
   if(u.type==='record'&&hit.object.visible)return grab(h,hit.object,{sticky:false});
   if(u.type==='crate')return flip(u.crate,-1);
 }
-function onGripUp(st){const h=st.h;if(st.scratch){st.scratch=null;if(audio)audio.playbackRate=1;return}if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
+function onGripUp(st){const h=st.h;if(st.dragWin){st.dragWin=false;scene.attach(lkWin);camera.getWorldPosition(_hd);lkWin.lookAt(_hd);buzz(h,.3,30);return}if(st.scratch){st.scratch=null;if(audio)audio.playbackRate=1;return}if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
 function hintFor(st){if(mrLock()&&EXT.mrHint&&!st.h.held)return EXT.mrHint(st);
   if(st.sayT>performance.now())return [st.sayText];
   if(!st.h.held&&st.flashT>performance.now())return ['Trigger ✓'];
@@ -1348,7 +1367,7 @@ function drawLookup(){const x=lkC.getContext('2d'),W=1024,H=768,cells=[];LK.cell
   x.fillStyle='#000';x.font='28px "Courier New",monospace';x.fillText((LK.q||'')+(Math.floor(performance.now()/500)%2?'_':' '),142,105,W-180);
   const per=6,pages=Math.max(1,Math.ceil(LK.res.length/per));LK.page=Math.min(LK.page,pages-1);
   x.fillStyle='#fff';x.fillRect(16,130,W-32,336);
-  if(LK.q.length<2){x.fillStyle='#404040';x.font='24px Archivo,sans-serif';x.fillText('Type an album, artist or song. Pick a result and a green arrow appears on the record.',30,180,W-60);x.fillText('▶ GO also takes you there.',30,220)}
+  if(LK.q.length<2){x.fillStyle='#404040';x.font='24px Archivo,sans-serif';x.fillText('Type an album, artist or song. Pick a result and a green arrow appears on the record.',30,180,W-60);x.fillText('▶ GO also takes you there. Grip the window to move it.',30,220)}
   else if(!LK.res.length){x.fillStyle='#404040';x.font='24px Archivo,sans-serif';x.fillText('No matches in your scrobbles.',30,180)}
   LK.res.slice(LK.page*per,LK.page*per+per).forEach((e,i)=>{const y=134+i*55,al=e.al;x.fillStyle=i%2?'#f2f2f2':'#fff';x.fillRect(18,y,W-36,53);x.fillStyle=ownedAl(al)?'#1d8a45':'#b0101a';x.fillRect(18,y,8,53);
     x.fillStyle='#000';x.font='bold 22px Archivo,sans-serif';x.fillText(e.song?`♪ ${e.song}`:al.t,36,y+23,560);x.font='18px Archivo,sans-serif';x.fillStyle='#333';x.fillText(`${al.a}${e.song?' · on '+(al.single?'a 7" single':al.t):''} · ${fmt(e.song?e.n:al.n)} plays${ownedAl(al)?' · ✓ yours':''}`,36,y+46,560);
@@ -1361,9 +1380,13 @@ function drawLookup(){const x=lkC.getContext('2d'),W=1024,H=768,cells=[];LK.cell
   lkT.needsUpdate=true}
 function lkType(k){if(k==='\b')LK.q=LK.q.slice(0,-1);else if(k==='\x00')LK.q='';else if(LK.q.length<40)LK.q+=k;LK.res=lookupSearch(LK.q);LK.page=0;SFX.play('blip',{vol:.25,rate:2});drawLookup()}
 function lkPick(e,go){if(e.song)SONGPICK.set(e.al.key,e.song);closeLookup();pointAt(e.al,go)}
+const lkRay=new THREE.Raycaster();
 function openLookup(){if(!renderer.xr.isPresenting){openPanel('pfind');setTimeout(()=>$('fq').focus(),250);return}
-  camera.getWorldPosition(_hd);camera.getWorldDirection(_p);_p.y=0;_p.normalize();lkWin.position.set(_hd.x+_p.x*.85,_hd.y-.18,_hd.z+_p.z*.85);lkWin.lookAt(_hd.x,_hd.y-.18,_hd.z);lkWin.visible=true;drawLookup();if(qMenu)qMenu.visible=false}
-function closeLookup(){lkWin.visible=false}
+  camera.getWorldPosition(_hd);camera.getWorldDirection(_p);_p.y=0;_p.normalize();
+  lkRay.set(_hd.clone().setY(_hd.y-.18),_p);lkRay.far=1.2;const hs=lkRay.intersectObjects(scene.children,true).filter(h=>h.object.visible&&h.object!==lkWin&&!h.object.isSprite&&!(h.object.material&&h.object.material.transparent&&h.object.material.opacity<.5)&&h.object.type!=='Line'&&h.object.type!=='Points');
+  const dd=Math.max(.42,Math.min(.85,(hs.length?hs[0].distance:9)-.12));lkWin.position.set(_hd.x+_p.x*dd,_hd.y-.18,_hd.z+_p.z*dd);lkWin.lookAt(_hd.x,_hd.y-.18,_hd.z);lkWin.visible=true;drawLookup();if(qMenu)qMenu.visible=false}
+function closeLookup(){lkWin.visible=false;if(lkWin.parent!==scene)scene.attach(lkWin);ctrls.forEach(s=>s.dragWin=false)}
+tasks.push(dt=>{if(duckT>0){duckT-=dt;if(duckT<=0&&audio)audio.volume=QS.vol}return false});
 tasks.push(()=>{if(lkWin.visible&&Math.floor(performance.now()/500)!==LK.blink){LK.blink=Math.floor(performance.now()/500);drawLookup()}return false});
 EXT.pick.lookup=(h,hit)=>{if(!hit.uv)return;const px=hit.uv.x*1024,py=(1-hit.uv.y)*768,c=LK.cells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);if(c){buzz(h,.25,20);c[4]();if(lkWin.visible)drawLookup()}};
 EXT.pick.pc=()=>openLookup();
@@ -1375,6 +1398,11 @@ EXT.pick.pc=()=>openLookup();
   const tag=canvasTex(512,96,(x,w,h)=>{x.fillStyle='#000080';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.font='bold 46px Archivo,sans-serif';x.textAlign='center';x.fillText('RECORD LOOKUP',w/2,64)});const tm=new THREE.Mesh(new THREE.PlaneGeometry(.36,.068),new THREE.MeshBasicMaterial({map:tag}));tm.position.set(0,1.27,.06);g.add(tm);
   drawLookup()}
 BLOCK.push([-5.98,-5.35,-.6,0]);
+{const g=new THREE.Group();g.position.set(-7.25,0,-5.75);g.rotation.y=Math.PI/2+.25;scene.add(g);const beige=new THREE.MeshStandardMaterial({color:0xd9d0b8,roughness:.6});
+  box(.42,.95,.36,M.woodDark,0,.475,0,g);box(.36,.3,.32,beige,0,1.12,-.04,g);box(.26,.2,.12,beige,0,1.11,-.24,g);box(.4,.04,.16,beige,0,.97,.15,g);
+  const scr=new THREE.Mesh(new THREE.PlaneGeometry(.3,.225),new THREE.MeshBasicMaterial({map:lkT}));scr.position.set(0,1.13,.122);scr.userData={type:'pc'};g.add(scr);pickables.push(scr);
+  const tag=canvasTex(512,96,(x,w,h)=>{x.fillStyle='#000080';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.font='bold 46px Archivo,sans-serif';x.textAlign='center';x.fillText('RECORD LOOKUP',w/2,64)});const tm=new THREE.Mesh(new THREE.PlaneGeometry(.36,.068),new THREE.MeshBasicMaterial({map:tag}));tm.position.set(0,1.32,.08);g.add(tm)}
+EXT.block.push([-7.55,-6.95,-6.1,-5.4]);
 // crossfade: start the next queued record 2.5s before the current preview ends
 tasks.push(()=>{if(QUEUE.length&&audio&&playing&&!playing.sp&&audio.duration&&audio.currentTime>audio.duration-2.5&&!audio._xf){audio._xf=true;playQueued()}return false});
 function shopShuffle(auto){
@@ -1399,7 +1427,7 @@ function quickItems(){
     ['Face the room','middle of the room',()=>{const a=area;turnToward(a==='home'?V3(16.75,1,-5):a==='room'?V3(8.5,1,-5):a==='hall'?V3(-14,1,-5):V3(0,1,-5))},1]];
   if(qTab===1){const np=playing?`${playing.song||playing.al.t}`:'nothing playing';return [
     ['Stop',np,()=>stop(),1],['Next song',playing?'skip':'',()=>songStep(1),1],['Previous song','',()=>songStep(-1),1],
-    ['Shop shuffle','random record (at work)',shopShuffle],['Preview volume',Math.round(QS.vol*100)+'%',()=>{QS.vol=QS.vol>=1?.25:Math.min(1,QS.vol+.25);if(audio)audio.volume=QS.vol;saveQS()},1],
+    ['Shop shuffle','random record (at work)',shopShuffle],['Volume down',Math.round(QS.vol*100)+'%',()=>setVol(QS.vol-.1,1),1],['Volume up',Math.round(QS.vol*100)+'%',()=>setVol(QS.vol+.1,1),1],
     ['Put it all back','empty both hands',()=>{hands.forEach(h=>h.held&&putBack(h))},1],
     ['Queue next',`${QUEUE.length}/3 · record in hand`,()=>queueNext(hands.find(x=>x.held)),1],['Price tag','record in hand',()=>{const h=hands.find(x=>x.held);if(h&&window.WORK)window.WORK.tagHeld(h);else toast('Hold a record first')},1],
     ['Add to My picks',hands.some(h=>h.held)?'record in hand':'hold a record',()=>{const h=hands.find(x=>x.held);if(h)addToShelf(h.held.al);else toast('Hold a record first')},1],
@@ -1441,7 +1469,7 @@ function drawQuick(){
   qT.needsUpdate=true}
 function toggleQuick(st){if(qMenu.visible&&qMenu.parent===st.grip){qMenu.visible=false;buzz(st.h,.2,20);return}st.grip.add(qMenu);qMenu.visible=true;drawQuick();buzz(st.h,.35,30)}
 EXT.pick.qmenu=(h,hit)=>{if(!hit.uv)return;const px=hit.uv.x*768,py=(1-hit.uv.y)*1024,c=qCells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);if(!c)return;buzz(h,.3,25);c[4]();if(c[5])drawQuick();else{qMenu.visible=false;ui()}};
-applyPerf();
+applyPerf();drawAmp();
 /* floor pads that take you straight to each room */
 function makePads(){
   const pad=(x,z,text,go)=>{const t=canvasTex(512,512,(c,w,h)=>{c.fillStyle='rgba(29,185,84,.9)';c.beginPath();c.arc(w/2,h/2,w/2-8,0,TAU);c.fill();c.strokeStyle='#fff';c.lineWidth=14;c.stroke();c.fillStyle='#fff';c.textAlign='center';c.font='72px "Archivo Black",sans-serif';c.fillText('GO',w/2,h/2-20);c.font='800 52px Archivo,sans-serif';wrap(c,text,w/2,h/2+50,w-90,58,2)});
@@ -1472,7 +1500,7 @@ function ui(){
     if(area!=='shop')acts.push(['Back to the shop','',goShop]);
     if(area!=='hall')acts.push(['The Stacks',area==='shop'?'y':'',goStacks]);else acts.push(['Directory','',()=>STACKS.goToBoard()]);
     if(area!=='room')acts.push(['Listening room',area==='shop'?'y':'',goRoom]);
-    if(playing){acts.push(['Open in Spotify','',()=>openSpotify(playing.al,playing.song)]);acts.push(['Stop','',()=>stop()]);if((playing.al.songs||[]).length>1)acts.push(['sel',playing.song,playSong,playing.al])}
+    if(playing){acts.push(['Open in Spotify','',()=>openSpotify(playing.al,playing.song)]);acts.push(['Stop','',()=>stop()]);acts.push(['🔉','',()=>setVol(QS.vol-.1)]);acts.push([`🔊 ${Math.round(QS.vol*100)}%`,'',()=>setVol(QS.vol+.1)]);if((playing.al.songs||[]).length>1)acts.push(['sel',playing.song,playSong,playing.al])}
   }
   EXT.acts.forEach(f=>f(acts,area,h));
   $('acts').innerHTML='';acts.forEach(([l,c,f,al])=>{
@@ -1589,7 +1617,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={renderer,refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={renderer,collRack,setVol,duck,get QS(){return QS},refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
@@ -1605,11 +1633,11 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
     get D(){return D},get ALL(){return ALL},get ALB(){return ALB},byKey,genreOf,get COLOURS(){return COLOURS},get playing(){return playing},
     areaOf,openPanel,findAlbum,takeFromHand,putBack,stop,buzz,say,addContactShadow,texFrom,chalkCanvas,chalkTex,updateChalkboard,frame,
-    isOut:k=>OUT.has(k),refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
+    isOut:k=>OUT.has(k),duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
     goShop,makePad:null,SFX,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
-  WORK.init(API);HOME.init(API);MR.init(API);
+  WORK.init(API);HOME.init(API);MR.init(API);renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);

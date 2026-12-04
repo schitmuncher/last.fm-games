@@ -25,7 +25,7 @@ export function addCash(n) { C.cash = Math.max(0, Math.round((C.cash + n) * 100)
 const own = al => C.owned.includes(al.key);
 const SHOP_UPS = [
   { id: 'dj', name: 'Auto DJ', price: 60, desc: 'Shop shuffle keeps going: the next random record drops when one ends' },
-  { id: 'bargain', name: 'Bargain bin', price: 120, desc: 'Browsers buy from it: +£3 each' },
+  { id: 'bargain', name: 'Bargain bin', price: 120, desc: 'Browsers buy from it: +£1.50 each' },
   { id: 'booth', name: 'Listening booth', price: 150, desc: 'Every customer waits 15% longer' },
   { id: 'coffee', name: 'Coffee machine', price: 200, desc: 'Free coffee: people at the back of the queue barely mind waiting' },
   { id: 'neon', name: 'Window neon', price: 250, desc: 'Tips +5% and one extra customer every shift' },
@@ -53,19 +53,19 @@ function addOwned(al) { if (own(al)) return; C.owned.push(al.key); save(); liste
    SHIFTS
    --------------------------------------------------------------- */
 const SHIFTS = [
-  { id: 'sat', name: 'Saturday morning', from: 10, to: 13, n: 6, queue: 1, patience: 100, wage: 20, tipX: 1, need: 0, wide: 0, browse: 1, thief: 0, seller: 0,
+  { id: 'sat', name: 'Saturday morning', from: 10, to: 13, n: 6, queue: 1, patience: 100, wage: 8, tipX: 1, need: 0, wide: 0, browse: 1, thief: 0, seller: 0,
     mix: { album: 4, artist: 3, song: 2, genre: 1, hum: 1, fav: 1 }, blurb: 'Easy-going browsers. A good first shift.' },
-  { id: 'wkd', name: 'Weekday afternoon', from: 13, to: 17, n: 8, queue: 2, patience: 90, wage: 30, tipX: 1.15, need: 1, wide: .3, browse: 2, thief: .5, seller: 1, celeb: .35, rush: .5,
+  { id: 'wkd', name: 'Weekday afternoon', from: 13, to: 17, n: 8, queue: 2, patience: 90, wage: 11, tipX: 1.15, need: 1, wide: .3, browse: 2, thief: .5, seller: 1, celeb: .35, rush: .5,
     mix: { album: 2, artist: 2, song: 2, genre: 2, like: 2, vague: 2, single: 1, regular: 2, hum: 2, fav: 1 }, blurb: 'Students, crate diggers and the odd seller. Vague clues.' },
-  { id: 'tbk', name: 'Throwback Night', from: 19, to: 23, n: 8, queue: 2, patience: 88, wage: 40, tipX: 1.3, need: 2, wide: 0, browse: 2, thief: .5, seller: 1, celeb: .4, rush: .4, throwback: true,
+  { id: 'tbk', name: 'Throwback Night', from: 19, to: 23, n: 8, queue: 2, patience: 88, wage: 14, tipX: 1.3, need: 2, wide: 0, browse: 2, thief: .5, seller: 1, celeb: .4, rush: .4, throwback: true,
     mix: { album: 3, artist: 2, song: 3, hum: 3, vague: 1 }, blurb: 'One year of your listening, picked at random. Everyone wants that year’s records.' },
-  { id: 'fri', name: 'Rainy Friday night', from: 18, to: 22, n: 10, queue: 3, patience: 80, wage: 45, tipX: 1.4, need: 3, wide: .5, browse: 3, thief: 1, seller: 1, rain: true, celeb: .5, rush: .8,
+  { id: 'fri', name: 'Rainy Friday night', from: 18, to: 22, n: 10, queue: 3, patience: 80, wage: 16, tipX: 1.4, need: 3, wide: .5, browse: 3, thief: 1, seller: 1, rain: true, celeb: .5, rush: .8,
     mix: { album: 1, song: 2, genre: 2, like: 3, vague: 3, single: 2, deep: 2, regular: 2, hum: 3, fav: 1 }, blurb: 'Busy, wet and picky. Watch for light fingers. Better tips.' },
-  { id: 'era', name: 'Era Wars', from: 18, to: 22, n: 9, queue: 3, patience: 82, wage: 45, tipX: 1.4, need: 4, wide: 0, browse: 2, thief: .6, seller: 1, celeb: .3, rush: .5, era: true,
+  { id: 'era', name: 'Era Wars', from: 18, to: 22, n: 9, queue: 3, patience: 82, wage: 16, tipX: 1.4, need: 4, wide: 0, browse: 2, thief: .6, seller: 1, celeb: .3, rush: .5, era: true,
     mix: { album: 3, artist: 2, song: 3, hum: 2, vague: 1 }, blurb: 'Two years of your listening go head to head. Play one side’s era and the other side moans.' },
-  { id: 'obs', name: 'Obsession Night', from: 20, to: 23, n: 9, queue: 2, patience: 85, wage: 45, tipX: 1.5, need: 5, wide: 0, browse: 2, thief: .5, seller: 1, celeb: .5, rush: .4, obsess: true,
+  { id: 'obs', name: 'Obsession Night', from: 20, to: 23, n: 9, queue: 2, patience: 85, wage: 17, tipX: 1.5, need: 5, wide: 0, browse: 2, thief: .5, seller: 1, celeb: .5, rush: .4, obsess: true,
     mix: { album: 3, artist: 3, song: 3, hum: 2, fav: 2 }, blurb: 'Everyone wants the records you’ve played to death, and they can’t believe your play counts.' },
-  { id: 'rsd', name: 'Record Store Day', from: 8, to: 18, n: 14, queue: 3, patience: 72, wage: 80, tipX: 2, need: 6, wide: .6, browse: 4, thief: 1, seller: 2, celeb: 1, rush: 1,
+  { id: 'rsd', name: 'Record Store Day', from: 8, to: 18, n: 14, queue: 3, patience: 72, wage: 28, tipX: 2, need: 6, wide: .6, browse: 4, thief: 1, seller: 2, celeb: 1, rush: 1,
     mix: { album: 2, artist: 1, song: 2, genre: 2, like: 3, vague: 4, single: 2, deep: 3, regular: 2, hum: 3, fav: 2 }, blurb: 'Queues out the door, double tips, chaos.' },
 ];
 
@@ -246,12 +246,25 @@ async function loadAvatar(id, height) {
   const turn = new THREE.Group(); turn.add(root); if (vrm0 || !vrm1) turn.rotation.y = Math.PI; wrap.add(turn);
   return { wrap, rig, h: size.y * k };
 }
-function poseAvatar(c, swing, look = 0) {
+function poseAvatar(c, swing, look = 0, dance = 0, b = 0) {
   const rig = c.av.rig, X = c._axis || (c._axis = new THREE.Vector3(1, 0, 0)), Y = c._ay || (c._ay = new THREE.Vector3(0, 1, 0)), q = c._q || (c._q = new THREE.Quaternion()), t = c._t || (c._t = new THREE.Quaternion());
   const set = (n, ang, ax = X) => { const r = rig[n]; if (!r) return; t.setFromAxisAngle(ax, ang); q.copy(r.pW).invert().multiply(t).multiply(r.pW).multiply(r.rest); r.b.quaternion.copy(q) };
   set('leftUpperLeg', swing * .5); set('rightUpperLeg', -swing * .5); set('leftUpperArm', -swing * .35); set('rightUpperArm', swing * .35);
   set('leftLowerLeg', -Math.max(0, swing) * .4); set('rightLowerLeg', Math.min(0, swing) * .4); set('head', look, Y);
+  if (dance === 2) { const s1 = Math.sin(b), s2 = Math.sin(b * .5); set('leftUpperArm', -2.2 + s1 * .45); set('rightUpperArm', -2.2 - s1 * .45); set('leftLowerArm', -.6 - Math.abs(s1) * .4); set('rightLowerArm', -.6 - Math.abs(s1) * .4);
+    set('leftUpperLeg', .15 + Math.max(0, s1) * .25); set('rightUpperLeg', .15 + Math.max(0, -s1) * .25); set('leftLowerLeg', -.3 - Math.max(0, s1) * .3); set('rightLowerLeg', -.3 - Math.max(0, -s1) * .3); set('head', s2 * .35, Y) }
+  else if (dance === 1) set('neck', Math.sin(b) * .14);
+  else if (dance === -1) set('head', Math.sin(b * 1.3) * .35, Y);
 }
+/* 2 = dancing, 1 = nodding along, -1 = not having it, 0 = nothing on */
+function groove(c, lvl, t, i) {
+  const b = t * Math.PI * 4 + i * 1.7; // two beats a second
+  if (c.av) { poseAvatar(c, 0, 0, lvl, b); c.av.wrap.position.y = lvl === 2 ? Math.abs(Math.sin(b)) * .05 : 0; c.av.wrap.rotation.y = lvl === 2 ? Math.sin(b * .5) * .35 : 0 }
+  else { c.armL.rotation.x = lvl === 2 ? -2.5 + Math.sin(b) * .5 : 0; c.armR.rotation.x = lvl === 2 ? -2.5 - Math.sin(b) * .5 : 0; c.head.rotation.x = lvl === 1 ? Math.sin(b) * .15 : 0; if (lvl === -1) c.head.rotation.y = Math.sin(b * 1.3) * .35; c.g.children[0] && (c.g.children[0].position.y = lvl === 2 ? Math.abs(Math.sin(b)) * .04 : 0) }
+  if (lvl === 2 && !c.danced) { c.danced = true; floatText(c, pick(['♪ ♫', 'TUNE!', '♫ ♪ ♫']), '#ffd23f'); if (Math.random() < .5 && !c.say) talk(c, pick(['Ooh, I love this one!', 'Tune!', 'Turn it up!', 'This takes me back!']), 2.2) }
+  if (lvl !== 2) c.danced = c.danced && lvl > 0;
+}
+const onAir = () => !!A.playing && (A.playing.platter === A.platter || A.areaOf(A.dolly.position.x) !== 'home') && !(A.EXT.mrActive && A.EXT.mrActive());
 function attachAvatar(c) {
   const id = c.look.av; if (!id) return;
   loadAvatar(id, c.look.h).then(av => {
@@ -363,7 +376,7 @@ function startShift(def) {
   const goals = GOALS.filter(g => !g.needs || (g.needs === 'thief' ? extras.some(e => e.thief) : def.seller)).sort(() => Math.random() - .5).slice(0, 2).map(g => ({ ...g, n: 0, done: false }));
   const yr = def.throwback ? pickYear() : null, eras = def.era ? pickTwoYears() : null;
   C.orders.splice(0, 2).forEach(o => plan.splice(Math.min(plan.length, 1 + Math.floor(Math.random() * plan.length)), 0, { kind: KINDS.find(k => k.k === o.kind) || pick(KINDS), look: o.look, order: o })); save();
-  SH = { wave: makeWave(plan.length + 4), arriving: null, year: yr && yr.y, yearPool: yr && yr.pool, era: eras, eraMap: eras ? new Map(eras.flatMap(e => e.pool.map(a => [a.key, e.y]))) : null, misT: 40, till: 0, def, rushAt: def.rush && Math.random() < def.rush ? def.n * 40 * (.3 + Math.random() * .3) : 1e9, cap: def.queue, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
+  SH = { limit: plan.length * 40 + 30, closing: false, warned60: false, wave: makeWave(plan.length + 4), arriving: null, year: yr && yr.y, yearPool: yr && yr.pool, era: eras, eraMap: eras ? new Map(eras.flatMap(e => e.pool.map(a => [a.key, e.y]))) : null, misT: 40, till: 0, def, rushAt: def.rush && Math.random() < def.rush ? def.n * 40 * (.3 + Math.random() * .3) : 1e9, cap: def.queue, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
   // preload: first three right away, the rest in the background
   [...plan.map(p => p.look.av), ...extras.map(e => e.look.av)].filter(Boolean).forEach((id, i) => setTimeout(() => fetchAvatar(id).catch(() => {}), i < 3 ? 0 : i * 700));
   if (def.rain) SH.rain = snd('rain', { at: new THREE.Vector3(0, 1.4, -.1), vol: .55, loop: true, ref: 3, roll: .6 });
@@ -374,7 +387,7 @@ function startShift(def) {
 }
 function makeCustomer(look, kind, name, extra = {}) {
   const f = figure(look); A.scene.add(f.g);
-  const c = { ...f, look, kind, name, state: 'walkin', p: 1, strikes: 0, slot: -1, path: [], say: null, sayT: 0, clues: 0, help: 0, chatted: false, asked: false, ...extra };
+  const c = { ...f, dancer: Math.random() < .4, look, kind, name, state: 'walkin', p: 1, strikes: 0, slot: -1, path: [], say: null, sayT: 0, clues: 0, help: 0, chatted: false, asked: false, ...extra };
   f.hit.userData = { type: 'customer', cust: c }; f.bubble.userData = { type: 'bubble', cust: c }; A.pickables.push(f.hit, f.bubble);
   f.g.position.set(DOOR[0], 0, DOOR[1]); f.g.rotation.y = Math.PI; people.push(c); attachAvatar(c);
   return c;
@@ -430,7 +443,7 @@ async function findClip(c) { const r = c.req;
     const hit = (j.results || []).find(x => x.previewUrl && sameArtist(x.artistName || '', r.answer.a) && baseT(x.trackName || '') === baseT(r.sg)) || (j.results || []).find(x => x.previewUrl && sameArtist(x.artistName || '', r.answer.a));
     if (hit) { r.url = hit.previewUrl; return } } catch (e) {}
   r.type = 'song'; r.text = `There's this song, “${r.sg}” by ${r.answer.a}. Which record's it on?`; r.short = `The one with “${r.sg}”`; drawBubble(c) }
-function hum(c) { if (!c || !c.req.url) return c && talk(c, '♪ hmm hmm hmmm… sorry, I can’t remember how it goes.', 2.5); c.p = Math.min(1, c.p + .05); talk(c, '♪ ♫ ♪ (it goes like this…)', 6.5); A.SFX && A.SFX.clip(c.req.url, c.g, 4 + Math.random() * 14, 6, c.look.h * .9) }
+function hum(c) { if (!c || !c.req.url) return c && talk(c, '♪ hmm hmm hmmm… sorry, I can’t remember how it goes.', 2.5); c.p = Math.min(1, c.p + .05); talk(c, '♪ ♫ ♪ (it goes like this…)', 6.5); A.duck && A.duck(7); A.SFX && A.SFX.clip(c.req.url, c.g, 4 + Math.random() * 14, 6, c.look.h * .9) }
 /* confetti burst */
 const BURSTS = [];
 function confetti(at) { const N = 70, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .02), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), N), col = new THREE.Color(), cols = [0xffd23f, 0xd0141b, 0x19b5a5, 0xff4f9a, 0x3a86ff, 0xffffff];
@@ -474,8 +487,8 @@ function settle(c, al, sc, why, how) {
   const rankX = (rank() >= 3 ? 1.1 : 1) * (has('neon') ? 1.05 : 1) * (c.regular && c.regular.stage >= 2 ? 2 : 1) * (pickMatch(c) ? 1.15 : 1), rushX = c.rush ? 2 : 1;
   const speed = c.p > .7 ? 1.5 : c.p > .35 ? 1 : .6, helpX = Math.pow(.5, c.help) * Math.pow(.85, c.clues) * (c.asked ? .85 : 1), mood = c.mood ? (has('lounge') ? 1.4 : 1.25) : 1;
   const extraX = (STAMPED.has(al.key) ? 1.05 : 1) * (CLEANED.has(al.key) ? 1.1 : DUSTY.has(al.key) ? .9 : 1) * (C.tags[al.key] === 'fav' ? 1.1 : 1) * (how === 'deck' ? 1.2 : 1) * (c.era && eraOf(al) === c.era ? 1.2 : 1);
-  const tip = Math.round(extraX * c.req.base * sc * speed * helpX * mood * rankX * rushX * SH.def.tipX * c.kind.tip * (1 + Math.min(.5, SH.streak * .1)) * 100) / 100;
-  const tg = C.tags[al.key], comm = Math.round((1 + (al.single ? 0 : .5)) * (tg === 'bargain' ? .5 : tg === 'collector' ? 2.5 : 1) * (lastCopy(al) ? 2 : 1) * 100) / 100;
+  const tip = Math.round(.18 * extraX * c.req.base * sc * speed * helpX * mood * rankX * rushX * SH.def.tipX * c.kind.tip * (1 + Math.min(.5, SH.streak * .1)) * 100) / 100;
+  const tg = C.tags[al.key], comm = Math.round(.4 * (1 + (al.single ? 0 : .5)) * (tg === 'bargain' ? .5 : tg === 'collector' ? 2.5 : 1) * (lastCopy(al) ? 2 : 1) * 100) / 100;
   SH.tips += tip; SH.comm += comm; addCash(tip + comm); snd('till', { at: TILLP(), vol: .8 }); coinsToJar(tip); openDrawer(); floatText(c, `+${money(tip + comm)}`, '#5bd17a');
   if (!C.types.includes(c.req.type)) { C.types.push(c.req.type); save() }
   if (c.regular && sc >= .8) { const r = c.regular; const was = r.stage || 0; Object.assign(r, { key: al.key, a: al.a, t: al.t, g: gOf(al) || r.g, stage: Math.min(2, was + 1) });
@@ -546,8 +559,8 @@ function endShift(early) {
   people.forEach(c => { if (c.state === 'wait' || c.state === 'walkin' || c.state === 'browse' || c.state === 'upsell') { talk(c, 'Shop’s shutting? Fine…', 2); setTimeout(() => leave(c), 600) } });
   if (SH.rain) SH.rain.stop();
   const done = SH.log.filter(l => l.score > 0).length, wage = early ? Math.round(SH.def.wage * (SH.spawned / SH.plan.length) * 0.6) : SH.def.wage;
-  const goalBonus = SH.goals.filter(g => g.done).reduce((a, g) => a + g.bonus, 0);
-  const opening = C.shifts === 0 && !early ? 10 : 0; if (!C.week) C.week = { earned: C.earned, served: C.served, owned: C.owned.length, vips: C.vips, signed: C.signed.length };
+  const goalBonus = SH.goals.filter(g => g.done).reduce((a, g) => a + g.bonus, 0) * .5;
+  const opening = C.shifts === 0 && !early ? 5 : 0; if (!C.week) C.week = { earned: C.earned, served: C.served, owned: C.owned.length, vips: C.vips, signed: C.signed.length };
   addCash(wage + goalBonus + opening); const counted = !early || done >= SH.plan.length / 2; if (counted) C.shifts++;
   const total = SH.tips + SH.comm + wage + goalBonus + opening - SH.stolen; C.best = Math.max(C.best, total); save();
   const avg = SH.log.length ? SH.log.reduce((a, l) => a + l.stars, 0) / SH.log.length : 0;
@@ -581,7 +594,7 @@ function stampHeld(h) { if (!h.held) return A.toast('Hold a record and tap the s
   const d = new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); d.position.set(.08, -.08, .0065); d.rotation.z = .35; h.held.obj.add(d);
   snd('needle', { rate: .45, vol: .8 }); A.buzz(h, .9, 70); if (stampObj) { stampObj.position.y -= .03; setTimeout(() => stampObj.position.y += .03, 160) } A.toast(`Stamped “${al.t}”. Customers tip 5% more for a stamped sleeve.`) }
 function cleanHeld(h) { if (!h.held || !DUSTY.has(h.held.al.key)) return; const al = h.held.al; DUSTY.delete(al.key); CLEANED.add(al.key);
-  const d = h.held.obj.userData.dustM; if (d) { d.parent && d.parent.remove(d); h.held.obj.userData.dustM = null } C.tidied++; addCash(.3); addXP(1); goalHit('dust'); snd('sleeve', { vol: .6, rate: 1.4 }); A.buzz(h, .5, 60); A.toast('Dusted off: it gleams! +£0.30, and customers tip 10% more for a clean record.') }
+  const d = h.held.obj.userData.dustM; if (d) { d.parent && d.parent.remove(d); h.held.obj.userData.dustM = null } C.tidied++; addCash(.15); addXP(1); goalHit('dust'); snd('sleeve', { vol: .6, rate: 1.4 }); A.buzz(h, .5, 60); A.toast('Dusted off: it gleams! +£0.15, and customers tip 10% more for a clean record.') }
 function tagHeld(h) { if (!h.held) return; const al = h.held.al, cur = C.tags[al.key] || null, nx = TAGS[(TAGS.indexOf(cur) + 1) % TAGS.length];
   if (nx) C.tags[al.key] = nx; else delete C.tags[al.key]; save(); snd('blip', { vol: .5, rate: 1.6 });
   A.toast(nx === 'bargain' ? `“${al.t}”: bargain price. Half commission, but customers take it as a near miss.` : nx === 'collector' ? `“${al.t}”: collector's press. 2.5× commission, but "nearly right" won't cut it.` : nx === 'fav' ? `“${al.t}”: staff favourite sticker. +10% tip.` : `Price tag removed from “${al.t}”`) }
@@ -595,7 +608,7 @@ function addMisfile() { if (MIS.length >= 2) return; const cs = A.crates.filter(
   const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); lab.scale.set(.32, .08, 1); lab.position.y = .1; m.add(lab);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, .3), new THREE.MeshBasicMaterial({ visible: false })); hit.userData = { type: 'misfile', m, stray }; m.add(hit); A.pickables.push(hit); m.userData.hit = hit; A.scene.add(m); MIS.push(m) }
 function refile(hit) { const m = hit.userData.m, i = MIS.indexOf(m); if (i < 0) return; MIS.splice(i, 1); A.scene.remove(m); const k = A.pickables.indexOf(hit); if (k >= 0) A.pickables.splice(k, 1);
-  addCash(.5); addXP(1); goalHit('refile'); snd('flip', { vol: .7 }); A.toast(`Re-filed a stray ${hit.userData.stray.a} record that was in the wrong crate. +£0.50`) }
+  addCash(.2); addXP(1); goalHit('refile'); snd('flip', { vol: .7 }); A.toast(`Re-filed a stray ${hit.userData.stray.a} record that was in the wrong crate. +£0.20`) }
 /* people walking past the shop window (silhouettes on the glass); some stop to look, some come in */
 const PEDS = [], PEDTEX = [];
 function pedTex(v, f) { return A.canvasTex(128, 400, (x, w, h) => { const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#6b5f7a'); gr.addColorStop(.5, '#3d3550'); gr.addColorStop(1, '#22202e'); x.fillStyle = gr; x.shadowColor = 'rgba(255,190,120,.55)'; x.shadowBlur = 10; const cx = w / 2;
@@ -619,7 +632,38 @@ function pedsTick(dt) {
     if (p.toDoor && p.dir * m.position.x >= 0) { op *= Math.max(0, 1 - p.dir * m.position.x / .35); if (p.dir * m.position.x > .35) op = 0 }
     m.material.opacity = op; if (Math.abs(m.position.x) > 1.4 || (p.toDoor && p.dir * m.position.x > .36)) { A.scene.remove(m); PEDS.splice(i, 1) } }
 }
+const NPCS = [];
+const NPC_DEFS = [
+  { name: 'Dave', kind: 1, label: 'crate digger', at: [0.2, -7.55], spec: 'gem', intro: 'Alright? Dave. I’ve been digging here since the 80s. Ask me about hidden gems in your own collection.' },
+  { name: 'Priya', kind: 5, label: 'DJ', at: [7.9, -4.1], spec: 'rec', intro: 'Hey! Priya, I DJ at the Bowling Green. Want a recommendation? I know your taste better than you do.' },
+  { name: 'Marge', kind: 7, label: 'retired music teacher', at: [4.4, -6.85], spec: 'old', intro: 'Hello love. Marge. I remember everything you used to play. Shall I remind you of some old flames?' },
+];
+function npcPick(kind) {
+  const albums = A.ALL.filter(a => !a.single), arts = (A.D.arts || []).slice(0, 40).map(a => a[0]), seen = NPC_SEEN;
+  const fresh = l => { const f = l.filter(a => !seen.has(a.key)); return f.length ? f : l };
+  if (kind === 'gem') { const l = fresh(albums.filter(a => arts.includes(a.a) && a.n >= 1 && a.n <= 6)); if (!l.length) return npcPick('rec'); const al = pick(l); return [al, `You love ${al.a}, but you’ve only played “${al.t}” ${al.n} time${al.n === 1 ? '' : 's'}. Proper hidden gem, that one.`] }
+  if (kind === 'rec') { const gm = new Map(); A.ALB.slice(0, 60).forEach(a => { const g = A.genreOf(a); if (g && g !== 'Everything else') gm.set(g, (gm.get(g) || 0) + 1) }); const g = [...gm].sort((p, q) => q[1] - p[1]).slice(0, 4).map(x => x[0]);
+    const gg = g.length ? pick(g) : null, l = fresh(albums.filter(a => (!gg || A.genreOf(a) === gg) && a.n >= 2 && a.n <= 40 && !arts.slice(0, 15).includes(a.a))); if (!l.length) return npcPick('gem'); const al = pick(l);
+    return [al, `${gg ? `You’re clearly into ${gg}. ` : ''}Try “${al.t}” by ${al.a}. You’ve barely touched it, and it’s right up your street.`] }
+  if (kind === 'old') { const maxY = Math.max(...Object.keys(A.D.years || { 0: 1 }).map(Number)); const old = (A.D.arts || []).slice(0, 80).filter(a => a[4] && a[4] <= maxY - 3).map(a => a[0]);
+    const l = fresh(A.ALB.filter(a => old.includes(a.a))); if (!l.length) return npcPick('deep'); const al = pick(l.slice(0, 20)), ar = (A.D.arts || []).find(x => x[0] === al.a);
+    return [al, `Remember ${al.a}? You haven’t really played them since ${ar ? ar[4] : 'years ago'}. Give “${al.t}” another spin, for old times’ sake.`] }
+  if (kind === 'deep') { const l = fresh(A.ALB.slice(0, 40).filter(a => a.songs && a.songs.length > 3)); if (!l.length) return npcPick('gem'); const al = pick(l), sg = al.songs.slice().sort((p, q) => p[1] - q[1])[0];
+    return [al, `On “${al.t}”, you’ve only played “${sg[0]}” ${sg[1]} time${sg[1] === 1 ? '' : 's'}. That’s the deep cut. Go and find it.`] }
+}
+const NPC_SEEN = new Set();
+function npcSay(c, kind) { const r = npcPick(kind); if (!r) return; const [al, line] = r; NPC_SEEN.add(al.key); c.npc.last = al; talk(c, line, 7); snd('blip', { obj: c.g, vol: .3 }); A.ui && A.ui() }
+function npcOptions(c) { const o = []; if (c.npc.last) o.push(['📍 Show me', () => { A.pointAt(c.npc.last, false); talk(c, 'There, the green arrow. Go on!', 2.5) }]);
+  o.push([c.npc.spec === 'gem' ? 'Hidden gem' : c.npc.spec === 'rec' ? 'Recommend me' : 'Old flame', () => npcSay(c, c.npc.spec)], ['Deep cut', () => npcSay(c, 'deep')], [c.npc.spec === 'rec' ? 'Hidden gem' : 'Recommend me', () => npcSay(c, c.npc.spec === 'rec' ? 'gem' : 'rec')]); return o }
+function spawnNPCs() { if (SH || NPCS.length || !A.D || !A.ALL) return;
+  NPC_DEFS.forEach(d => { const kind = { ...KINDS[d.kind], k: d.label }, c = makeCustomer(newLook(KINDS[d.kind]), kind, d.name, { npc: { ...d, vibe: Math.random() < .7 ? 2 : 1, last: null }, slot: -1 });
+    c.state = 'npc'; c.req = { type: 'npc', text: d.intro, short: d.label, accept: () => [0, ''] }; c.g.position.set(d.at[0], 0, d.at[1]); c.path = []; c.bubble.visible = false; NPCS.push(c) }) }
+function clearNPCs() { NPCS.forEach(c => { c.state = 'leaving'; c.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])] }); NPCS.length = 0 }
+function npcTick() {
+  if (SH) { if (NPCS.length) clearNPCs(); return } if (!NPCS.length) { spawnNPCs(); return }
+  NPCS.forEach(c => { const d = Math.hypot(camP.x - c.g.position.x, camP.z - c.g.position.z), near = d < 3.6; if (near !== c.npcNear) { c.npcNear = near; drawBubble(c); A.ui && A.ui() } c.bubble.visible = near || !!c.say }) }
 function extrasTick(dt) {
+  npcTick();
   pedsTick(dt);
   if (SPK.length) { const on = !!A.playing && A.areaOf(A.dolly.position.x) !== 'home'; SPK.forEach(({ g }) => { const k = on ? 1 + Math.max(0, Math.sin(performance.now() / 74)) * .12 : 1; g.userData.cones.forEach(c => c.scale.setScalar(k)) }) }
   for (let i = FLOATS.length - 1; i >= 0; i--) { const f = FLOATS[i]; f.t += dt; f.sp.position.y += dt * .25; f.sp.material.opacity = Math.max(0, 1 - f.t / 1.6); if (f.t > 1.6) { A.scene.remove(f.sp); FLOATS.splice(i, 1) } }
@@ -646,7 +690,7 @@ export function hallOfFame() { return { best: C.best, rank: RANKS[rank()][1], re
    STAFF BOX: buy records to take home (staff discount)
    --------------------------------------------------------------- */
 export function priceOf(al) { const d = C.xp >= 600 ? .8 : 1; return Math.round(basePrice(al) * d * 100) / 100 }
-function basePrice(al) { if (al.single) return 2.99; let h = 0; for (const ch of al.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 7.99 + (h % 9) + (al.n > 500 ? 3 : 0) }
+function basePrice(al) { if (al.single) return 5.99; let h = 0; for (const ch of al.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 15.99 + (h % 12) + (al.n > 300 ? 5 : 0) + (al.n > 1000 ? 5 : 0) }
 let boxPos = null, bellObj = null, mark = null, picksSlots = [], upsBoard = null, upsRows = [], props = {};
 const RETURNS = [], RET_SPOTS = [[-4.95, -1.72, .3], [-4.45, -1.78, -.4], [-4.35, -2.3, .1]];
 function addReturn() { if (RETURNS.length >= 3) return; const free = RET_SPOTS.filter(([x, z]) => !RETURNS.some(r => Math.abs(r.position.x - x) < .1 && Math.abs(r.position.z - z) < .1)); if (!free.length) return;
@@ -675,10 +719,10 @@ function buildSpeakers() { Object.entries(SPK_AT).forEach(([id, list]) => { if (
     const src = new THREE.Object3D(); src.position.z = .2; g.add(src); SPK.push({ g, src }) }) }) }
 function buildUpgradeProps() {
   buildSpeakers();
-  if (has('lounge') && !props.lounge) { const g = new THREE.Group(); g.position.set(10.75, 0, -4.6); g.rotation.y = -Math.PI / 2 - .5; A.scene.add(g); const leather = new THREE.MeshStandardMaterial({ color: 0x6b3a1f, roughness: .55 });
+  if (has('lounge') && !props.lounge) { const g = new THREE.Group(); g.position.set(10.35, 0, -2.75); g.rotation.y = -2.69; A.scene.add(g); const leather = new THREE.MeshStandardMaterial({ color: 0x6b3a1f, roughness: .55 });
     [[.85, .42, .8, 0, .21, 0], [.85, .55, .16, 0, .6, -.32], [.16, .32, .8, .42, .48, 0], [.16, .32, .8, -.42, .48, 0]].forEach(([a, b, c2, x, y, z]) => A.box(a, b, c2, leather, x, y, z, g));
-    A.box(.03, 1.5, .03, A.M.metal, 11.6, .75, -5.5); const sh3 = new THREE.Mesh(new THREE.ConeGeometry(.2, .25, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb35c, side: THREE.DoubleSide })); sh3.position.set(11.6, 1.55, -5.5); A.scene.add(sh3);
-    const pl = new THREE.PointLight(0xffa64d, 2.5, 5, 1.8); pl.position.set(11.6, 1.4, -5.5); A.scene.add(pl); A.EXT.block.push([10.3, 11.2, -5.05, -4.15]); props.lounge = g }
+    A.box(.03, 1.5, .03, A.M.metal, 10.75, .75, -2.25); const sh3 = new THREE.Mesh(new THREE.ConeGeometry(.2, .25, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffb35c, side: THREE.DoubleSide })); sh3.position.set(10.75, 1.55, -2.25); A.scene.add(sh3);
+    const pl = new THREE.PointLight(0xffa64d, 2.5, 5, 1.8); pl.position.set(10.75, 1.4, -2.25); A.scene.add(pl); A.EXT.block.push([9.9, 10.95, -3.25, -2.05]); props.lounge = g }
   if (has('coffee') && !props.coffee) { const g = new THREE.Group(); g.position.set(-5.35, 1.03, -1.62); A.scene.add(g); A.box(.2, .3, .2, A.M.black, 0, .15, 0, g); A.box(.22, .05, .22, A.M.metal, 0, .32, 0, g); const cup = new THREE.Mesh(new THREE.CylinderGeometry(.03, .025, .07, 12), new THREE.MeshStandardMaterial({ color: 0xf2efe6 })); cup.position.set(.17, .035, .05); g.add(cup); props.coffee = g }
   if (has('bargain') && !props.bargain) { const g = new THREE.Group(); g.position.set(1.9, 0, -2.4); A.scene.add(g); const w = A.M.crateWood || A.M.wood;[[.9, .06, .6, 0, .45, 0], [.9, .45, .04, 0, .22, .28], [.9, .45, .04, 0, .22, -.28], [.04, .45, .6, .43, .22, 0], [.04, .45, .6, -.43, .22, 0]].forEach(([a, b, c2, x, y, z]) => A.box(a, b, c2, w, x, y, z, g));
     const lab = A.canvasTex(512, 128, (x, w2, h2) => { x.fillStyle = '#d0141b'; x.fillRect(0, 0, w2, h2); x.fillStyle = '#fff'; x.font = '64px "Archivo Black",sans-serif'; x.textAlign = 'center'; x.fillText('BARGAIN BIN', w2 / 2, 86) }); const lm = new THREE.Mesh(new THREE.PlaneGeometry(.8, .2), new THREE.MeshBasicMaterial({ map: lab })); lm.position.set(0, .3, -.305); lm.rotation.y = Math.PI; g.add(lm); A.EXT.block.push([1.35, 2.45, -2.8, -2.0]); props.bargain = g }
@@ -717,9 +761,9 @@ function drawBoard() {
       boardRows.push([y + 4, y + rh - 2, () => startShift(s)]) });
     chalk('🏠  Go home', W / 2, 618, 32, '#ff9a9a', 'center'); boardRows.push([585, 640, () => A.EXT.goHome && A.EXT.goHome()]);
   } else {
-    chalk(SH.era ? `ERA WARS · ${SH.era[0].y} vs ${SH.era[1].y}` : SH.def.obsess ? 'OBSESSION NIGHT' : SH.year ? `THROWBACK NIGHT · ${SH.year}` : `ON SHIFT · ${SH.def.name}`, 50, 64, 38, '#ffd23f'); chalk(clockOf(), W - 50, 64, 38, '#ffd23f', 'right');
+    chalk(SH.era ? `ERA WARS · ${SH.era[0].y} vs ${SH.era[1].y}` : SH.def.obsess ? 'OBSESSION NIGHT' : SH.year ? `THROWBACK NIGHT · ${SH.year}` : `ON SHIFT · ${SH.def.name}`, 50, 64, 38, '#ffd23f'); chalk(`${clockOf()} · ${SH.closing ? 'CLOSING' : mmss(leftOf()) + ' left'}`, W - 50, 64, 34, SH.closing || leftOf() < 60 ? '#ff7b6b' : '#ffd23f', 'right');
     chalk(`served ${SH.log.filter(l => l.score > 0).length} of ${SH.plan.length} · takings ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · streak ×${SH.streak}` : ''}`, 50, 104, 26, '#9fd8c4');
-    SH.goals.forEach((g, i) => chalk(`${g.done ? '✓' : '○'} ${g.t} (${Math.min(g.n, g.need)}/${g.need}) +£${g.bonus}`, 50, 140 + i * 30, 24, g.done ? '#5bd17a' : '#e6d7a8'));
+    SH.goals.forEach((g, i) => chalk(`${g.done ? '✓' : '○'} ${g.t} (${Math.min(g.n, g.need)}/${g.need}) +${money(g.bonus * .5)}`, 50, 140 + i * 30, 24, g.done ? '#5bd17a' : '#e6d7a8'));
     SH.queue.forEach((c, i) => { const y = 230 + i * 112;
       chalk(`${i === 0 ? '▶ ' : ''}${c.name} (${c.kind.k})`, 60, y, 32, i === 0 ? '#f2efe6' : '#bdbab0');
       const txt = c.req.type === 'vague' ? c.req.clues.slice(0, c.req.shown).join(' ') : c.req.short;
@@ -731,13 +775,15 @@ function drawBoard() {
   }
   A.chalkTex.needsUpdate = true;
 }
-function clockOf() { if (!SH) return ''; const d = SH.def, k = Math.min(1, SH.el / (SH.plan.length * 40)), m = Math.round((d.from + (d.to - d.from) * k) * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+const leftOf = () => SH ? Math.max(0, SH.limit - SH.el) : 0, mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function clockOf() { if (!SH) return ''; const d = SH.def, k = Math.min(1, SH.el / SH.limit), m = Math.round((d.from + (d.to - d.from) * k) * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 
 /* ---------------------------------------------------------------
    SPEECH BUBBLES (with tappable options), HUD, VR WRIST TICKET, PANEL
    --------------------------------------------------------------- */
 function wrapLines(x, t, w) { const out = []; let ln = ''; for (const wd of String(t).split(/\s+/)) { const tt = ln ? ln + ' ' + wd : wd; if (x.measureText(tt).width > w && ln) { out.push(ln); ln = wd } else ln = tt } out.push(ln); return out }
 function optionsFor(c) {
+  if (c.npc) return c.npcNear ? npcOptions(c) : [];
   if (!SH || c.slot !== 0) return [];
   if (c.state === 'upsell') return [['That’s all, cheers', () => { talk(c, 'Cheers! See you next time.', 2); c.state = 'paid'; setTimeout(() => leave(c), 1500) }]];
   if (c.state !== 'wait') return [];
@@ -774,13 +820,13 @@ function hud() {
   if (!hudEl) return; const c = front();
   if (!SH) { hudEl.hidden = true; return } hudEl.hidden = false;
   const served = SH.log.filter(l => l.score > 0).length;
-  hudEl.innerHTML = `<b>${clockOf()}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
+  hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${SH.closing ? '#ff5a63' : leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
     (c ? `<br><span><b>${A.esc(c.name)}${c.era ? ' (' + c.era + ')' : ''}:</b> ${A.esc(c.state === 'upsell' ? 'Anything else you’d recommend?' : reqText(c))}</span>` : SH.next < 5 && SH.spawned < SH.plan.length && SH.queue.length < SH.cap ? '<br><span>👀 Someone’s heading for the door…</span>' : '<br><span>Waiting for customers…</span>');
 }
 function drawTicket() {
-  if (!ticket) return; const c = front(), k = SH ? (c ? c.name + c.req.short + (c.req.shown || 0) + c.state + Math.round(c.p * 10) : 'wait') + clockOf() + SH.goals.map(g => g.n).join() : '';
+  if (!ticket) return; const c = front(), k = SH ? (c ? c.name + c.req.short + (c.req.shown || 0) + c.state + Math.round(c.p * 10) : 'wait') + clockOf() + Math.floor(leftOf()) + SH.goals.map(g => g.n).join() : '';
   ticket.visible = !!SH; if (!SH || k === ticketKey) return; ticketKey = k; const x = ticketC.getContext('2d');
-  x.fillStyle = '#fff6e0'; x.fillRect(0, 0, 512, 360); x.fillStyle = '#d0141b'; x.fillRect(0, 0, 512, 46); x.fillStyle = '#fff'; x.font = '800 26px Archivo,sans-serif'; x.fillText(`ORDER · ${clockOf()}`, 16, 32);
+  x.fillStyle = '#fff6e0'; x.fillRect(0, 0, 512, 360); x.fillStyle = '#d0141b'; x.fillRect(0, 0, 512, 46); x.fillStyle = '#fff'; x.font = '800 26px Archivo,sans-serif'; x.fillText(`ORDER · ${clockOf()}`, 16, 32); x.textAlign = 'right'; x.fillText(SH.closing ? 'CLOSING' : `⏱ ${mmss(leftOf())}`, 496, 32); x.textAlign = 'left';
   x.fillStyle = '#170707'; if (!c) { x.font = '30px "Archivo Black",sans-serif'; x.fillText('No one waiting', 16, 110) }
   else { x.font = '800 24px Archivo,sans-serif'; x.fillText(c.name, 16, 78); x.font = '25px "Archivo Black",sans-serif'; wrapLines(x, c.state === 'upsell' ? 'Wants another recommendation like the last one' : reqText(c), 480).slice(0, 6).forEach((l, i) => x.fillText(l, 16, 110 + i * 30)) }
   x.font = '700 19px Archivo,sans-serif'; SH.goals.forEach((g, i) => { x.fillStyle = g.done ? '#2e9d4f' : '#6b5a3a'; x.fillText(`${g.done ? '✓' : '○'} ${g.t}`, 16, 316 + i * 22, 480) });
@@ -818,6 +864,7 @@ export function renderPanel() {
   <li>Spend big on <b>shop upgrades</b> (board by the counter): Auto DJ, bargain bin, listening booth, coffee machine, window neon and a backroom annex. Serve more customers to raise the shop's reputation.</li>
   <li>New jobs: dust off dusty returns (rub with your other hand in VR), re-file misfiled records in The Stacks (red tabs), stamp sleeves before handing them over, and price-tag records as bargain, collector's press or staff favourite. Queue up to 3 records next to the turntable and they crossfade one into the next.</li>
   <li>When a customer hears the right record playing, you can <b>sell what's playing</b> straight off the deck. Low-play records are your last copy: double commission, then they sell out, so customers have to <b>order it in</b> and come back.</li>
+  <li>Every shift has a <b>countdown</b> (top of the screen, the chalkboard and your wrist ticket). At closing time the door locks: serve whoever's left and the shift ends.</li>
   <li>Waiting? Ring the <b>bell</b> on the counter to call the next customer. Watch out for coach parties.</li>
   <li>Earn XP to climb the ranks: each rank adds a perk.</li>
   <li>Two daily goals per shift pay a bonus. Records you <b>own</b> play in full; anything else gets a 30-second listening-post preview.</li></ul>`;
@@ -832,20 +879,23 @@ function tick(dt) {
   dt *= speed;
   if (SH && !SH.ended) {
     SH.el += dt; SH.next -= dt;
+    if (!SH.warned60 && SH.limit - SH.el < 60) { SH.warned60 = true; snd('ding', { vol: .6 }); A.toast('One minute until closing time!') }
+    if (!SH.closing && SH.el >= SH.limit) { SH.closing = true; snd('bell', { vol: .7 }); A.toast(SH.queue.length ? 'Closing time! The door’s locked: serve whoever’s still here.' : 'Closing time!'); SH.rushAt = 1e9 }
     if (!SH.queue.length && SH.spawned < SH.plan.length) { SH.idleT = (SH.idleT || 0) + dt; if (SH.idleT > 7 && SH.next > 7) SH.next = 3 + Math.random() * 4 } else SH.idleT = 0; // no dead air with an empty shop
     // spawn the next planned customer once their avatar is ready (or we've waited 8s)
     if (SH.el > SH.rushAt) { SH.rushAt = 1e9; SH.cap = Math.min(5, SH.def.queue + 2); for (let k = 0; k < 3; k++) { const kind = pick(KINDS); SH.plan.splice(SH.spawned + k, 0, { kind, look: newLook(kind), rush: true }) } SH.next = 0; snd('cheer', { at: new THREE.Vector3(0, 1.5, -.5), vol: .6 }); A.toast('Coach party! Three quick customers, double tips. Go go go!') }
-    if (SH.spawned < SH.plan.length && SH.queue.length < SH.cap && SH.next <= 0) { const p = SH.plan[SH.spawned];
+    if (!SH.closing && SH.spawned < SH.plan.length && SH.queue.length < SH.cap && SH.next <= 0) { const p = SH.plan[SH.spawned];
       if (avReady(p.look.av) || SH.waited > 8) { spawn(p); SH.next = p.rush ? 2 : nextGap(); SH.waited = 0; SH.arriving = null } else { SH.waited += dt; if (p.look.av) fetchAvatar(p.look.av).catch(() => { SH && (SH.waited = 99) }) } }
     SH.extras.forEach(e => { if (!e.done && SH.el > e.at && (avReady(e.look.av) || SH.el > e.at + 8)) { e.done = true; spawnExtra(e) } });
-    if (SH.spawned >= SH.plan.length && !SH.queue.length) endShift(false);
+    if ((SH.spawned >= SH.plan.length || SH.closing) && !SH.queue.length) endShift(false);
     const np = A.playing;
     SH.queue.forEach(c => { if (c.state !== 'wait' && c.state !== 'upsell') return;
       if (c.state === 'upsell') { c.upT -= dt; if (c.upT <= 0) { talk(c, 'No worries, cheers!', 2); c.state = 'paid'; setTimeout(() => leave(c), 1200) } return }
       // shop music mood
-      const ea = np && eraOf(np.al), liked = np && ((c.req.g && (gOf(np.al) === c.req.g || (c.req.answer && sameArtist(np.al.a, c.req.answer.a)))) || (c.era && ea === c.era));
+      const ea = np && eraOf(np.al), liked0 = np && ((c.req.g && (gOf(np.al) === c.req.g || (c.req.answer && sameArtist(np.al.a, c.req.answer.a)))) || (c.era && ea === c.era));
+      const liked = liked0; c.vibe = liked ? 1 : 0;
       const hated = np && !liked && ((c.hates && gOf(np.al) === c.hates) || (c.era && ea && ea !== c.era));
-      if (hated && !c.grumbled) { c.grumbled = true; talk(c, c.era ? `Turn that off! ${ea} was a terrible year. ${c.era} forever!` : `Ugh, ${c.hates}. Turn it off!`, 2.8); floatText(c, '😤', '#ff5a63') } if (!hated) c.grumbled = false;
+      if (hated && !c.grumbled) { c.grumbled = true; talk(c, c.era ? `Turn that off! ${ea} was a terrible year. ${c.era} forever!` : `Ugh, ${c.hates}. Turn it off!`, 2.8); floatText(c, '😤', '#ff5a63') } if (!hated) c.grumbled = false; if (hated) c.vibe = -1;
       if (np && c.slot === 0 && c.state === 'wait' && c.hookChecked !== np.al && !['sell', 'mixtape', 'collect', 'mystery'].includes(c.req.type)) { c.hookChecked = np.al; const [hs] = c.req.accept(np.al);
         if (hs >= .75) { c.hooked = np.al; talk(c, pick(['Ooh, what’s this playing? That’s exactly what I’m after!', 'Wait, this record! Can I buy this one?', 'This is it! Is the one on the turntable for sale?']), 3.2); floatText(c, '♪ Hooked!', '#5bd17a'); drawBubble(c); A.ui() } }
       if (liked && !c.mood && (c.slot === 0 || has('spk1'))) { c.mood = true; floatText(c, '♪ loving this', '#9fd8c4'); talk(c, pick(['Ooh, I love this one!', 'Great choice of music, by the way.', 'Is this what’s playing? Brilliant.']), 2.6) }
@@ -862,7 +912,7 @@ function tick(dt) {
   }
   extrasTick(dt);
   for (let i = RETURNS.length - 1; i >= 0; i--) { const m = RETURNS[i]; if (!m.visible) { RETURNS.splice(i, 1); A.scene.remove(m); [A.pickables, A.EXT.slots].forEach(L => { const k = L.indexOf(m); if (k >= 0) L.splice(k, 1) });
-    C.tidied++; addCash(.5); goalHit('tidy'); addXP(1); snd('coin', { vol: .4 }); A.toast('Tidied a return: +£0.50. Put it back on its shelf.') } }
+    C.tidied++; addCash(.2); goalHit('tidy'); addXP(1); snd('coin', { vol: .4 }); A.toast('Tidied a return: +£0.20. Put it back on its shelf.') } }
   if (!SH && mark) mark.visible = false;
   for (let b = BURSTS.length - 1; b >= 0; b--) { const B = BURSTS[b]; B.t += dt; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
     B.parts.forEach((p, i) => { p.v.y -= 4.5 * dt; p.v.multiplyScalar(.985); p.p.addScaledVector(p.v, dt); if (p.p.y < .01) { p.p.y = .01; p.v.set(0, 0, 0) } p.r += p.s * dt; q.setFromEuler(e.set(p.r, p.r * .7, 0)); m4.compose(p.p, q, one); B.m.setMatrixAt(i, m4) });
@@ -879,10 +929,12 @@ function tick(dt) {
       c.legL.rotation.x = c.legR.rotation.x = c.armL.rotation.x = c.armR.rotation.x = 0;
       if (c.state === 'walkin') { c.state = 'wait'; drawBubble(c); A.ui(); if (c.slot === 0) { talk(c, pick(['Hiya!', 'Alright?', 'Morning!', 'Hey there.']) + ' ' + reqText(c), 5); if (c.req.type === 'hum') setTimeout(() => hum(c), 1800) } }
       if (c.state === 'leaving') { if (c.thief && !c.caught && SH) { SH.stolen += 8; addCash(-Math.min(8, C.cash)); A.toast('Someone walked out with a record! £8 off your takings.'); snd('no', { vol: .5 }) } A.scene.remove(c.g); disposeAvatar(c); people.splice(i, 1); continue }
-      if (c.state === 'browse') { c.browseT -= dt; const look = Math.sin(performance.now() / (c.thief ? 300 : 900) + i) * (c.thief ? .8 : .3); if (c.av) poseAvatar(c, 0, look); else c.head.rotation.y = look;
-        if (c.browseT <= 0) { if (!c.thief) { if (has('bargain') && SH) { addCash(3); SH.comm += 3; snd('till', { at: TILLP(), vol: .5 }); talk(c, 'Grabbed one from the bargain bin! +£3', 2) } else talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); if (Math.random() < .5) addReturn() } c.state = 'leaving'; c.path = exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
+      const lvl = onAir() ? (c.npc ? c.npc.vibe : c.state === 'wait' || c.state === 'upsell' ? (c.vibe === -1 ? -1 : c.vibe === 1 || c.dancer ? 2 : 1) : c.dancer ? 2 : 1) : 0;
+      if (c.state === 'browse') { c.browseT -= dt; const look = Math.sin(performance.now() / (c.thief ? 300 : 900) + i) * (c.thief ? .8 : .3); if (lvl) groove(c, lvl, performance.now() / 1000, i); else { if (c.av) { poseAvatar(c, 0, look); c.av.wrap.position.y = 0; c.av.wrap.rotation.y = 0 } else c.head.rotation.y = look }
+        if (c.browseT <= 0) { if (!c.thief) { if (has('bargain') && SH) { addCash(1.5); SH.comm += 1.5; snd('till', { at: TILLP(), vol: .5 }); talk(c, 'Grabbed one from the bargain bin! +£1.50', 2) } else talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); if (Math.random() < .5) addReturn() } c.state = 'leaving'; c.path = exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
       else { const want = Math.atan2(camP.x - c.g.position.x, camP.z - c.g.position.z); let df = want - c.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); c.g.rotation.y += df * Math.min(1, dt * 3);
-        if (c.av && c.walk) { poseAvatar(c, 0); c.walk = 0 } c.head.position.y = c.look.h * .87 + Math.sin(performance.now() / 600 + i) * .004 }
+        if (c.av && c.walk) { poseAvatar(c, 0); c.walk = 0 } c.head.position.y = c.look.h * .87 + Math.sin(performance.now() / 600 + i) * .004;
+        if (lvl) { groove(c, lvl, performance.now() / 1000, i); c.grooving = true } else if (c.grooving) { c.grooving = false; groove(c, 0, 0, i); if (c.av) poseAvatar(c, 0) } }
     }
     c.bubble.lookAt(camP);
   }
@@ -933,7 +985,7 @@ export function init(api) {
   A.EXT.block.push([-2.9, -1.7, -.55, 0]); drawPicks();
   // shop upgrades board on the left wall by the counter
   const uc = document.createElement('canvas'); uc.width = 1024; uc.height = 768; const ut = new THREE.CanvasTexture(uc); ut.colorSpace = THREE.SRGBColorSpace; upsBoard = { c: uc, t: ut };
-  const ub = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .825), new THREE.MeshBasicMaterial({ map: ut })); ub.position.set(-5.975, 1.65, -1.05); ub.rotation.y = Math.PI / 2; ub.userData = { type: 'upgrades' }; A.scene.add(ub); A.pickables.push(ub);
+  const ub = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .825), new THREE.MeshBasicMaterial({ map: ut })); ub.position.set(-5.95, 1.65, -1.05); ub.rotation.y = Math.PI / 2; ub.userData = { type: 'upgrades' }; A.scene.add(ub); A.pickables.push(ub);
   A.box(.03, .88, 1.16, A.M.woodDark, -5.99, 1.65, -1.05); drawUps(); buildUpgradeProps();
   // VR wrist ticket, beside the left hand's guide so they don't overlap
   ticketC = document.createElement('canvas'); ticketC.width = 512; ticketC.height = 360; const tt = new THREE.CanvasTexture(ticketC); tt.colorSpace = THREE.SRGBColorSpace;
@@ -942,7 +994,7 @@ export function init(api) {
   const E = A.EXT;
   E.board = drawBoard;
   E.canPlay = own; E.price = al => money(priceOf(al)); E.onShift = () => !!SH;
-  E.pick.customer = (h, hit) => give(h, hit.object.userData.cust);
+  E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
   E.pick.bubble = (h, hit) => { const c = hit.object.userData.cust; if (!hit.uv || !c) return; const px = hit.uv.x * 640, py = (1 - hit.uv.y) * 400, r = (c.bRows || []).find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (r) { snd('blip', { obj: c.g, y: c.look.h + .3, vol: .5 }); r[4]() } else give(h, c) };
   E.pick.staffbox = h => buy(h);
   E.pick.counterbell = () => ringBell();
@@ -971,6 +1023,7 @@ export function init(api) {
       optionsFor(c).forEach(([t, f]) => acts.push([t, '', f]));
     }
     if (SH && area !== 'home') { if (!c && SH.spawned < SH.plan.length) acts.unshift(['🔔 Next customer', 'y', ringBell]); acts.push(['Shop shuffle', '', () => A.shopShuffle()]) }
+    if (!SH) NPCS.filter(c => c.npcNear).forEach(c => { acts.push([`💬 ${c.name}: ${c.npc.spec === 'gem' ? 'hidden gem' : c.npc.spec === 'rec' ? 'recommend' : 'old flame'}`, '', () => npcSay(c, c.npc.spec)], [`💬 ${c.name}: deep cut`, '', () => npcSay(c, 'deep')]); if (c.npc.last) acts.push([`📍 Show me (${c.name})`, 'y', () => A.pointAt(c.npc.last, false)]) });
     if (held && DUSTY.has(held.al.key)) acts.unshift(['🧽 Wipe off the dust', 'y', () => cleanHeld(A.screenHand)]);
     if (held && area === 'shop' && held.kind === 'sleeve' && SH && !STAMPED.has(held.al.key)) acts.push(['🔖 Stamp it', '', () => stampHeld(A.screenHand)]);
     if (held && area === 'shop') acts.push([`🏷 ${C.tags[held.al.key] ? TAGN[C.tags[held.al.key]] : 'Price tag'}`, '', () => tagHeld(A.screenHand)]);
@@ -983,5 +1036,5 @@ export function init(api) {
   renderPanel(); drawBoard();
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }
