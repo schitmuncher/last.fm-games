@@ -61,11 +61,11 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <script src="agg.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 29 · your own CSV</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 30 · playlists + faster genres</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v29</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v30</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
@@ -111,6 +111,9 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
     <div class="row"><select id="spdev" style="flex:1 1 200px;width:auto"></select><button class="b" id="sprf">Refresh</button></div>
     <p class="hint">“The turntable” plays in this browser. Pick your phone, speaker or computer to keep listening in the background. If a device is missing, open Spotify on it first.</p>
   </div>
+  <h3>Your playlists</h3>
+  <p class="hint" id="plst"></p>
+  <div class="row"><button class="b" id="plsync">Sync playlists now</button></div>
   <p class="hint">Needs Spotify Premium. While the app is in Spotify's Development Mode, only accounts added under User Management in the Spotify dashboard (up to five) can connect. Everyone else still gets the preview and a link to Spotify.</p>
   <h2 style="margin-top:18px">YouTube</h2>
   <p class="hint" id="ytst"></p>

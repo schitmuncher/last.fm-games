@@ -54,6 +54,25 @@ const BUCKETS=[
 ];
 function bucketOf(tags){for(const t of tags){const tl=t.toLowerCase();for(const [b,kw] of BUCKETS)if(kw.some(k=>tl.includes(k)))return b}return tags.length?'Everything else':null}
 const GKEY='ss-genres-v1';let GEN=LS.get(GKEY,{}),mbDead=false,gDone=0,gTotal=0;
+/* ---------- your Spotify playlists: synced once a day; they get a rack, and their names hint at genres ---------- */
+let PL=LS.get('ss-sp-pl',null),PLGEN={},plSyncing=false;
+function plGenres(){PLGEN={};if(!PL)return;const votes={};PL.lists.forEach(l=>{const b=bucketOf([l.name]);if(!b||b==='Everything else')return;l.tracks.forEach(([a])=>{(votes[a]=votes[a]||{})[b]=(votes[a][b]||0)+1})});
+  for(const a in votes)PLGEN[a]=Object.entries(votes[a]).sort((p,q)=>q[1]-p[1])[0][0]}
+plGenres();
+async function syncPlaylists(force){
+  if(plSyncing||!SP.connected())return;if(!force&&PL&&Date.now()-PL.at<864e5)return;plSyncing=true;
+  try{const me=await SP.me().catch(()=>null),all=await SP.playlists(),mine=all.filter(p=>p.n>0&&(!me||p.owner===me.id||p.collab)).slice(0,16),lists=[];
+    for(const p of mine){try{const tr=await SP.playlistTracks(p.id,300);if(tr.length)lists.push({id:p.id,name:p.name,uri:p.uri,n:p.n,tracks:tr})}catch(e){}await sleep(250)}
+    PL={at:Date.now(),lists};LS.set('ss-sp-pl',PL);plGenres();relayout();try{plStatus()}catch(e){}if(force)toast(`Synced ${lists.length} playlist${lists.length===1?'':'s'} from Spotify`)}
+  catch(e){if(force)toast(e.message)}finally{plSyncing=false}
+}
+/* a playlist's records: albums from your library where they match, otherwise a guest record for that album */
+const NK=new Map();let NKn=0;
+function plAlbums(l){if(NKn!==ALL.length){NK.clear();ALL.forEach(al=>{if(!al.single)NK.set(norm(al.a)+'|'+norm(al.t),al)});NKn=ALL.length}
+  const seen=new Map();l.tracks.forEach(([a,al,t,uri,img])=>{if(!a||!al)return;const k=norm(a)+'|'+norm(window.Agg?Agg.cleanAl(al):al);let e=seen.get(k);
+    if(!e){let rec=NK.get(k);if(!rec){const key='pl\u0001'+a+'\u0001'+al;rec=byKey.get(key);if(!rec){rec={i:-1,a,t:al,n:0,mb:'',songs:[],key,guest:true};byKey.set(key,rec)}}e={rec,c:0};seen.set(k,e)}
+    e.c++;if(e.rec.guest&&t&&!e.rec.songs.some(x=>x[0]===t))e.rec.songs.push([t,0])});
+  return [...seen.values()].sort((p,q)=>q.c-p.c).slice(0,PER).map(e=>e.rec)}
 async function mbTags(a){
   const r=await fetch(`https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent('artist:"'+a.replace(/"/g,'')+'"')}&limit=3&fmt=json`);
   if(r.status===503){await sleep(2000);return mbTags(a)}
@@ -65,18 +84,31 @@ async function itGenre(a){
   try{const r=await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(a)}&entity=musicArtist&limit=3`);if(!r.ok)return null;
     const j=await r.json(),hit=(j.results||[]).find(x=>norm(x.artistName||'')===norm(a))||(j.results||[])[0];return hit&&hit.primaryGenreName?[hit.primaryGenreName]:[]}catch(e){return null}
 }
-async function sortGenres(){
-  const now=Date.now(),arts=[...new Set(ALB.map(a=>a.a))].filter(a=>!(a in GEN)||(GEN[a]==='?'&&now-(GEN['?'+a]||0)>7*864e5));gTotal=arts.length;gDone=0;let fails=0;
-  for(const a of arts){
-    let tags=[];
-    if(!mbDead){try{tags=await mbTags(a)}catch(e){mbDead=true}}
-    if(!tags.length){const it=await itGenre(a);await sleep(2600);if(it===null){if(++fails>=3&&mbDead){gTotal=0;status();relayout();return}gDone++;continue}tags=it}else await sleep(1100);
-    fails=0;const b=bucketOf(tags);GEN[a]=b||'?';if(!b)GEN['?'+a]=Date.now();LS.set(GKEY,GEN);gDone++;
-    if(gDone%6===0||gDone===gTotal)relayout();
-    status();
-  }
+/* MusicBrainz lets one search ask for many artists at once: ~12 per request, one request a second */
+async function mbBatch(names){
+  const q=names.map(a=>'artist:"'+a.replace(/["\\]/g,'')+'"').join(' OR ');
+  const r=await fetch(`https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(q)}&limit=100&fmt=json`);
+  if(r.status===503){await sleep(2500);return mbBatch(names)}
+  if(!r.ok)throw new Error('MusicBrainz '+r.status);
+  const j=await r.json(),out={};
+  for(const a of names){const na=norm(a),hits=(j.artists||[]).filter(x=>norm(x.name)===na);
+    const hit=hits.sort((p,q)=>((q.tags||[]).reduce((s,t)=>s+t.count,0))-((p.tags||[]).reduce((s,t)=>s+t.count,0)))[0];
+    out[a]=hit&&hit.tags?hit.tags.slice().sort((p,q)=>q.count-p.count).map(t=>t.name):[]}
+  return out;
 }
-const genreOf=al=>{const g=GEN[al.a];return g==='?'?'Everything else':g||null};
+async function sortGenres(){
+  const now=Date.now(),arts=[...new Set(ALB.map(a=>a.a))].filter(a=>!(a in GEN)||(GEN[a]==='?'&&now-(GEN['?'+a]||0)>7*864e5));gTotal=arts.length;gDone=0;
+  const miss=[],put=(a,tags)=>{const b=bucketOf(tags);GEN[a]=b||'?';if(!b)GEN['?'+a]=Date.now()};
+  for(let i=0;i<arts.length&&!mbDead;i+=12){const batch=arts.slice(i,i+12);let res=null;
+    try{res=await mbBatch(batch)}catch(e){mbDead=true;miss.push(...arts.slice(i));break}
+    batch.forEach(a=>{const t=res[a]||[];if(t.length&&bucketOf(t)!=='Everything else'){put(a,t);gDone++}else miss.push(a)});LS.set(GKEY,GEN);relayout();status();await sleep(1100)}
+  let fails=0;
+  for(const a of miss){const it=await itGenre(a);await sleep(2600);
+    if(it===null){if(++fails>=3){gTotal=0;status();relayout();return}gDone++;continue}fails=0;
+    if(!it.length&&PLGEN[a]){GEN[a]=PLGEN[a]}else put(a,it);LS.set(GKEY,GEN);gDone++;if(gDone%6===0||gDone===gTotal)relayout();status()}
+  gTotal=0;status();relayout();
+}
+const genreOf=al=>{const g=GEN[al.a];return g==='?'?(PLGEN[al.a]||'Everything else'):g||PLGEN[al.a]||null};
 
 /* ---------- custom shelves ---------- */
 let SHELVES=LS.get('ss-shelves',[{name:'My picks',keys:[]}]);
@@ -599,12 +631,13 @@ function drawSign(r){
   x.fillStyle='#9c1419';x.fillRect(0,0,1024,200);x.fillStyle='#730b0f';x.fillRect(0,182,1024,18);
   x.strokeStyle='rgba(255,210,63,.35)';x.lineWidth=4;x.strokeRect(8,8,1008,184);
   x.fillStyle='#fff6f2';x.textBaseline='middle';x.font='68px "Archivo Black",sans-serif';x.textAlign='center';x.fillText(r.name,512,80,860);
-  x.font='800 34px Archivo,sans-serif';x.fillStyle='#ffd23f';x.fillText(`${r.sub?r.sub+' · ':''}${r.list.length} records${pages>1?` · page ${r.page+1} of ${pages}`:''}`,512,146,860);
+  x.font='800 34px Archivo,sans-serif';x.fillStyle='#ffd23f';x.fillText(`${r.sub?r.sub+' · ':''}${r.plPages&&r.plPages[r.page]?r.plPages[r.page].list.length:r.list.length} records${pages>1?` · page ${r.page+1} of ${pages}`:''}`,512,146,860);
   r.st.needsUpdate=true;r.prev.visible=r.next.visible=pages>1;
 }
 const OUT=new Set(); // album keys currently out of their racks
 function renderRack(r){
   const pages=Math.max(1,Math.ceil(r.list.length/PER));r.page=Math.min(r.page,pages-1);
+  if(r.plPages){const pg=r.plPages[r.page];if(pg){r.name='🟢 '+pg.name;r.sub="your Spotify playlist"}}
   r.slots.forEach((m,k)=>{const al=r.list[r.page*PER+k];m.userData.album=al||null;m.visible=!!al&&!OUT.has(al.key);if(al){m.material[4].map=tex(al);m.material[4].needsUpdate=true;wantCover(al)}setFrame(m,al)});
   drawSign(r);
 }
@@ -613,6 +646,8 @@ function relayout(){
   SHELVES.slice(0,2).filter(s=>s.keys.length).forEach(s=>lists.push({name:s.name,sub:'your shelf',list:s.keys.map(k=>byKey.get(k)).filter(Boolean)}));
   lists.push({name:'Your top 18',sub:'staff picks',list:ALB.slice(0,18)});
   lists.push({name:'Recently played',sub:recentSub(),list:recentList()});
+  if(PL&&PL.lists.length){const pages=PL.lists.map(l=>({name:l.name,list:plAlbums(l)})).filter(p=>p.list.length),flat=[];pages.forEach(p=>{flat.push(...p.list);while(flat.length%PER)flat.push(null)});
+    if(pages.length)lists.push({name:'Your playlists',sub:'from Spotify',list:flat,plPages:pages})}
   const g=new Map(),unk=[];ALB.forEach(al=>{const b=genreOf(al);if(!b)unk.push(al);else{if(!g.has(b))g.set(b,[]);g.get(b).push(al)}});
   let gl=[...g].sort((a,b)=>(a[0]==='Everything else')-(b[0]==='Everything else')||b[1].length-a[1].length);
   const maxY=Math.max(...Object.keys(D.years).map(Number));
@@ -628,7 +663,7 @@ function relayout(){
   if(old.length)lists.push({name:'Old flames',sub:'artists you loved years ago',list:old});
   if(unk.length){const left=Math.max(1,racks.length-lists.length),sorted=unk.slice().sort((a,b)=>a.a.localeCompare(b.a)),per=Math.ceil(sorted.length/left);
     for(let i=0;i<left&&i*per<sorted.length;i++){const ch=sorted.slice(i*per,(i+1)*per);lists.push({name:`New in: ${ch[0].a[0].toUpperCase()}–${ch[ch.length-1].a[0].toUpperCase()}`,sub:'still sorting',list:ch})}}
-  racks.forEach((r,i)=>{const L=lists[i]||{name:'Coming soon',sub:'',list:[]};const same=r.name===L.name;r.name=L.name;r.sub=L.sub;r.list=L.list;if(!same)r.page=0;renderRack(r)});
+  racks.forEach((r,i)=>{const L=lists[i]||{name:'Coming soon',sub:'',list:[]};const same=(r.plPages?'Your playlists':r.name)===L.name;r.name=L.name;r.sub=L.sub;r.list=L.list;r.plPages=L.plPages||null;if(!same)r.page=0;renderRack(r)});
 }
 /* =========================================================
    LISTENING ROOM: turntable, speakers, sofa
@@ -1627,8 +1662,10 @@ $('libfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('libst'
     const lib=Agg.readFile(f,txt);await Agg.lib.save(lib);$('libst').textContent=`Loaded ${fmt(lib.D.total)} scrobbles for ${lib.D.user}. Restocking the shop…`;setTimeout(()=>location.reload(),600)}
   catch(err){$('libst').textContent='Couldn’t read that file: '+err.message+' It needs artist, album and track columns (and ideally a date).'}};
 $('libreset').onclick=async()=>{await Agg.lib.clear();location.reload()};
-function ytStatus(){const k=YT.enabled();$('ytst').textContent=k?'YouTube is set up: owned records and DJ nights can play full songs and music videos.':'Add your own YouTube API key to find songs on YouTube (a playlist link works without one).';
+function plStatus(){const el=$('plst');if(!el)return;el.textContent=!SP.connected()?'Connect Spotify and your own playlists turn up on a rack in the shop (and help sort genres).':PL?`${PL.lists.length} playlist${PL.lists.length===1?'':'s'} on the “Your playlists” rack · synced ${new Date(PL.at).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'})}`:'Your playlists will appear on a rack in the shop after the first sync.'}
+function ytStatus(){plStatus();const k=YT.enabled();$('ytst').textContent=k?'YouTube is set up: owned records and DJ nights can play full songs and music videos.':'Add your own YouTube API key to find songs on YouTube (a playlist link works without one).';
   $('ytkey').value=YT.key()?'••••••••'+YT.key().slice(-4):'';$('ytpl').value=YT.playlistUrl();$('ssrc').value=LS.get('ss-src','auto');$('ytwall').checked=YT.wantWall()}
+$('plsync').onclick=()=>{if(!SP.connected())return toast('Connect Spotify first');toast('Syncing your playlists…');syncPlaylists(true)};
 $('ytsave').onclick=()=>{const v=$('ytkey').value.trim();if(v&&!v.startsWith('••'))YT.setKey(v);const pl=$('ytpl').value.trim();if(pl&&!YT.listId(pl))return toast('That doesn’t look like a YouTube playlist link (it needs “list=” in it).');YT.setPlaylist(pl);spStatus();toast(YT.enabled()?'YouTube saved.':'Saved.')};
 $('ytclear').onclick=()=>{YT.setKey('');spStatus();toast('YouTube key removed from this device.')};
 $('ssrc').onchange=e=>{LS.set('ss-src',e.target.value);toast(e.target.value==='youtube'?'Full songs from YouTube':e.target.value==='spotify'?'Full songs from Spotify':'Full songs from whichever is set up')};
@@ -1720,7 +1757,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   if(CAT&&CAT.albums){ALL=CAT.albums.map((a,i)=>({i,a:a[0],t:a[1],n:a[2],mb:a[3]||'',songs:a[4]||[],key:a[0]+'\u0001'+a[1]}));
     CAT.singles.forEach((s2,i)=>ALL.push({i,a:s2[0],t:s2[1],n:s2[2],mb:'',songs:[[s2[1],s2[2]]],single:true,key:s2[0]+'\u0001single\u0001'+s2[1]}))}
   else ALL=D.albs.map((a,i)=>({i,a:a[0],t:a[1],n:a[2],mb:a[3]||'',songs:(D.deep[a[0]]||[]).slice(0,8),key:a[0]+'\u0001'+a[1]}));
-  ALL.forEach(al=>byKey.set(al.key,al));ALB=ALL.filter(a=>!a.single).slice(0,300);
+  ALL.forEach(al=>byKey.set(al.key,al));ALB=ALL.filter(a=>!a.single).slice(0,300);if(PL)PL.lists.forEach(l=>plAlbums(l));
   SEARCH=[];ALL.forEach(al=>{if(al.single)return;SEARCH.push({s:norm(al.t+' '+al.a),al});(al.songs||[]).forEach(([t,n])=>SEARCH.push({s:norm(t+' '+al.a),al,song:t,n}))});
   ALL.filter(a=>a.single).forEach(al=>SEARCH.push({s:norm(al.t+' '+al.a),al,song:al.t,n:al.n}));
   const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
@@ -1742,6 +1779,6 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   crates.forEach(c=>{if(c.f>=0)renderCrate(c)});status();
   setTimeout(collectCovers,4000);
   if(SP.enabled()){const m=await SP.handleRedirect().catch(e=>e.message);if(m==='ok'){toast('Spotify connected');openPanel('pspotify')}else if(m)toast(m);
-    if(SP.connected()){if(!LS.get('ss-sp-dev',null))LS.set('ss-sp-dev','');SP.initPlayer({ready:()=>{if(LS.get('ss-sp-dev','')==='')LS.set('ss-sp-dev','turntable');spStatus()},error:()=>spStatus(),change:()=>spStatus(),state:onSpState})}
+    if(SP.connected()){setTimeout(()=>syncPlaylists(false),6000);if(!LS.get('ss-sp-dev',null))LS.set('ss-sp-dev','');SP.initPlayer({ready:()=>{if(LS.get('ss-sp-dev','')==='')LS.set('ss-sp-dev','turntable');spStatus()},error:()=>spStatus(),change:()=>spStatus(),state:onSpState})}
     spStatus()}else $('bsp').hidden=true;
 })();

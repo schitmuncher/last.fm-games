@@ -172,6 +172,11 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Spotify playlists and faster genres (v30)
+- **Your playlists in the shop:** with Spotify connected, the playlists you own (or collaborate on) sync once a day, or on demand from Music → Sync playlists now. They share one “Your playlists” rack: its arrows flip from playlist to playlist. Albums you've scrobbled are your own records; anything else turns up as a guest record you can play.
+- **Genres, faster:** MusicBrainz is asked about 12 artists per request instead of one, so a new library's genre racks fill in under a minute. iTunes still fills any gaps, and playlist names (“Indie bangers”, “Sunday jazz”) hint at genres for artists nobody else could place.
+- Updated for Spotify's 2026 Development Mode changes: playlist songs are read from the new address, and track details are fetched one at a time.
+
 ### Your own last.fm CSV (v29)
 - Load a CSV on the quiz page (Who's playing) or straight from the record shop (How it works → Your scrobbles → Load a last.fm CSV). Everything uses it: the quiz, the shop's racks and Stacks, customers' requests, DJ nights and your own nights, the arcade and home.
 - It's kept on the device (IndexedDB), so it's still loaded next time, and big histories fit. Tested with a 450,000-scrobble file. "Back to the built-in library" or Reset undoes it.

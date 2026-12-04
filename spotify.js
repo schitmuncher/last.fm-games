@@ -124,7 +124,14 @@ export async function pause(){try{await api('/me/player/pause',{method:'PUT'})}c
 export async function skip(dir){try{await api('/me/player/'+(dir>0?'next':'previous'),{method:'POST'});return true}catch(e){return false}}
 
 /* DJ nights: your playlists, and playing one on whatever device is active (shuffled) */
-export async function playlists(){const j=await api('/me/playlists?limit=50');return ((j&&j.items)||[]).filter(Boolean).map(p=>({id:p.id,name:p.name,uri:p.uri,n:p.tracks?p.tracks.total:0}))}
+export async function playlists(){const j=await api('/me/playlists?limit=50');return ((j&&j.items)||[]).filter(Boolean).map(p=>({id:p.id,name:p.name,uri:p.uri,n:((p.items||p.tracks)||{}).total||0,owner:p.owner&&p.owner.id,collab:!!p.collaborative,img:p.images&&p.images[0]&&p.images[0].url}))}
+export async function me(){return api('/me')}
+/* the songs in one of your playlists (only ones you own or collaborate on can be read): [[artist, album, track, uri]] */
+export async function playlistTracks(id,max=300){const out=[];let path=`/playlists/${id}/items?limit=50&additional_types=track`,old=false;
+  while(path&&out.length<max){let j;try{j=await api(path)}catch(e){if(!old&&(e.status===404||e.status===400)){old=true;path=`/playlists/${id}/tracks?limit=50`;continue}throw e}
+    ((j&&j.items)||[]).forEach(it=>{const t=it&&(it.item||it.track);if(!t||t.type==='episode'||!t.artists)return;out.push([t.artists[0]&&t.artists[0].name||'',t.album&&t.album.name||'',t.name||'',t.uri||'',t.album&&t.album.images&&t.album.images[1]&&t.album.images[1].url||''])});
+    path=j&&j.next?j.next.replace('https://api.spotify.com/v1',''):null}
+  return out.slice(0,max)}
 export async function playContext({uri,device,shuffle=true}){let dev=device==='turntable'?sdkDevice:device,list=null;
   if(!dev){list=await devices();const act=list.find(d=>d.is_active)||list[0];if(sdkDevice&&!act)dev=sdkDevice;else dev=act&&act.id}
   if(!dev)throw new Error('No Spotify device is active. Open Spotify on your phone or speaker, or pick a device.');
@@ -136,8 +143,9 @@ async function pickDev(device){let dev=device==='turntable'?sdkDevice:device;if(
   if(!dev)throw new Error('No Spotify device is active. Open Spotify on your phone or speaker, or pick a device.');return dev}
 export async function playUris(uris,device){const dev=await pickDev(device);await api('/me/player/play?device_id='+encodeURIComponent(dev),{method:'PUT',body:JSON.stringify({uris})});
   try{await api('/me/player/shuffle?state=false&device_id='+encodeURIComponent(dev),{method:'PUT'})}catch(e){}return dev}
-export async function trackInfo(uris){const out={},ids=uris.map(u=>String(u).split(':').pop());
-  for(let i=0;i<ids.length;i+=50){const j=await api('/tracks?ids='+ids.slice(i,i+50).join(','));((j&&j.tracks)||[]).forEach(t=>{if(t)out[t.uri]={dur:t.duration_ms/1000,name:t.name}})}return out}
+const TINFO=new Map();
+export async function trackInfo(uris){const out={}; // one at a time: Spotify no longer lets new apps fetch several tracks in one go
+  for(const u of uris){if(TINFO.has(u)){out[u]=TINFO.get(u);continue}try{const t=await api('/tracks/'+String(u).split(':').pop());if(t){const v={dur:t.duration_ms/1000,name:t.name};TINFO.set(u,v);out[u]=v}}catch(e){}}return out}
 export async function nowPlaying(){const j=await api('/me/player/currently-playing');if(!j||!j.item)return null;
   return {uri:j.item.uri,name:j.item.name,artist:j.item.artists&&j.item.artists[0]&&j.item.artists[0].name,prog:(j.progress_ms||0)/1000,dur:(j.item.duration_ms||0)/1000,playing:!!j.is_playing}}
 export async function volume(pc){try{await api('/me/player/volume?volume_percent='+Math.round(Math.max(0,Math.min(100,pc))),{method:'PUT'})}catch(e){}}
