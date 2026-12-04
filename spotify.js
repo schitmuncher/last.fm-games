@@ -149,3 +149,8 @@ export async function trackInfo(uris){const out={}; // one at a time: Spotify no
 export async function nowPlaying(){const j=await api('/me/player/currently-playing');if(!j||!j.item)return null;
   return {uri:j.item.uri,name:j.item.name,artist:j.item.artists&&j.item.artists[0]&&j.item.artists[0].name,prog:(j.progress_ms||0)/1000,dur:(j.item.duration_ms||0)/1000,playing:!!j.is_playing}}
 export async function volume(pc){try{await api('/me/player/volume?volume_percent='+Math.round(Math.max(0,Math.min(100,pc))),{method:'PUT'})}catch(e){}}
+/* an artist's genres from Spotify (often empty for newer apps, but precise when there): ['madchester', 'britpop', …] */
+const AGEN=new Map();
+export async function artistGenres(name){const k=name.toLowerCase();if(AGEN.has(k))return AGEN.get(k);
+  const j=await api('/search?type=artist&limit=5&q='+encodeURIComponent(name));const n=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const hit=((j&&j.artists&&j.artists.items)||[]).find(a=>n(a.name)===n(name));const g=hit&&hit.genres?hit.genres:[];AGEN.set(k,g);return g}

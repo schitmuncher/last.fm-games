@@ -40,24 +40,64 @@ async function loadData(){
 }
 
 /* ---------- genres: MusicBrainz tags, falling back to iTunes, cached on the device ---------- */
-const BUCKETS=[
-  ['Punk & Post-Punk',['punk','hardcore','riot grrrl','oi!','ska']],
-  ['Metal & Heavy',['metal','grindcore','sludge','doom','industrial']],
-  ['Hip-Hop',['hip hop','hip-hop','rap','grime','trap','boom bap']],
-  ['Electronic',['electronic','techno','house','ambient','downtempo','trip hop','trip-hop','idm','drum and bass','dubstep','electro','synthwave','dance','edm','breakbeat','chillout','nu jazz']],
-  ['Soul, R&B & Funk',['soul','r&b','rhythm and blues','funk','motown','disco','gospel','doo-wop','doo wop']],
-  ['Jazz & Blues',['jazz','blues','swing','bebop','crooner','big band','easy listening','vocal']],
-  ['Latin & World',['mpb','bossa','samba','latin','reggae','afrobeat','flamenco','world','brazil','tropic','cumbia','dub','gypsy','rumba','forró','fado']],
-  ['Folk & Country',['folk','country','americana','singer-songwriter','singer/songwriter','bluegrass','acoustic','anti-folk']],
-  ['Indie & Alternative',['indie','alternative','lo-fi','shoegaze','dream pop','slowcore','noise pop','emo','math rock','post-rock']],
-  ['Rock',['rock','psychedelic','garage','britpop','progressive','grunge','surf','beat','merseybeat','mod']],
-  ['Pop',['pop','new wave','soundtrack','musical','chanson','schlager']],
+/* ~40 specific genres in 11 families. Every tag an artist has is scored (whole words; the longest, most specific
+   keyword wins a tag, so "indie pop" beats "pop"), weighted by how many people used it. Tags that aren't genres are ignored. */
+const TAX=[
+ ['Punk & Hardcore','Punk & Metal',['punk','punk rock','hardcore punk','hardcore','pop punk','riot grrrl','oi','skate punk','street punk','anarcho-punk','crust punk']],
+ ['Metal','Punk & Metal',['metal','heavy metal','thrash metal','death metal','black metal','doom metal','sludge metal','metalcore','nu metal','grindcore','stoner rock','stoner metal','power metal','progressive metal']],
+ ['Emo & Post-Hardcore','Punk & Metal',['emo','midwest emo','screamo','post-hardcore','math rock','emocore']],
+ ['Post-Punk & New Wave','Indie & Alternative',['post-punk','new wave','no wave','coldwave','darkwave','gothic rock','goth','gothic','minimal wave','new romantic']],
+ ['Indie Rock','Indie & Alternative',['indie rock','indie','garage rock revival','post-punk revival','lo-fi','slacker rock','indie rock revival','dance-punk','landfill indie']],
+ ['Indie Pop & Twee','Indie & Alternative',['indie pop','twee pop','twee','jangle pop','c86','chamber pop','baroque pop','sophisti-pop']],
+ ['Shoegaze & Dream Pop','Indie & Alternative',['shoegaze','dream pop','noise pop','ethereal wave','nu gaze']],
+ ['Post-Rock & Slowcore','Indie & Alternative',['post-rock','slowcore','sadcore','instrumental rock']],
+ ['Britpop & Madchester','Indie & Alternative',['britpop','madchester','baggy','brit pop']],
+ ['Alternative & Grunge','Indie & Alternative',['alternative rock','alternative','alt-rock','grunge','post-grunge','noise rock','college rock','art punk']],
+ ['Classic Rock','Rock',['classic rock','hard rock','blues rock','arena rock','glam rock','southern rock','rock and roll','rock & roll','rock n roll','rockabilly','rock','heartland rock','soft rock','aor']],
+ ['Psych & Prog','Rock',['psychedelic rock','psychedelic','psych','neo-psychedelia','progressive rock','prog rock','prog','krautrock','space rock','art rock','acid rock']],
+ ['Garage & 60s Beat','Rock',['garage rock','garage punk','beat','merseybeat','british invasion','surf rock','surf','mod','freakbeat','sixties','60s']],
+ ['Singer-Songwriter','Folk & Country',['singer-songwriter','singer/songwriter','singer songwriter','acoustic','chamber folk']],
+ ['Folk','Folk & Country',['folk','indie folk','folk rock','freak folk','anti-folk','contemporary folk','traditional folk','british folk','celtic','folk punk','neofolk']],
+ ['Country & Americana','Folk & Country',['country','americana','alt-country','alternative country','bluegrass','outlaw country','honky tonk','country rock','roots rock']],
+ ['Soul & Motown','Soul, R&B & Funk',['soul','motown','northern soul','neo soul','neo-soul','southern soul','classic soul','psychedelic soul','blue-eyed soul','philly soul']],
+ ['Funk & Disco','Soul, R&B & Funk',['funk','disco','boogie','p-funk','nu-disco','nu disco','post-disco','go-go']],
+ ['R&B','Soul, R&B & Funk',['r&b','rnb','contemporary r&b','rhythm and blues','new jack swing','alternative r&b']],
+ ['Hip-Hop','Hip-Hop',['hip hop','hip-hop','rap','boom bap','conscious hip hop','trap','gangsta rap','abstract hip hop','alternative hip hop','east coast hip hop','west coast hip hop','jazz rap','southern hip hop']],
+ ['Grime & UK Rap','Hip-Hop',['grime','uk hip hop','british hip hop','uk drill','drill','road rap']],
+ ['Jazz','Jazz & Blues',['jazz','bebop','hard bop','cool jazz','free jazz','jazz fusion','fusion','modal jazz','spiritual jazz','swing','big band','vocal jazz','nu jazz','acid jazz','post-bop','soul jazz']],
+ ['Blues','Jazz & Blues',['blues','delta blues','chicago blues','electric blues','country blues']],
+ ['House & Techno','Electronic',['house','techno','deep house','tech house','acid house','minimal techno','electro house','french house','detroit techno','progressive house','chicago house']],
+ ['Ambient & Downtempo','Electronic',['ambient','downtempo','chillout','chill-out','trip hop','trip-hop','lounge','chillwave','new age','dark ambient']],
+ ['IDM & Electronica','Electronic',['idm','glitch','electronica','experimental electronic','intelligent dance music','electronic','folktronica','wonky']],
+ ['Drum & Bass, Garage & Dubstep','Electronic',['drum and bass','drum & bass','dnb','jungle','dubstep','uk garage','2-step','breakbeat','bass music','future garage','big beat','breaks']],
+ ['Synth-pop & Electropop','Electronic',['synth-pop','synthpop','electropop','electroclash','synthwave','italo disco','electro-pop','minimal synth']],
+ ['Dance & Trance','Electronic',['edm','dance','eurodance','trance','hardstyle','electro','dance-pop','eurobeat']],
+ ['Pop','Pop',['pop','teen pop','art pop','power pop','k-pop','j-pop','bubblegum pop','pop rock','europop','adult contemporary','electropop']],
+ ['Reggae, Ska & Dub','World & Reggae',['reggae','ska','dub','rocksteady','dancehall','two tone','2 tone','roots reggae','lovers rock','ska punk']],
+ ['Latin & Brazilian','World & Reggae',['latin','bossa nova','mpb','samba','tropicalia','tropicália','salsa','cumbia','reggaeton','latin pop','brazilian']],
+ ['African & World','World & Reggae',['afrobeat','afrobeats','highlife','world','world music','african','desert blues','fado','flamenco','gypsy','klezmer','afro-funk','ethio-jazz']],
+ ['Classical & Soundtracks','Classical & Other',['classical','soundtrack','score','film score','opera','baroque','minimalism','modern classical','contemporary classical','neoclassical','video game music','musical','showtunes']],
+ ['Experimental & Noise','Classical & Other',['experimental','noise','avant-garde','drone','industrial','sound art','musique concrete','power electronics']],
+ ['Easy Listening & Crooners','Classical & Other',['easy listening','crooner','traditional pop','exotica','vocal pop','lounge pop','chanson']],
+ ['Comedy & Spoken Word','Classical & Other',['comedy','spoken word','stand-up comedy']],
 ];
-function bucketOf(tags){for(const t of tags){const tl=t.toLowerCase();for(const [b,kw] of BUCKETS)if(kw.some(k=>tl.includes(k)))return b}return tags.length?'Everything else':null}
+const FAMILY=new Map(TAX.map(([g,f])=>[g,f]));
+const KW=[];TAX.forEach(([g,,ks])=>ks.forEach(k=>KW.push([k,g,new RegExp('(^|[^a-z0-9&])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9&])')])));KW.sort((a,b)=>b[0].length-a[0].length);
+const NOTGENRE=/^(seen live|british|english|uk|usa|american|irish|scottish|welsh|canadian|australian|female vocalists?|male vocalists?|vocalists?|favou?rites?|awesome|beautiful|love|cool|\d0s|\d{4}s?|under 2000 listeners|all|spotify|my|good|chill|mellow|catchy)$/;
+function classify(tags){const sc=new Map();for(const [t0,c0] of tags){const t=String(t0).toLowerCase().trim();if(!t||NOTGENRE.test(t))continue;const hit=KW.find(([k,,re])=>t===k||re.test(t));if(!hit)continue;sc.set(hit[1],(sc.get(hit[1])||0)+Math.max(1,+c0||1)*(1+hit[0].length/18))}
+  let best=null,bs=0;sc.forEach((v,g)=>{if(v>bs){bs=v;best=g}});return best}
+/* the old 11 groups, used while the new tags load */
+const OLDMAP={'Punk & Post-Punk':'Punk & Metal','Metal & Heavy':'Punk & Metal','Hip-Hop':'Hip-Hop','Electronic':'Electronic','Soul, R&B & Funk':'Soul, R&B & Funk','Jazz & Blues':'Jazz & Blues','Latin & World':'World & Reggae','Folk & Country':'Folk & Country','Indie & Alternative':'Indie & Alternative','Rock':'Rock','Pop':'Pop'};
+function bucketOf(tags){return classify(tags.map(t=>[t,1]))||(tags.length?'Everything else':null)}
 const GKEY='ss-genres-v1';let GEN=LS.get(GKEY,{}),mbDead=false,gDone=0,gTotal=0;
+/* tags per artist, kept on the device so the genres can be re-sorted without asking again: {artist: [[tag,count],…]} */
+const TKEY='ss-tags-v1';let TAGS=LS.get(TKEY,{}),FINE={},spGenreOK=true;
+function refine(a){const t=TAGS[a];if(!t||!t.length){delete FINE[a];return}FINE[a]=classify(t)||'Everything else'}
+Object.keys(TAGS).forEach(refine);
+let tagSaveT=0;function saveTags(){clearTimeout(tagSaveT);tagSaveT=setTimeout(()=>{try{LS.set(TKEY,TAGS)}catch(e){const ks=Object.keys(TAGS);ks.slice(0,ks.length/3).forEach(k=>delete TAGS[k]);LS.set(TKEY,TAGS)}},800)}
 /* ---------- your Spotify playlists: synced once a day; they get a rack, and their names hint at genres ---------- */
 let PL=LS.get('ss-sp-pl',null),PLGEN={},plSyncing=false;
-function plGenres(){PLGEN={};if(!PL)return;const votes={};PL.lists.forEach(l=>{const b=bucketOf([l.name]);if(!b||b==='Everything else')return;l.tracks.forEach(([a])=>{(votes[a]=votes[a]||{})[b]=(votes[a][b]||0)+1})});
+function plGenres(){PLGEN={};if(!PL)return;const votes={};PL.lists.forEach(l=>{const b=classify([[l.name,1]]);if(!b)return;l.tracks.forEach(([a])=>{(votes[a]=votes[a]||{})[b]=(votes[a][b]||0)+1})});
   for(const a in votes)PLGEN[a]=Object.entries(votes[a]).sort((p,q)=>q[1]-p[1])[0][0]}
 plGenres();
 async function syncPlaylists(force){
@@ -94,22 +134,31 @@ async function mbBatch(names){
   const j=await r.json(),out={};
   for(const a of names){const na=norm(a),hits=(j.artists||[]).filter(x=>norm(x.name)===na);
     const hit=hits.sort((p,q)=>((q.tags||[]).reduce((s,t)=>s+t.count,0))-((p.tags||[]).reduce((s,t)=>s+t.count,0)))[0];
-    out[a]=hit&&hit.tags?hit.tags.slice().sort((p,q)=>q.count-p.count).map(t=>t.name):[]}
+    out[a]=hit&&hit.tags?hit.tags.slice().sort((p,q)=>q.count-p.count).map(t=>[t.name,t.count]):[]}
   return out;
 }
+/* the albums the genre racks are built from: your top 1,200 (the Stacks still hold everything) */
+let GALB=[];const GN=1200;
 async function sortGenres(){
-  const now=Date.now(),arts=[...new Set(ALB.map(a=>a.a))].filter(a=>!(a in GEN)||(GEN[a]==='?'&&now-(GEN['?'+a]||0)>7*864e5));gTotal=arts.length;gDone=0;
-  const miss=[],put=(a,tags)=>{const b=bucketOf(tags);GEN[a]=b||'?';if(!b)GEN['?'+a]=Date.now()};
+  GALB=ALL.filter(a=>!a.single).slice(0,GN);
+  const now=Date.now(),arts=[...new Set(GALB.map(a=>a.a))].filter(a=>!TAGS[a]||(!TAGS[a].length&&now-(TAGS['?'+a]||0)>7*864e5));gTotal=arts.length;gDone=0;
+  const put=(a,tags)=>{const prev=TAGS[a]&&TAGS[a].length?TAGS[a]:[];TAGS[a]=[...prev,...tags].slice(0,24);if(!TAGS[a].length)TAGS['?'+a]=Date.now();refine(a);saveTags()};
+  // Spotify's micro-genres, when it gives them (a few a second, alongside MusicBrainz)
+  const spLoop=(async()=>{if(!SP.connected())return;let empty=0,done=0;for(const a of arts){if(!spGenreOK)return;try{const g=await SP.artistGenres(a);done++;if(g.length){const prev=TAGS[a]||[];TAGS[a]=[...prev,...g.slice(0,6).map((x,k)=>[x,8-k])];refine(a);saveTags()}else if(++empty>=40&&empty/done>.9){spGenreOK=false;return}}catch(e){if(e.status===429){await sleep(5000);continue}if(e.status===401||e.status===403){spGenreOK=false;return}}await sleep(260)}})();
+  const miss=[];
   for(let i=0;i<arts.length&&!mbDead;i+=12){const batch=arts.slice(i,i+12);let res=null;
     try{res=await mbBatch(batch)}catch(e){mbDead=true;miss.push(...arts.slice(i));break}
-    batch.forEach(a=>{const t=res[a]||[];if(t.length&&bucketOf(t)!=='Everything else'){put(a,t);gDone++}else miss.push(a)});LS.set(GKEY,GEN);relayout();status();await sleep(1100)}
-  let fails=0;
-  for(const a of miss){const it=await itGenre(a);await sleep(2600);
-    if(it===null){if(++fails>=3){gTotal=0;status();relayout();return}gDone++;continue}fails=0;
-    if(!it.length&&PLGEN[a]){GEN[a]=PLGEN[a]}else put(a,it);LS.set(GKEY,GEN);gDone++;if(gDone%6===0||gDone===gTotal)relayout();status()}
+    batch.forEach(a=>{const t=res[a]||[];if(t.length&&classify(t)){put(a,t);gDone++}else miss.push(a)});relayout();status();await sleep(1100)}
+  await spLoop.catch(()=>{});
+  // iTunes for what's left (slow), only for your top albums
+  const top=new Set(ALB.map(a=>a.a));let fails=0;
+  for(const a of miss){if(FINE[a]&&FINE[a]!=='Everything else'){gDone++;continue}if(!top.has(a)){if(!TAGS[a])put(a,[]);gDone++;continue}
+    const it=await itGenre(a);await sleep(2600);if(it===null){if(++fails>=3){gTotal=0;status();relayout();return}gDone++;continue}fails=0;
+    put(a,it.map(x=>[x,3]));gDone++;if(gDone%6===0)relayout();status()}
   gTotal=0;status();relayout();
 }
-const genreOf=al=>{const g=GEN[al.a];return g==='?'?(PLGEN[al.a]||'Everything else'):g||PLGEN[al.a]||null};
+const genreOf=al=>{const f=FINE[al.a];if(f&&f!=='Everything else')return f;if(PLGEN[al.a])return PLGEN[al.a];if(f)return f;const g=GEN[al.a];return g&&g!=='?'?OLDMAP[g]||g:null};
+const familyOf=g=>FAMILY.get(g)||g;
 
 /* ---------- custom shelves ---------- */
 let SHELVES=LS.get('ss-shelves',[{name:'My picks',keys:[]}]);
@@ -649,17 +698,24 @@ function relayout(){
   lists.push({name:'Recently played',sub:recentSub(),list:recentList()});
   if(PL&&PL.lists.length){const pages=PL.lists.map(l=>({name:l.name,list:plAlbums(l)})).filter(p=>p.list.length),flat=[];pages.forEach(p=>{flat.push(...p.list);while(flat.length%PER)flat.push(null)});
     if(pages.length)lists.push({name:'Your playlists',sub:'from Spotify',list:flat,plPages:pages})}
-  const g=new Map(),unk=[];ALB.forEach(al=>{const b=genreOf(al);if(!b)unk.push(al);else{if(!g.has(b))g.set(b,[]);g.get(b).push(al)}});
+  const g=new Map(),unk=[];(GALB.length?GALB:ALB).forEach(al=>{const b=genreOf(al);if(!b){if(al.i<300||ALB.includes(al))unk.push(al)}else{if(!g.has(b))g.set(b,[]);g.get(b).push(al)}});
   let gl=[...g].sort((a,b)=>(a[0]==='Everything else')-(b[0]==='Everything else')||b[1].length-a[1].length);
   const maxY=Math.max(...Object.keys(D.years).map(Number));
   const old=ALB.filter(al=>{const ar=D.arts.find(x=>x[0]===al.a);return ar&&ar[4]<=maxY-4}).slice(0,36);
   const free=racks.length-lists.length-(old.length?1:0)-SHELVES.slice(2).length;
   const room=Math.max(1,free-(unk.length?1:0));
-  while(gl.length>room){
-    let k=-1,min=Infinity;gl.forEach((g,i)=>{if(g[0]!=='Everything else'&&g[1].length<min){min=g[1].length;k=i}});if(k<0)break;
-    const [sm]=gl.splice(k,1);let e=gl.find(x=>x[0]==='Everything else');if(!e){e=['Everything else',[]];gl.push(e)}e[1].push(...sm[1]);
-  }
-  gl.forEach(([n,l])=>lists.push({name:n,sub:'genre',list:l}));
+  // too many genres for the racks: fold the smallest into their family (Shoegaze → Indie & Alternative), then families into each other
+  const isFam=n=>[...FAMILY.values()].includes(n);
+  const fold=()=>{let k=-1,min=Infinity;gl.forEach((x,i)=>{const v=x[1].length*(isFam(x[0])?2.2:1);if(x[0]!=='Everything else'&&v<min){min=v;k=i}});if(k<0)return false;const [nm,l]=gl.splice(k,1)[0],fam=familyOf(nm);
+    let tgt=gl.find(x=>x[0]===fam)||gl.find(x=>x[0]!==nm&&familyOf(x[0])===fam&&x[0]!=='Everything else');
+    if(tgt&&tgt[0]!==fam&&familyOf(tgt[0])===fam&&tgt[0]!==fam){tgt[0]=fam}
+    if(!tgt){if(fam!==nm){gl.push([fam,l]);return true}tgt=gl.find(x=>x[0]==='Everything else');if(!tgt){tgt=['Everything else',[]];gl.push(tgt)}}
+    tgt[1].push(...l);return true};
+  gl.forEach(x=>{if(x[1].length<6&&x[0]!=='Everything else'&&familyOf(x[0])!==x[0])x.small=true});
+  for(const x of gl.filter(x=>x.small)){const i=gl.indexOf(x),fam=familyOf(x[0]),t=gl.find(y=>y!==x&&(y[0]===fam||familyOf(y[0])===fam));if(t){if(t[0]!==fam&&t[1].length<12)t[0]=fam;t[1].push(...x[1]);gl.splice(i,1)}}
+  let guard=60;while(gl.length>room&&guard--&&fold());
+  gl.forEach(x=>{x[1].sort((p,q)=>q.n-p.n);if(isFam(x[0])&&gl.some(y=>y!==x&&familyOf(y[0])===x[0]&&y[0]!==x[0]))x[0]='More '+x[0]});gl.sort((a,b)=>(a[0]==='Everything else')-(b[0]==='Everything else')||b[1].length-a[1].length);
+  gl.forEach(([n,l])=>lists.push({name:n,sub:n.startsWith('More ')?'the rest of the family':familyOf(n)!==n?familyOf(n):'genre',list:l}));
   SHELVES.slice(2).forEach(s=>lists.push({name:s.name,sub:'your shelf',list:s.keys.map(k=>byKey.get(k)).filter(Boolean)}));
   if(old.length)lists.push({name:'Old flames',sub:'artists you loved years ago',list:old});
   if(unk.length){const left=Math.max(1,racks.length-lists.length),sorted=unk.slice().sort((a,b)=>a.a.localeCompare(b.a)),per=Math.ceil(sorted.length/left);

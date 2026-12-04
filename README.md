@@ -172,6 +172,13 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Better genre racks (v33)
+- About 40 specific genres in 11 families (Shoegaze & Dream Pop, Britpop & Madchester, Post-Punk & New Wave, Indie Pop & Twee, Psych & Prog, House & Techno, Soul & Motown, Grime & UK Rap…).
+- Every tag is scored with whole-word matching and the most specific keyword winning ("indie pop" beats "pop"); tags that aren't genres ("seen live", "female vocalists", "british", decades) are ignored. The old loose matching put "female vocalists" under Jazz and "modern" under Mod.
+- The genre racks are built from your top 1,200 albums instead of 300, so each has several pages. When there are more genres than racks, narrow genres fold into their family first ("More Indie & Alternative"); whole families only fold into "Everything else" as a last resort.
+- With Spotify connected, its artist micro-genres are added when it returns them (the game stops asking if Spotify sends back nothing). Playlist names still help, and iTunes fills gaps for your top albums.
+- Tags are kept on the device, so genres can be re-sorted without asking again.
+
 ### Mosh pits, pushing, taking the decks, lighting desk, real hands (v32)
 - **Real hands in VR:** skinned hands (the WebXR generic-hand model, W3C licence, in assets/hands) hold the controllers, and the fingers follow what you touch: index curls on the trigger and points when you lift it off, the others squeeze with grip, the thumb drops onto the buttons. Put the controllers down and hand tracking drives the same hands. Skin tone (or gloves) in Settings.
 - **28 dance moves:** headbang, pogo, skank, disco point, the twist, YMCA, robot, running man, vogue, sprinkler, air guitar, shuffle, floss, lasso, body roll, hip roll, shoulder shimmy, spins and more. Each genre has its own set, every dancer has favourites, and they change move every few bars. The DJ actually DJs: hand on the headphones, hand on the deck.
