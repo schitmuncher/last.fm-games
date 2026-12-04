@@ -24,7 +24,7 @@ const store={get(k){try{const v=localStorage.getItem(key(k));return v==null?null
 const mine=()=>D.user==='Samdiddysam';
 
 function setData(d){
-  D=d;try{if(BASE&&d!==BASE)sessionStorage.setItem('ss-D',JSON.stringify(d));else{sessionStorage.removeItem('ss-D');sessionStorage.removeItem('ss-CAT')}}catch(e){}YEARS=Object.keys(D.years).map(Number);
+  D=d;try{sessionStorage.removeItem('ss-D');sessionStorage.removeItem('ss-CAT')}catch(e){}if(BASE&&d!==BASE){if(!d.__fromLib)Agg.lib.save({D:d,CAT:window.__CAT||null,user:d.user})}else if(BASE)Agg.lib.clear();window.__CAT=null;YEARS=Object.keys(D.years).map(Number);
   buildPool();
   $('sub').textContent=`How well do you know ${mine()?'your own':D.user+"'s"} last.fm? Every question comes from ${fmt(D.total)} real scrobbles.`;
   restart();
@@ -202,7 +202,7 @@ $('file').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;
   $('lstat').textContent=`Reading ${f.name}…`;
   const m=f.name.match(/recenttracks-(.+?)-\d+\.csv$/i);const user=m?m[1]:f.name.replace(/\.csv$/i,'');
-  f.text().then(txt=>{window.lastCSV={text:txt,user};try{sessionStorage.setItem('ss-CAT',JSON.stringify(Agg.catalogue(txt)))}catch(e){try{sessionStorage.removeItem('ss-CAT')}catch(e2){}}$('lstat').textContent=`Crunching ${fmt(Math.round(f.size/1024))} KB…`;
+  f.text().then(txt=>{window.lastCSV={text:txt,user};try{window.__CAT=Agg.catalogue(txt)}catch(e){window.__CAT=null}$('lstat').textContent=`Crunching ${fmt(Math.round(f.size/1024))} KB…`;
     setTimeout(()=>{try{const d=Agg.fromCSV(txt,user);$('lstat').textContent=`Loaded ${fmt(d.total)} scrobbles for ${d.user}.`;loaded(d)}
       catch(err){$('lstat').textContent='Could not read that file: '+err.message}},30)});
 });
@@ -274,6 +274,6 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 
 route();
 const qUser=new URLSearchParams(location.search).get('user');
-fetch('data.json').then(r=>r.json()).then(d=>{BASE=d;setData(d);if(qUser&&KEY){$('uname').value=qUser;$('uform').requestSubmit()}})
+fetch('data.json').then(r=>r.json()).then(async d=>{BASE=d;const l=await Agg.lib.load();if(l&&l.D&&!qUser){Object.defineProperty(l.D,'__fromLib',{value:true});setData(l.D);$('reset').hidden=false;$('lstat').textContent=`Using ${l.D.user}'s library (${fmt(l.D.total)} scrobbles), kept on this device. Reset to go back.`}else setData(d);if(qUser&&KEY){$('uname').value=qUser;$('uform').requestSubmit()}})
   .catch(()=>{$('sub').textContent='Could not load the scrobble data. Try reloading the page.'});
 }

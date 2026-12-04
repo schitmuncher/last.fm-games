@@ -14,7 +14,7 @@ let A, THREE;
 /* ---------------------------------------------------------------
    CAREER SAVE (shared with home.js)
    --------------------------------------------------------------- */
-const KEY = 'ss-work-v1';
+const KEY0 = 'ss-work-v1'; let KEY = KEY0; // each loaded library keeps its own progress (the built-in one uses the original key)
 export const C = { cash: 0, earned: 0, shifts: 0, served: 0, perfect: 0, best: 0, rep: [], owned: [], items: {}, frames: {}, room: { wall: 0 }, regulars: [], tvHi: 0, caught: 0, bought: 0, xp: 0, signed: [], picks: [], shop: {}, tidied: 0, tags: {}, vault: {}, orders: [], week: null, types: [], spun: [], vips: 0, cal: null, start: 0, pop: 5, buzz: -1, nights: 0, nightLog: [] };
 export function load() { try { Object.assign(C, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {} }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(C)) } catch (e) {} }
@@ -1395,7 +1395,7 @@ function tick(dt) {
    INIT
    --------------------------------------------------------------- */
 export function init(api) {
-  A = api; THREE = api.THREE; load(); camP = new THREE.Vector3();
+  A = api; THREE = api.THREE; if (window.__LIBUSER && A.D && A.D.user !== 'Samdiddysam') KEY = KEY0 + ':' + A.D.user; load(); camP = new THREE.Vector3();
   // staff box on the counter
   const bg = new THREE.Group(); bg.position.set(-5.15, 1.03, -1.95); A.scene.add(bg);
   const wood = A.M.crateWood || A.M.wood;

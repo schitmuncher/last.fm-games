@@ -172,6 +172,13 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Your own last.fm CSV (v29)
+- Load a CSV on the quiz page (Who's playing) or straight from the record shop (How it works → Your scrobbles → Load a last.fm CSV). Everything uses it: the quiz, the shop's racks and Stacks, customers' requests, DJ nights and your own nights, the arcade and home.
+- It's kept on the device (IndexedDB), so it's still loaded next time, and big histories fit. Tested with a 450,000-scrobble file. "Back to the built-in library" or Reset undoes it.
+- Reads the common exports: lastfm.ghan.nl (recenttracks-USER-….csv, with uts/utc_time), benjaminbenben's lastfm-to-csv (no header: artist, album, track, date), and other header layouts (Artist/Artist Name, Track/Title/Song, Album, Date/Played At/Timestamp), separated by commas, semicolons or tabs, with or without a byte-order mark. A file with no dates still makes a library.
+- Each library keeps its own shop progress, so loading a friend's file doesn't touch yours.
+- The needle-drop crackle now plays for the first few seconds and fades out under the music.
+
 ### Club nights, being the DJ, and YouTube (v28)
 - **Club lighting on DJ nights:** a mirror ball throwing spots round the walls, four moving-head beams on a truss, a laser fan, an LED dance floor and thumping speaker stacks. The house lights dim, colours and movement suit the genre (chill nights are slow and warm, metal and drum & bass are fast and red), and everything follows the beat: the real bass when it can be measured, otherwise the night's tempo. Dancers move on the beat.
 - **Full songs:** with Spotify Premium or YouTube set up, the hired DJ plays whole songs (about 18 minutes for a set). Playlist nights (Spotify or YouTube) play full songs too. Without either, it's 30-second previews as before. Switch on the chalkboard or in the Work panel.

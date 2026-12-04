@@ -33,6 +33,7 @@ const TAU=Math.PI*2;
    ========================================================= */
 let D=null,ALB=[],ALL=[],byKey=new Map(),SONGPICK=new Map();
 async function loadData(){
+  try{const l=window.Agg&&await window.Agg.lib.load();if(l&&l.D){window.__LIBUSER=l.D.user;return [l.D,l.CAT||null]}}catch(e){}
   try{const s=sessionStorage.getItem('ss-D');if(s){let cat=null;try{cat=JSON.parse(sessionStorage.getItem('ss-CAT')||'null')}catch(e){}return [JSON.parse(s),cat]}}catch(e){}
   const [d,c]=await Promise.all([fetch('data.json').then(r=>r.json()),fetch('catalog.json').then(r=>r.ok?r.json():null).catch(()=>null)]);return [d,c];
 }
@@ -992,7 +993,7 @@ function place(h,P){
   if(playing)stop(true);
   playing={al,obj,home:h.home,homeQ:h.homeQ,song,platter:P,preview:!full,shuffle:viaShuffle};
   const flat=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
-  fly(obj,worldOf(P,new THREE.Vector3(0,.017,0),flat),.6,()=>{P.attach(obj);if(P===platter)armTarget=-.42;SFX.play('needle',{obj:P,vol:.8});if(playing&&playing.obj===obj)playing.crackle=SFX.play('crackle',{obj:P,vol:.25,loop:true});startMusic(al,song)});
+  fly(obj,worldOf(P,new THREE.Vector3(0,.017,0),flat),.6,()=>{P.attach(obj);if(P===platter)armTarget=-.42;SFX.play('needle',{obj:P,vol:.8});if(playing&&playing.obj===obj){playing.crackle=SFX.play('crackle',{obj:P,vol:.25,loop:true});crackleFade(playing.crackle)}startMusic(al,song)});
   drawNowPlaying(al,full?'Dropping the needle…':'Listening post: 30-second preview');if(!full)toast(`Listening post: a 30-second taste. Buy it from the staff box to hear the whole record${EXT.price?' ('+EXT.price(al)+')':''}.`);ui();
 }
 /* tap the spinning record: outer edge = track 1, towards the label = later tracks, the label itself stops it */
@@ -1002,6 +1003,8 @@ async function needleDrop(P,point){if(!playing)return;if(!point||playing.platter
   const k=Math.min(ok.length-1,Math.floor((.16-r)/.11*ok.length));SFX.play('needle',{obj:P,vol:.7});hands.forEach(h=>buzz(h,.3,30));toast(`Needle drop: track ${k+1}, “${ok[k].trackName}”`);playSong(ok[k].trackName)}
 function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();if(p.yt)YT.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
 let armTarget=0;
+/* the needle-drop crackle: just the first few seconds, then it fades away under the music */
+function crackleFade(cr){if(!cr||!cr.a)return;try{const g=cr.a.gain.gain,t=cr.a.context.currentTime;g.setValueAtTime(g.value,t+2.5);g.linearRampToValueAtTime(0,t+4)}catch(e){}setTimeout(()=>cr.stop(),4200)}
 const firstSong=al=>al.songs&&al.songs[0]?al.songs[0][0]:al.t;
 const spotifyURL=(al,song)=>`https://open.spotify.com/search/${encodeURIComponent(al.a+' '+(song&&!al.single?song:al.t))}`;
 function openSpotify(al,song){const m=!al.single&&SP.cachedAlbum(al.a,al.t);const w=window.open(m?`https://open.spotify.com/album/${m.id}`:spotifyURL(al,song),'_blank');if(!w)toast('Your browser blocked the pop-up. Tap Open in Spotify.')}
@@ -1606,7 +1609,7 @@ async function collectCovers(){
   bgRunning=false;status();
 }
 function coverStats(){const albums=ALL.filter(a=>!a.single);return {saved:albums.filter(a=>SAVED.has(a.key)).length,none:albums.filter(a=>noneRecently(a.key)&&!SAVED.has(a.key)).length,total:albums.length}}
-function status(){
+function status(){try{libStatus()}catch(e){}
   const parts=[];if(gTotal&&gDone<gTotal)parts.push(`Sorting records into genres: ${gDone} of ${gTotal} artists${mbDead?' (iTunes)':''}`);
   if(STACK_INFO)parts.push(STACK_INFO);
   if(ALL.length){const cs=coverStats();if(cs.saved+cs.none<cs.total)parts.push(`Covers saved: ${fmt(cs.saved)} of ${fmt(cs.total)}`);renderCoverPanel(cs)}
@@ -1617,6 +1620,13 @@ const panels=['pfind','pshelves','pposters','phelp','pspotify','pwork','phome'];
 const openPanel=id=>panels.forEach(p=>$(p).classList.toggle('on',p===id));
 $('bfind').onclick=()=>{openPanel('pfind');setTimeout(()=>$('fq').focus(),250)};$('bshelves').onclick=()=>{openPanel('pshelves');renderShelves()};$('bposters').onclick=()=>openPanel('pposters');$('bhelp').onclick=()=>openPanel('phelp');
 $('bsp').onclick=()=>{openPanel('pspotify');spStatus()};
+/* your own scrobbles: load a CSV, keep it on this device, reload into it */
+function libStatus(){if(!D)return;$('libst').textContent=window.__LIBUSER?`The shop is stocked from ${D.user}'s library: ${fmt(D.total)} scrobbles, ${fmt(ALB.length)} albums.`:`The shop is stocked from the built-in library (${D.user}, ${fmt(D.total)} scrobbles). Load your own last.fm CSV to fill it with your music.`;$('libreset').hidden=!window.__LIBUSER}
+$('libfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('libst').textContent=`Reading ${f.name}…`;
+  try{const txt=await f.text();$('libst').textContent=`Sorting ${fmt(Math.round(f.size/1024))} KB of scrobbles…`;await new Promise(r=>setTimeout(r,30));
+    const lib=Agg.readFile(f,txt);await Agg.lib.save(lib);$('libst').textContent=`Loaded ${fmt(lib.D.total)} scrobbles for ${lib.D.user}. Restocking the shop…`;setTimeout(()=>location.reload(),600)}
+  catch(err){$('libst').textContent='Couldn’t read that file: '+err.message+' It needs artist, album and track columns (and ideally a date).'}};
+$('libreset').onclick=async()=>{await Agg.lib.clear();location.reload()};
 function ytStatus(){const k=YT.enabled();$('ytst').textContent=k?'YouTube is set up: owned records and DJ nights can play full songs and music videos.':'Add your own YouTube API key to find songs on YouTube (a playlist link works without one).';
   $('ytkey').value=YT.key()?'••••••••'+YT.key().slice(-4):'';$('ytpl').value=YT.playlistUrl();$('ssrc').value=LS.get('ss-src','auto');$('ytwall').checked=YT.wantWall()}
 $('ytsave').onclick=()=>{const v=$('ytkey').value.trim();if(v&&!v.startsWith('••'))YT.setKey(v);const pl=$('ytpl').value.trim();if(pl&&!YT.listId(pl))return toast('That doesn’t look like a YouTube playlist link (it needs “list=” in it).');YT.setPlaylist(pl);spStatus();toast(YT.enabled()?'YouTube saved.':'Saved.')};

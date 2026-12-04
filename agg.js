@@ -8,19 +8,22 @@ function cleanT(t){
 }
 function cleanAl(t){return t.replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').trim()||t}
 function toUts(raw){
-  if(/^\d{9,11}$/.test(raw))return +raw;
+  raw=String(raw||'').trim();if(!raw)return 0;
+  if(/^\d{9,11}$/.test(raw))return +raw;if(/^\d{12,14}$/.test(raw))return Math.floor(+raw/1000);
   const m=raw.match(/(\d{1,2})\s+([A-Za-z]{3})\w*\s+(\d{4}),?\s+(\d{1,2}):(\d{2})/);
   if(m&&MON[m[2].toLowerCase()]!=null)return Date.UTC(+m[3],MON[m[2].toLowerCase()],+m[1],+m[4],+m[5])/1000;
   const p=Date.parse(raw);return isNaN(p)?0:p/1000;
 }
 /* streaming CSV parser: calls onRow(array) for each row */
-function parseCSV(s,onRow){
+function parseCSV(s,onRow,sep){
+  if(s.charCodeAt(0)===0xFEFF)s=s.slice(1);
+  if(sep==null){const nl=s.search(/\r|\n/),first=s.slice(0,nl<0?2000:nl),cnt=ch=>first.split(ch).length;sep=cnt('\t')>cnt(',')&&cnt('\t')>cnt(';')?9:cnt(';')>cnt(',')?59:44}
   let row=[],f='',q=false,st=0;
   for(let i=0;i<s.length;i++){
     const c=s.charCodeAt(i);
     if(q){if(c===34){if(s.charCodeAt(i+1)===34){f+=s.slice(st,i+1);i++;st=i+1}else{f+=s.slice(st,i);q=false;st=i+1}}continue}
     if(c===34){q=true;st=i+1}
-    else if(c===44){row.push(f+s.slice(st,i));f='';st=i+1}
+    else if(c===sep){row.push(f+s.slice(st,i));f='';st=i+1}
     else if(c===10||c===13){row.push(f+s.slice(st,i));f='';st=i+1;if(c===13&&s.charCodeAt(i+1)===10){i++;st=i+1}if(row.length>1||row[0])onRow(row);row=[]}
   }
   if(st<s.length||row.length){row.push(f+s.slice(st));if(row.length>1||row[0])onRow(row)}
@@ -86,16 +89,21 @@ function builder(user){
   }
   return {add,done};
 }
+/* which column is which: header names from the common last.fm exporters (any case, spaces or underscores), or the
+   headerless artist, album, track, date layout */
+const COLS={a:['artist','artist name','artistname','artist_name','creator'],t:['track','track name','trackname','track_name','title','song','name','song title'],al:['album','album name','albumname','album_name','release'],
+  m:['album_mbid','album mbid','albummbid'],u:['uts','unix','unix timestamp','timestamp unix','date_uts','date uts'],d:['utc_time','utc time','date','datetime','date time','time','timestamp','played at','played_at','scrobble time','date #text']};
+function header(r){const h=r.map(x=>x.trim().toLowerCase().replace(/^"|"$/g,'').replace(/[_\s]+/g,' '));const find=k=>{for(const n of COLS[k]){const i=h.indexOf(n.replace(/_/g,' '));if(i>=0)return i}return -1};
+  const a=find('a');if(a<0)return null;return {a,t:find('t'),al:find('al'),m:find('m'),u:find('u'),d:find('d')}}
 function fromCSV(text,user){
-  const B=builder(user);let ix=null;
-  parseCSV(text,r=>{
-    if(!ix){
-      const h=r.map(x=>x.trim().toLowerCase());
-      if(h.includes('artist')){ix={a:h.indexOf('artist'),t:h.indexOf('track'),al:h.indexOf('album'),m:h.indexOf('album_mbid'),u:h.indexOf('uts'),d:Math.max(h.indexOf('utc_time'),h.indexOf('date'))};return}
-      ix={a:0,al:1,t:2,m:-1,u:-1,d:3}; // headerless export: artist, album, track, date
-    }
-    B.add(r[ix.a],r[ix.t],r[ix.al],toUts(((ix.u>=0&&r[ix.u])||r[ix.d]||'').trim()),ix.m>=0?r[ix.m]:'');
-  });
+  const run=fallback=>{const B=builder(user);let ix=null,dated=0,rows=0;const now=Math.floor(Date.now()/1000);
+    parseCSV(text,r=>{
+      if(!ix){ix=header(r);if(ix)return;ix={a:0,al:1,t:2,m:-1,u:-1,d:3}} // headerless export: artist, album, track, date
+      let u=toUts((ix.u>=0&&r[ix.u])||(ix.d>=0&&r[ix.d])||'');if(u>=1000000000)dated++;else if(fallback)u=now-rows;rows++;
+      B.add(r[ix.a],ix.t>=0?r[ix.t]:'',ix.al>=0?r[ix.al]:'',u,ix.m>=0?r[ix.m]:'');
+    });return {B,dated,rows}};
+  let {B,dated,rows}=run(false);
+  if(!dated&&rows)({B}=run(true)); // a file with no dates at all still makes a library (every play counts as today)
   return B.done();
 }
 /* tracks from the last.fm API: user.getRecentTracks pages */
@@ -108,10 +116,8 @@ function fromAPI(pages,user){
 function catalogue(text){
   const AB=new Map(),S=new Map();let ix=null;
   parseCSV(text,r=>{
-    if(!ix){const h=r.map(x=>x.trim().toLowerCase());
-      if(h.includes('artist')){ix={a:h.indexOf('artist'),t:h.indexOf('track'),al:h.indexOf('album'),m:h.indexOf('album_mbid')};return}
-      ix={a:0,al:1,t:2,m:-1}}
-    const a=(r[ix.a]||'').trim();if(!a)return;const t=cleanT(r[ix.t]||'')||'(untitled)',al=(r[ix.al]||'').trim();
+    if(!ix){ix=header(r);if(ix)return;ix={a:0,al:1,t:2,m:-1}}
+    const a=(r[ix.a]||'').trim();if(!a)return;const t=cleanT((ix.t>=0&&r[ix.t])||'')||'(untitled)',al=((ix.al>=0&&r[ix.al])||'').trim();
     if(al){const k=a+'\u0001'+cleanAl(al);let e=AB.get(k);if(!e){e={n:0,mb:'',s:new Map()};AB.set(k,e)}e.n++;e.s.set(t,(e.s.get(t)||0)+1);if(!e.mb&&ix.m>=0&&r[ix.m])e.mb=r[ix.m]}
     else{const k=a+'\u0001'+t;S.set(k,(S.get(k)||0)+1)}
   });
@@ -119,6 +125,14 @@ function catalogue(text){
   return {v:1,albums:[...AB].sort((p,q)=>q[1].n-p[1].n).map(([k,e])=>[...sp(k),e.n,e.mb,[...e.s].sort((p,q)=>q[1]-p[1])]),
     singles:[...S].sort((p,q)=>q[1]-p[1]).map(([k,n])=>[...sp(k),n])};
 }
-return {fromCSV,fromAPI,parseCSV,toUts,cleanT,cleanAl,catalogue};
+/* the loaded library, kept on this device (IndexedDB: big histories don't fit in ordinary page storage) so it's still
+   there next time, in the quiz and in the record shop */
+const lib=(()=>{const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('scrobble-library',1);r.onupgradeneeded=()=>r.result.createObjectStore('lib');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('lib',mode),st=t.objectStore('lib'),q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return {save:o=>tx('readwrite',st=>st.put({...o,at:Date.now()},'cur')),load:()=>tx('readonly',st=>st.get('cur')).catch(()=>null),clear:()=>tx('readwrite',st=>st.delete('cur')).catch(()=>{})}})();
+/* read a CSV file into a library: {D, CAT, user} */
+function readFile(f,text){const m=f.name.match(/recenttracks-(.+?)-\d+\.csv$/i),user=m?m[1]:f.name.replace(/\.(csv|tsv|txt)$/i,'');return {D:fromCSV(text,user),CAT:catalogue(text),user}}
+return {fromCSV,fromAPI,parseCSV,toUts,cleanT,cleanAl,catalogue,lib,readFile};
 })();
 if(typeof module!=='undefined')module.exports=Agg;
+if(typeof window!=='undefined')window.Agg=Agg;
