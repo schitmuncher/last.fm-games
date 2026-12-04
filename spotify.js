@@ -1,7 +1,7 @@
 /* Spotify for Scrobble Records: sign-in (Authorization Code with PKCE, no secret), album and track matching,
    and playback through the Web Playback SDK (this browser) or Spotify Connect (your phone, speaker or computer). */
 const CID=(window.SPOTIFY_CLIENT_ID||'').trim();
-const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing';
+const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
 const REDIRECT=location.origin+location.pathname;
 const TK='ss-sp-tok',MK='ss-sp-match';
 const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/\(.*?\)|\[.*?\]/g,'').replace(/ - .*$/,'').replace(/[^a-z0-9]/g,'');
@@ -122,3 +122,11 @@ export async function play({artist,album,song,single,device}){
 }
 export async function pause(){try{await api('/me/player/pause',{method:'PUT'})}catch(e){}}
 export async function skip(dir){try{await api('/me/player/'+(dir>0?'next':'previous'),{method:'POST'});return true}catch(e){return false}}
+
+/* DJ nights: your playlists, and playing one on whatever device is active (shuffled) */
+export async function playlists(){const j=await api('/me/playlists?limit=50');return ((j&&j.items)||[]).filter(Boolean).map(p=>({id:p.id,name:p.name,uri:p.uri,n:p.tracks?p.tracks.total:0}))}
+export async function playContext({uri,device,shuffle=true}){let dev=device==='turntable'?sdkDevice:device,list=null;
+  if(!dev){list=await devices();const act=list.find(d=>d.is_active)||list[0];if(sdkDevice&&!act)dev=sdkDevice;else dev=act&&act.id}
+  if(!dev)throw new Error('No Spotify device is active. Open Spotify on your phone or speaker, or pick a device.');
+  await api('/me/player/play?device_id='+encodeURIComponent(dev),{method:'PUT',body:JSON.stringify({context_uri:uri})});
+  if(shuffle){try{await api('/me/player/shuffle?state=true&device_id='+encodeURIComponent(dev),{method:'PUT'})}catch(e){}}return true}

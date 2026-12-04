@@ -10,10 +10,11 @@ import * as SFX from './sound.js';
 import * as STACKS from './stacks.js';
 import * as PROPS from './props.js';
 import * as MR from './mr.js';
+import * as ARCADE from './arcade.js';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
 PROPS.init(THREE);
 /* hooks for the add-on modes (work.js: running the shop, home.js: your bedroom) */
-const EXT={speakers:[],pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[],block:[]};
+const EXT={daylight:[],speakers:[],pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[],block:[]};
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-GB');
@@ -174,7 +175,7 @@ scene.environment=envRT.texture;
 pmrem.dispose();
 
 /* ---------- warm lamp-lit lighting (at most 2 shadow-casting lights) ---------- */
-scene.add(new THREE.HemisphereLight(0xffe4c4,0x241612,0.42));
+const hemiMain=new THREE.HemisphereLight(0xffe4c4,0x241612,0.42);scene.add(hemiMain);
 const streetSpill=new THREE.DirectionalLight(0x7aa4e6,0.28);streetSpill.position.set(-0.5,3.2,5.5);scene.add(streetSpill);
 
 // 2 shadow-casting SpotLights: shop hero center & listening room turntable/sofa
@@ -450,6 +451,13 @@ const street=canvasTex(1024,512,(x,w,h)=>{
   x.fillStyle='rgba(255,255,255,.06)';x.beginPath();x.moveTo(w*.08,0);x.lineTo(w*.26,0);x.lineTo(w*.14,h);x.lineTo(0,h);x.closePath();x.fill();
 });
 const door=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.5),new THREE.MeshBasicMaterial({map:street}));door.position.set(0,1.25,-0.01);door.rotation.y=Math.PI;scene.add(door);
+/* daytime: the same street in daylight, faded in over the night view as the clock moves */
+const dayStreet=canvasTex(1024,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#7fb6e8');g.addColorStop(.6,'#cfe3f2');g.addColorStop(1,'#d9d2c4');x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.fillStyle='rgba(255,250,220,.9)';x.beginPath();x.arc(820,80,46,0,6.3);x.fill();for(let k=0;k<5;k++){x.fillStyle='rgba(255,255,255,.75)';x.beginPath();x.ellipse(120+k*190,70+(k%2)*30,70,18,0,0,6.3);x.fill()}
+  const cols=['#b6876a','#9c6f57','#c9b29a','#8f8a82','#a85c48','#d8c7a8'];for(let bx=0;bx<w;bx+=110){const bh=170+((bx*37)%120);x.fillStyle=cols[(bx/110|0)%cols.length];x.fillRect(bx,h-bh-60,104,bh);x.fillStyle='rgba(60,80,110,.55)';for(let wy=h-bh-40;wy<h-80;wy+=36)for(let wx=bx+12;wx<bx+92;wx+=26)x.fillRect(wx,wy,16,22)}
+  x.fillStyle='#8b8b86';x.fillRect(0,h-60,w,60);x.fillStyle='#a7a7a1';x.fillRect(0,h-60,w,8)});
+const dayWin=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.5),new THREE.MeshBasicMaterial({map:dayStreet,transparent:true,opacity:0}));dayWin.position.set(0,1.25,-0.011);dayWin.rotation.y=Math.PI;dayWin.visible=false;scene.add(dayWin);
+let dayK=-1;function setDaylight(k){if(Math.abs(k-dayK)<.01)return;dayK=k;dayWin.material.opacity=k;dayWin.visible=k>.01;hemiMain.intensity=.42+k*.45;if(typeof streetSpill!=='undefined'){streetSpill.intensity=.28+k*1.0;streetSpill.color.setRGB(.48+k*.52,.64+k*.32,.9-k*.06)}EXT.daylight.forEach(f=>{try{f(k)}catch(e){}})}
 box(2.5,.08,.1,M.woodDark,0,2.5,-.05);
 box(.06,2.5,.08,M.woodDark,-1.2,1.25,-.04);box(.06,2.5,.08,M.woodDark,1.2,1.25,-.04);box(.04,2.5,.06,M.woodDark,0,1.25,-.03);
 box(.65,.025,.04,M.brass,-0.6,1.02,-.06);
@@ -599,6 +607,7 @@ function relayout(){
   const lists=[];
   SHELVES.slice(0,2).filter(s=>s.keys.length).forEach(s=>lists.push({name:s.name,sub:'your shelf',list:s.keys.map(k=>byKey.get(k)).filter(Boolean)}));
   lists.push({name:'Your top 18',sub:'staff picks',list:ALB.slice(0,18)});
+  lists.push({name:'Recently played',sub:recentSub(),list:recentList()});
   const g=new Map(),unk=[];ALB.forEach(al=>{const b=genreOf(al);if(!b)unk.push(al);else{if(!g.has(b))g.set(b,[]);g.get(b).push(al)}});
   let gl=[...g].sort((a,b)=>(a[0]==='Everything else')-(b[0]==='Everything else')||b[1].length-a[1].length);
   const maxY=Math.max(...Object.keys(D.years).map(Number));
@@ -836,10 +845,20 @@ async function loadArt(){
    RECORDS IN HAND
    ========================================================= */
 const DISC=new THREE.CylinderGeometry(.147,.147,.0025,48),LABEL=new THREE.CircleGeometry(.05,32),DISC7=new THREE.CylinderGeometry(.088,.088,.0022,40),LABEL7=new THREE.CircleGeometry(.042,28),SLEEVE7=new THREE.BoxGeometry(.18,.18,.004);
-function backTex(al){return canvasTex(256,256,(x,w,h)=>{x.fillStyle='#f1ebe2';x.fillRect(0,0,w,h);x.fillStyle='#170707';x.font='20px "Archivo Black",sans-serif';wrap(x,al.t,14,30,228,22,1);
-  x.font='600 14px Archivo,sans-serif';x.fillText(`${al.a} · ${fmt(al.n)} plays${al.single?' · single':' · #'+(al.i+1)}`,14,54,228);
-  (al.songs||[]).slice(0,9).forEach(([t,n],i)=>{x.font='600 13px Archivo,sans-serif';x.fillText(`${i+1}. ${t}`,14,82+i*17,180);x.textAlign='right';x.fillText(fmt(n),242,82+i*17);x.textAlign='left'});
-  if((al.songs||[]).length>9){x.font='600 12px Archivo,sans-serif';x.fillText(`+ ${al.songs.length-9} more songs`,14,240)}})}
+/* the back of the sleeve: tracklist split into sides with your plays, when they came into your life, a barcode */
+function backTex(al){const ar=D&&D.arts?D.arts.find(x=>x[0]===al.a):null;let hh=0;for(const ch of al.key)hh=(hh*31+ch.charCodeAt(0))>>>0;
+  return canvasTex(512,512,(x,w,h)=>{const hue=hueOf(al.t+al.a);x.fillStyle='#f3ede3';x.fillRect(0,0,w,h);x.fillStyle=`hsl(${hue},45%,30%)`;x.fillRect(0,0,w,92);
+    x.fillStyle='#fff';x.font='34px "Archivo Black",sans-serif';wrap(x,al.t,22,44,468,36,1);x.font='700 22px Archivo,sans-serif';x.fillStyle='rgba(255,255,255,.85)';x.fillText(al.a,22,80,468);
+    x.fillStyle='#5a4a3a';x.font='700 17px Archivo,sans-serif';x.fillText(`${fmt(al.n)} plays${al.single?' · 7" single':' · #'+(al.i+1)+' in your library'}${genreOf(al)?' · '+genreOf(al):''}`,22,120,468);
+    const S=(al.songs||[]).slice(0,16),half=Math.ceil(S.length/2),max=Math.max(1,...S.map(t=>t[1]));
+    [[S.slice(0,half),'SIDE A',22],[S.slice(half),'SIDE B',264]].forEach(([L,lab,X])=>{if(!L.length)return;x.fillStyle=`hsl(${hue},45%,35%)`;x.font='800 16px Archivo,sans-serif';x.fillText(lab,X,152);
+      L.forEach(([t,n],i)=>{const y=178+i*30;x.fillStyle='#170707';x.font='600 15px Archivo,sans-serif';x.fillText(`${i+1}. ${t}`,X,y,170);x.textAlign='right';x.fillStyle='#7a6a5a';x.font='700 13px Archivo,sans-serif';x.fillText(fmt(n),X+226,y);x.textAlign='left';
+        x.fillStyle=`hsla(${hue},50%,45%,.35)`;x.fillRect(X,y+5,Math.max(3,200*n/max),3)})});
+    if(!S.length){x.fillStyle='#7a6a5a';x.font='italic 600 18px Archivo,sans-serif';x.fillText('No song plays recorded for this one.',22,190)}
+    if((al.songs||[]).length>16){x.fillStyle='#7a6a5a';x.font='600 14px Archivo,sans-serif';x.fillText(`+ ${al.songs.length-16} more songs you’ve played`,22,428)}
+    x.fillStyle='#5a4a3a';x.font='600 15px Archivo,sans-serif';if(ar)x.fillText(`In your life since ${ar[2]} · ${fmt(ar[1])} ${al.a} plays · peak ${ar[4]}`,22,456,330);
+    x.fillText(`SCR-${1000+hh%9000} · Scrobble Records, Nantwich`,22,484,330);
+    for(let i=0;i<46;i++){const bw=(hh>>(i%24))&1?3:1.5;x.fillStyle='#170707';x.fillRect(372+i*2.6,440,bw,46)}x.font='600 11px "Courier New",monospace';x.fillText(String(5000000000000+hh%999999999999).slice(0,13),376,500)})}
 function makeRecord(al){
   const g=new THREE.Group();g.userData.album=al;
   const sg=al.single?SLEEVE7:SLEEVE,sleeve=new THREE.Mesh(sg,[M.edge,M.edge,M.edge,M.edge,new THREE.MeshBasicMaterial({map:tex(al)}),new THREE.MeshLambertMaterial({map:backTex(al)})]);g.add(sleeve);
@@ -872,9 +891,11 @@ function grab(h,slotMesh,opts={}){
 /* taking the vinyl out, in two pulls: the first slides it halfway out, the second pulls it free.
    The state changes at once; the movement is only for show, so nothing can get stuck. */
 function slideTo(disc,x,sec){const x0=disc.position.x;let t=0;tasks.push(dt=>{t+=dt;const k=Math.min(1,t/sec);disc.position.x=x0+(x-x0)*k;return k>=1})}
+function flipHeld(h){const H=h&&h.held;if(!H||H.kind!=='sleeve')return toast('Hold a record in its sleeve to flip it over');H.flipped=!H.flipped;const rec=H.obj,r0=rec.rotation.y,r1=H.flipped?Math.PI:0,big=h===screenHand,p0=rec.position.clone(),p1=H.flipped&&big?new THREE.Vector3(-.17,.17,.2):new THREE.Vector3();let t=0;
+  SFX.play('sleeve',{obj:h.anchor,vol:.45,rate:1.6});buzz(h,.25,30);tasks.push(dt=>{t+=dt;const k=Math.min(1,t/.35),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;rec.rotation.y=r0+(r1-r0)*e;rec.position.lerpVectors(p0,p1,e);return k>=1});ui()}
 function takeOut(h,to,opts={}){
   if(!h.held||h.held.kind!=='sleeve'||h.held.empty)return;to=to||h;if(to!==h&&to.held)return;
-  const H=h.held,rec=H.obj,disc=rec.userData.disc,al=H.al,out=al.single?.2:.33;if(!disc)return;
+  const H=h.held,rec=H.obj,disc=rec.userData.disc,al=H.al,out=al.single?.2:.33;if(!disc)return;if(H.flipped){H.flipped=false;rec.rotation.y=0;rec.position.set(0,0,0)}
   if(to===h&&!opts.full&&H.stage!=='half'){H.stage='half';slideTo(disc,out*.55,.25);buzz(h,.35,40);SFX.play('sleeve',{obj:h.anchor,vol:.5,rate:1.3});ui();return}
   // pull it free
   H.stage='out';buzz(to,.5,50);SFX.play('sleeve',{obj:to.anchor,vol:.6});
@@ -953,12 +974,17 @@ function deckFor(h,P){if(P)return P;let best=platter,bd=deckDist(h,platter);EXT.
   if(bd>.42&&areaOf(dolly.position.x)==='home'&&EXT.decks[0])return EXT.decks[0];return best}
 /* records you own (or the shop shuffle at work, or free play) play in full; anything else gets a 30-second listening-post preview */
 let shuffleNext=false;
+let RECENT=LS.get('ss-recent',[]);
+function recentList(){const l=RECENT.map(k=>byKey.get(k)).filter(Boolean),seen=new Set(l.map(a=>a.key)),ys=Object.keys(D.years||{}).map(Number).sort((a,b)=>b-a);
+  for(const y of ys){for(const [ar,t] of (D.years[y].albs||[])){if(l.length>=36)break;const al=ALB.find(a=>a.a===ar&&a.t===t);if(al&&!seen.has(al.key)){seen.add(al.key);l.push(al)}}if(l.length>=36)break}return l}
+function addRecent(al){RECENT=[al.key,...RECENT.filter(k=>k!==al.key)].slice(0,36);LS.set('ss-recent',RECENT);const r=racks.find(r=>r.name==='Recently played');if(r){r.list=recentList();r.sub=recentSub();renderRack(r)}}
+const recentSub=()=>RECENT.length?`your last ${Math.min(RECENT.length,36)} spins here, then your latest scrobbles`:'your latest scrobbles';
 function place(h,P){
   if(!h.held||h.held.kind!=='disc')return;P=deckFor(h,P);
   const {obj,al}=h.held,song=h.held.song||null; // null = start the album from track 1
   const full=QS.free||shuffleNext||!EXT.canPlay||EXT.canPlay(al);const viaShuffle=shuffleNext;shuffleNext=false;
   if(full){if(SP.connected())SP.activate();else if(!renderer.xr.isPresenting&&LS.get('ss-autospotify',true))openSpotify(al,song)} // still inside the tap, so pop-up blockers allow it
-  h.held=null;
+  h.held=null;addRecent(al);
   if(playing)stop(true);
   playing={al,obj,home:h.home,homeQ:h.homeQ,song,platter:P,preview:!full,shuffle:viaShuffle};
   const flat=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
@@ -1223,7 +1249,7 @@ function hintFor(st){if(mrLock()&&EXT.mrHint&&!st.h.held)return EXT.mrHint(st);
   const h=st.h,H=h.held,o=other(st),left=st.src&&st.src.handedness==='left';
   const fl=st.flashT>performance.now()?'Trigger ✓  ':'';
   if(H&&H.kind==='sleeve'&&!H.empty&&H.stage==='half')return [fl+'Trigger again: pull it out','(or A/X, or grip with other hand)',H.sticky?'Grip: put it back':'Let go: put it back'];
-  if(H&&H.kind==='sleeve'&&!H.empty)return [fl+'Trigger: slide the vinyl out','or grip it with your other hand',H.sticky?'Grip: put it back':'Let go: put it back'];
+  if(H&&H.kind==='sleeve'&&!H.empty)return [fl+'Trigger: slide the vinyl out',H.flipped?'B/Y: flip it back':'B/Y: flip it, read the back',H.sticky?'Grip: put it back':'Let go: put it back'];
   if(H&&H.kind==='sleeve')return ['Empty sleeve',H.sticky?'Grip: put it back':'Let go: put it back'];
   if(H&&H.kind==='disc')return nearDeck(h)?[(st.flashT>performance.now()?'Trigger ✓  ':'')+'Let go or trigger','to drop the needle ▶']:['Take it to the turntable',areaOf(dolly.position.x)==='room'?'it’s on the cabinet ahead':'Listening room: right-hand door',H.sticky?'Grip: put it back':'Let go: put it back'];
   if(o&&o.h.held&&o.h.held.kind==='sleeve'&&!o.h.held.empty)return ['Grip near the sleeve','to pull the vinyl out'];
@@ -1258,7 +1284,7 @@ function stepVR(dt,now){
       }
       const b4=!!(gp.buttons[4]&&gp.buttons[4].pressed),b5=!!(gp.buttons[5]&&gp.buttons[5].pressed),H=st.h.held;
       if(b4&&!st.b4){if(H&&H.kind==='sleeve')takeOut(st.h);else if(H&&H.kind==='disc'){if(nearDeck(st.h))place(st.h);else putBack(st.h)}}
-      if(b5&&!st.b5){if(H)addToShelf(H.al);else if(hit&&hit.object.userData.type==='crate')flip(hit.object.userData.crate,-1);else if(hit&&hit.object.userData.crate)flip(hit.object.userData.crate,-1)}
+      if(b5&&!st.b5){if(H&&H.kind==='sleeve'&&!H.empty)flipHeld(st.h);else if(H)addToShelf(H.al);else if(hit&&hit.object.userData.type==='crate')flip(hit.object.userData.crate,-1);else if(hit&&hit.object.userData.crate)flip(hit.object.userData.crate,-1)}
       st.b4=b4;st.b5=b5;
       // quick menu: the left menu button (if the browser passes it on) or a left thumbstick click
       if(st.src.handedness==='left'){const pro=(st.src.profiles||[]).some(p=>p.includes('pro'));const mb=!!(gp.buttons[3]&&gp.buttons[3].pressed)||(!pro&&Array.from(gp.buttons).slice(6).some(b=>b&&b.pressed));if(mb&&!st.mb)toggleQuick(st);st.mb=mb}
@@ -1328,7 +1354,7 @@ tasks.push(()=>{[platter,...EXT.decks].forEach(P=>{let r=deckRings.get(P);if(!r)
 /* ---- PREVIEW or FULL ALBUM: a sign over the turntable, and a badge on the phone ---- */
 const pvC=document.createElement('canvas');pvC.width=640;pvC.height=200;const pvT=new THREE.CanvasTexture(pvC);pvT.colorSpace=THREE.SRGBColorSpace;
 const pvSign=new THREE.Mesh(new THREE.PlaneGeometry(.5,.156),new THREE.MeshBasicMaterial({map:pvT,transparent:true,depthWrite:false}));pvSign.renderOrder=19;pvSign.visible=false;pvSign.userData.mrKeep=true;scene.add(pvSign);let pvKey='';
-const pvB=document.createElement('div');pvB.id='pvb';pvB.hidden=true;pvB.style.cssText='position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:30;padding:8px 16px;border-radius:999px;font:800 15px Archivo,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.4);pointer-events:none;text-align:center;max-width:92vw';document.body.appendChild(pvB);
+const pvB=document.createElement('div');pvB.id='pvb';pvB.hidden=true;pvB.style.cssText='position:fixed;left:50%;top:'+(innerWidth<=700?182:132)+'px;transform:translateX(-50%);z-index:30;padding:8px 16px;border-radius:999px;font:800 15px Archivo,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.4);pointer-events:none;text-align:center;max-width:92vw';document.body.appendChild(pvB);
 function drawPv(left){const x=pvC.getContext('2d'),pv=playing.preview,al=playing.al;x.clearRect(0,0,640,200);x.fillStyle=pv?'rgba(120,10,16,.94)':'rgba(10,70,32,.94)';x.beginPath();x.roundRect(4,4,632,192,30);x.fill();x.lineWidth=6;x.strokeStyle=pv?'#ff5a63':'#2ee06b';x.stroke();
   x.fillStyle='#fff';x.textAlign='left';x.font='54px "Archivo Black",sans-serif';x.fillText(pv?'PREVIEW':'♪ FULL ALBUM',30,74);
   if(pv){x.textAlign='right';x.fillStyle='#ffd23f';x.fillText(left==null?'…':`0:${String(Math.ceil(left)).padStart(2,'0')}`,606,74);x.textAlign='left'}
@@ -1437,6 +1463,7 @@ function quickItems(){
       if(!SH){const ok=W.SHIFTS.map((s,i)=>[s,i]).filter(([s])=>W.C.shifts>=s.need);ok.slice(-3).reverse().forEach(([s,i])=>it.push([`Clock in`,s.name,()=>W.startShift(i)]))}
       else{it.push(['Say that again',c?c.name:'no one waiting',()=>c&&W.give({held:null},c),1],['Another clue',c&&c.req.type==='vague'?`${c.req.clues.length-c.req.shown} left`:'vague ones only',()=>c&&W.clue(c),1],
         ['Ask the till','halves the tip',()=>c&&W.askTill(c),1],['End shift','',()=>W.endShift(true)])}}
+    if(W&&!W.SH){it.push(['DJ nights','host one on the chalkboard',()=>{W.setBoard('dj');toast('Pick a night on the chalkboard behind the counter')}]);it.push(['Sleep till morning',W.calStr()+' '+W.hhmm(W.C.cal.t),()=>W.sleep()])}
     if(Hm){it.push(['Telly',Hm.G.on?'on':'off',()=>Hm.togglePower(),1]);
       it.push(['Wallpaper','next one you own',()=>{const C=W.C;const own=[0,1,2,3].filter(i=>i===0||C.items['wall'+i]);Hm.chooseWall(own[(own.indexOf(C.room.wall||0)+1)%own.length])},1])}
     return it}
@@ -1487,6 +1514,7 @@ function ui(){
   const h=screenHand.held,acts=[];const area=areaOf(dolly.position.x);
   if(h){const al=h.al;$('held').innerHTML=`<div><b>${esc(al.t)}</b><br><span>${esc(al.a)} · ${fmt(al.n)} plays · ${al.single?'7" single':'#'+(al.i+1)}${genreOf(al)?' · '+esc(genreOf(al)):''}</span><br>${ownedAl(al)?'<b style="color:#2ee06b">✓ In your collection: plays in full</b>':QS.free?'<b style="color:#ffd23f">Free play is on: plays in full</b>':'<b style="color:#ff5a63">✗ Not yours yet: 30-second preview only</b>'}</div>`;
     if(h.kind==='sleeve')acts.push(['Take the vinyl out','y',()=>takeOut(screenHand,screenHand,{full:true})]);
+    if(h.kind==='sleeve'&&!h.empty)acts.push([h.flipped?'🔄 Flip to the front':'🔄 Flip it over','',()=>flipHeld(screenHand)]);
     else acts.push([area==='room'||area==='home'?'Play':'Play in the listening room','y',playHeld]);
     acts.push(['Put back','',()=>putBack(screenHand)]);
     if(area==='room'||area==='shop')acts.push([`⏭ Queue next (${QUEUE.length}/3)`,'',()=>queueNext(screenHand)]);
@@ -1617,7 +1645,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={renderer,collRack,setVol,duck,get QS(){return QS},refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={renderer,collRack,flipHeld:()=>flipHeld(screenHand),get RECENT(){return RECENT},setVol,duck,get QS(){return QS},refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
@@ -1633,11 +1661,11 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
     get D(){return D},get ALL(){return ALL},get ALB(){return ALB},byKey,genreOf,get COLOURS(){return COLOURS},get playing(){return playing},
     areaOf,openPanel,findAlbum,takeFromHand,putBack,stop,buzz,say,addContactShadow,texFrom,chalkCanvas,chalkTex,updateChalkboard,frame,
-    isOut:k=>OUT.has(k),duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
+    isOut:k=>OUT.has(k),setDaylight,duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
-    goShop,makePad:null,SFX,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
-  WORK.init(API);HOME.init(API);MR.init(API);renderCollection();
+    goShop,makePad:null,SFX,SP,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
+  WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);

@@ -114,6 +114,19 @@ On Quest, tap **Your room (passthrough)** on the page (or pick **Your room** in 
 - A comfort vignette darkens the edges of your view while you smooth-turn or glide. On by default; switch it off in the quick menu's **Comfort** tab.
 - Real Quest controller models (through three.js's controller model factory) replace the simple stand-ins when the headset is online.
 
+### Time, popularity and DJ nights
+
+- **Calendar and clock**: the game starts on today's date. A wall calendar by the counter, the top bar and the chalkboard show the day, date and time. The clock runs slowly while you wander (15 game minutes a real minute), the shop window turns from night to day and back, and sleeping at home (**Sleep till morning**) starts the next day.
+- **Shifts on set days**: Saturday morning on Saturdays, weekday afternoons Monday to Friday, Throwback Night on Wednesdays and Thursdays, Friday night, Era Wars on Saturday evenings, Obsession Night on Sundays. Clocking in skips ahead to the next one.
+- **Popularity** (5–100%) starts low: a quiet backstreet shop with only a few customers a shift. Serving people well raises it, walk-outs drop it, and it slowly fades if you don't work. Higher popularity means more customers and quicker arrivals; it also sets your reputation (Scruffy Corner Shop up to Nantwich Institution).
+- **DJ nights** (chalkboard → Host a DJ night, the Work panel, or the VR quick menu): 25+ nights, including Indie Disco, Britpop, Northern Soul, Disco & Funk, House & Techno, Drum & Bass, UK Garage, Grime, Golden Era Hip-Hop, Punk, Emo, 90s Alternative, Metal, Shoegaze, Synth-pop, 60s Mod, Jazz, Folk, Country, Reggae & Dub, Latin, Afrobeat, Ambient, 80s Pop, a night of your own top records, nights for your own biggest genres, and **your Spotify playlists** (reconnect Spotify once so the DJ can read them). The DJ builds a crossfaded set from your records that fit plus classics of the genre, a booth and coloured lights appear, the crowd pays £1.50 on the door and dances, and people come to the counter asking for what the DJ just played. Hosting costs money (free in free play), raises popularity and keeps the shop busier for three days.
+
+### Records and the arcade
+
+- **Flip a record over** to read the back: the tracklist split into side A and B with your plays per song, when the artist came into your life, and a barcode. B/Y in VR, **Flip it over** on the phone.
+- **Recently played**: a rack of the records you've played in the shop, topped up with your latest scrobbles.
+- **Scrobble Arcade**: a cabinet by the listening room door with all the mini games: Higher or lower, Time attack, Pointless, Year detective, First contact and Showdown '96, with high scores.
+
 ### Off the clock: regulars who know your music
 
 When you're not on shift, three regulars hang around: **Dave** the crate digger (hidden gems: albums by artists you love that you've barely played), **Priya** the DJ (recommendations in your favourite genres) and **Marge** the retired music teacher (old flames you haven't played in years). Walk up to them and ask, or ask for a **deep cut** (the least-played song on an album you love). **Show me** puts the green arrow on the record.
@@ -191,6 +204,7 @@ Open the GitHub Pages address in Chrome and tap **Install on Android** (or ⋮ m
 | `vr.html`, `shop.js`, `lib/` | Scrobble Records VR shop (three.js r160) |
 | `sound.js`, `stacks.js` | Generated 3D sound effects; The Stacks directory board |
 | `avatars.js` | Customer avatars (100Avatars, CC0) grouped by customer type |
+| `arcade.js` | The arcade cabinet and its six games |
 | `mr.js`, `props.js` | Passthrough room mode, and the loader for open-source 3D props |
 | `assets/kaykit/` | [KayKit Furniture Bits](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0) by Kay Lousberg (CC0): furniture for the bedroom and your room |
 | `assets/boombox/` | Boom Box from the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) (CC0), textures shrunk to 512px for Quest |

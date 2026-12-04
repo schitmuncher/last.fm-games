@@ -47,6 +47,8 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 .help li{margin-bottom:6px}
 .whud{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:4;background:rgba(20,16,16,.88);border:2px solid var(--acc);border-radius:16px;padding:8px 14px;font-size:14px;max-width:min(560px,94vw);text-align:center;line-height:1.35}
 .whud span{font-size:13px;opacity:.95}
+.whud{pointer-events:none}
+@media (max-width:700px){.whud{top:calc(118px + env(safe-area-inset-top));font-size:12px;padding:6px 10px}}
 @media(max-width:560px){.bar h1{font-size:16px}.b{padding:0 11px;font-size:13px}}
 .rf .rf-title{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font:800 18px Archivo,sans-serif;padding:8px 12px;border-radius:6px;margin-right:44px}
 .rf #fq{font-family:"Courier New",monospace;font-size:18px}
@@ -58,11 +60,11 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 25 · closing time</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 26 · DJ nights</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v25</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v26</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>

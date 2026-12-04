@@ -6,7 +6,7 @@
    - poster frames you can change by tapping them
    - upgrades from the catalogue pinboard, paid for with wages and tips from work.js
    Visuals are simple boxes and canvas textures on purpose, ready to be restyled. */
-import { C, save, money, addCash, listeners, hallOfFame, MILESTONES } from './work.js';
+import { C, save, money, addCash, listeners, hallOfFame, MILESTONES, sleep } from './work.js';
 import * as PROPS from './props.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -88,6 +88,10 @@ function buildRoom() {
     for (let k = 0; k < 80; k++) { x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(Math.random() * w, Math.random() * h * .5, 1.5, 1.5) } x.fillStyle = '#f5f0d0'; x.beginPath(); x.arc(400, 70, 26, 0, 6.3); x.fill();
     x.fillStyle = '#05060f'; for (let bxx = 0; bxx < w; bxx += 70) { const bh = 80 + Math.random() * 120; x.fillRect(bxx, h - bh, 64, bh); for (let wy = h - bh + 12; wy < h - 10; wy += 22)for (let wx = bxx + 8; wx < bxx + 56; wx += 16)if (Math.random() > .6) { x.fillStyle = 'rgba(255,200,110,.7)'; x.fillRect(wx, wy, 8, 11); x.fillStyle = '#05060f' } } });
   plane(1.1, .8, new THREE.MeshBasicMaterial({ map: night }), X1 - .01, 1.55, -4.0, -Math.PI / 2);
+  const dayT = A.canvasTex(512, 384, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#78b4e8'); g.addColorStop(1, '#d6e8f4'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,250,220,.95)'; x.beginPath(); x.arc(90, 70, 30, 0, 6.3); x.fill();
+    for (let k = 0; k < 4; k++) { x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.ellipse(160 + k * 110, 60 + (k % 2) * 30, 50, 14, 0, 0, 6.3); x.fill() } const cols = ['#b6876a', '#9c6f57', '#c9b29a', '#8f8a82']; for (let bxx = 0; bxx < w; bxx += 70) { const bh = 80 + ((bxx * 13) % 110); x.fillStyle = cols[(bxx / 70 | 0) % 4]; x.fillRect(bxx, h - bh, 64, bh) } });
+  const dayWin = plane(1.1, .8, new THREE.MeshBasicMaterial({ map: dayT, transparent: true, opacity: 0 }), X1 - .012, 1.55, -4.0, -Math.PI / 2); dayWin.visible = false;
+  A.EXT.daylight.push(k => { dayWin.material.opacity = k; dayWin.visible = k > .01; moon.intensity = .8 * (1 - k); moon.color.setRGB(.56 + k * .44, .7 + k * .28, 1) });
   const wf = std(0xf6f2ea);[[0, .43, 1.2, .05], [0, -.43, 1.2, .05], [.58, 0, .05, .9], [-.58, 0, .05, .9], [0, 0, .03, .86]].forEach(([dz, dy, w, h]) => bx(.06, h, w, wf, X1 - .03, 1.55 + dy, -4.0 + dz));
   // bed along the back-right corner
   PROPS.load('bed').then(o => { o.position.set(18.97, 0, -6.47); S.add(o) }).catch(() => { bx(1.05, .32, 2.05, std(0x5a3a22), 18.95, .16, -6.45); bx(.98, .16, 1.98, std(0xf2efe6), 18.95, .4, -6.45) });
@@ -323,7 +327,7 @@ export function init(api) {
   E.pick.homeframe = (h, hit) => { const i = hit.object.userData.i, n = A.posterPool().length; if (!n) return; C.frames[i] = ((C.frames[i] ?? i) + 1) % n; save(); setFrame(i) };
   E.pick.catalogue = (h, hit) => { if (!hit.uv) return; const px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 768, r = corkRows.find(([a, b, c, d]) => px >= a && px <= c && py >= b && py <= d); if (r) r[4](); else { renderHomePanel(); A.openPanel('phome') } };
   E.acts.push((acts, area, held) => {
-    if (area === 'home') { if (!held) acts.unshift(['Wish list', 'y', () => { renderHomePanel(); A.openPanel('phome') }]) }
+    if (area === 'home') { if (!held) { acts.unshift(['Wish list', 'y', () => { renderHomePanel(); A.openPanel('phome') }]); acts.push(['🛏 Sleep till morning', '', () => sleep()]) } }
     else if (!held && !(window.WORK && window.WORK.SH)) acts.push(['🏠 Go home', '', goHome]);
   });
   E.tick.push((dt, now) => {
