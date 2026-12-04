@@ -130,3 +130,14 @@ export async function playContext({uri,device,shuffle=true}){let dev=device==='t
   if(!dev)throw new Error('No Spotify device is active. Open Spotify on your phone or speaker, or pick a device.');
   await api('/me/player/play?device_id='+encodeURIComponent(dev),{method:'PUT',body:JSON.stringify({context_uri:uri})});
   if(shuffle){try{await api('/me/player/shuffle?state=true&device_id='+encodeURIComponent(dev),{method:'PUT'})}catch(e){}}return true}
+
+/* DJ nights with full songs: play a list of tracks, read what's on now, dip the volume for a mix */
+async function pickDev(device){let dev=device==='turntable'?sdkDevice:device;if(!dev){const list=await devices();const act=list.find(d=>d.is_active)||list[0];if(sdkDevice&&!act)dev=sdkDevice;else dev=act&&act.id}
+  if(!dev)throw new Error('No Spotify device is active. Open Spotify on your phone or speaker, or pick a device.');return dev}
+export async function playUris(uris,device){const dev=await pickDev(device);await api('/me/player/play?device_id='+encodeURIComponent(dev),{method:'PUT',body:JSON.stringify({uris})});
+  try{await api('/me/player/shuffle?state=false&device_id='+encodeURIComponent(dev),{method:'PUT'})}catch(e){}return dev}
+export async function trackInfo(uris){const out={},ids=uris.map(u=>String(u).split(':').pop());
+  for(let i=0;i<ids.length;i+=50){const j=await api('/tracks?ids='+ids.slice(i,i+50).join(','));((j&&j.tracks)||[]).forEach(t=>{if(t)out[t.uri]={dur:t.duration_ms/1000,name:t.name}})}return out}
+export async function nowPlaying(){const j=await api('/me/player/currently-playing');if(!j||!j.item)return null;
+  return {uri:j.item.uri,name:j.item.name,artist:j.item.artists&&j.item.artists[0]&&j.item.artists[0].name,prog:(j.progress_ms||0)/1000,dur:(j.item.duration_ms||0)/1000,playing:!!j.is_playing}}
+export async function volume(pc){try{await api('/me/player/volume?volume_percent='+Math.round(Math.max(0,Math.min(100,pc))),{method:'PUT'})}catch(e){}}

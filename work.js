@@ -49,7 +49,7 @@ function calInit() { if (!C.start) { const d = new Date(); d.setHours(0, 0, 0, 0
 const dateOf = day => new Date(C.start + day * 864e5), weekday = day => dateOf(day).getDay();
 const calStr = (day = C.cal.day) => { const d = dateOf(day); return `${DAYN[d.getDay()]} ${d.getDate()} ${MONN[d.getMonth()]}` };
 const hhmm = t => `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-function newDay() { C.cal.day++; C.pop = Math.max(5, C.pop - .6); save(); drawCal() }
+function newDay() { C.cal.day++; C.pop = Math.max(5, C.pop - .6); if (C.gig && C.cal.day > C.gig.day && !(DJ && DJ.self)) { const g = C.gig; C.gig = null; C.pop = Math.max(5, C.pop - 4); setTimeout(() => { A.toast(`You never turned up to your own ${g.name}! People came and found the shutters down. Popularity −4.`); drawGigPosters() }, 600) } save(); drawCal() }
 function advance(min) { C.cal.t += min; while (C.cal.t >= 1440) { C.cal.t -= 1440; newDay() } }
 function jumpTo(day, t) { while (C.cal.day < day) { C.cal.t = 0; newDay() } C.cal.t = Math.max(C.cal.t, t); save(); drawCal() }
 export function popAdd(x) { C.pop = Math.max(5, Math.min(100, C.pop + (x > 0 ? x * (1 - C.pop / 125) : x))); save() }
@@ -300,7 +300,7 @@ function poseAvatar(c, swing, look = 0, dance = 0, b = 0) {
 }
 /* 2 = dancing, 1 = nodding along, -1 = not having it, 0 = nothing on */
 function groove(c, lvl, t, i) {
-  const b = t * Math.PI * 4 + i * 1.7; // two beats a second
+  const CL = window.CLUB, b = (CL && CL.k > .1 ? CL.phase * Math.PI * 2 : t * Math.PI * 4) + i * 1.7; // on the club's beat, else two a second
   if (c.av) { poseAvatar(c, 0, 0, lvl, b); c.av.wrap.position.y = lvl === 2 ? Math.abs(Math.sin(b)) * .05 : 0; c.av.wrap.rotation.y = lvl === 2 ? Math.sin(b * .5) * .35 : 0 }
   else { c.armL.rotation.x = lvl === 2 ? -2.5 + Math.sin(b) * .5 : 0; c.armR.rotation.x = lvl === 2 ? -2.5 - Math.sin(b) * .5 : 0; c.head.rotation.x = lvl === 1 ? Math.sin(b) * .15 : 0; if (lvl === -1) c.head.rotation.y = Math.sin(b * 1.3) * .35; c.g.children[0] && (c.g.children[0].position.y = lvl === 2 ? Math.abs(Math.sin(b)) * .04 : 0) }
   if (lvl === 2 && !c.danced) { c.danced = true; floatText(c, pick(['♪ ♫', 'TUNE!', '♫ ♪ ♫']), '#ffd23f'); if (Math.random() < .5 && !c.say) talk(c, pick(['Ooh, I love this one!', 'Tune!', 'Turn it up!', 'This takes me back!']), 2.2) }
@@ -411,23 +411,23 @@ const eraOf = al => SH && SH.eraMap ? SH.eraMap.get(al.key) || null : null;
 function startShift(def0) {
   if (SH) return;
   if (C.shifts < def0.need) return A.toast(`Unlocks after ${def0.need} shifts`);
-  const slot = nextSlot(def0), skipped = slot.day - C.cal.day; jumpTo(slot.day, slot.t);
-  const def = { ...def0, n: popN(def0) };
+  const slot = def0.slot || nextSlot(def0), skipped = slot.day - C.cal.day; jumpTo(slot.day, slot.t);
+  const def = { ...def0, n: def0.self ? 0 : popN(def0) };
   const plan = planShift(def), extras = [];
-  for (let i = 0; i < def.browse; i++) extras.push(def.dj ? { kind: pick(KINDS), at: 2 + i * (4 + Math.random() * 5), dance: true } : { kind: pick(KINDS), at: 8 + i * (20 + Math.random() * 25) });
+  for (let i = 0; i < def.browse; i++) extras.push(def.dj ? { kind: pick(KINDS), at: 2 + i * (def.len ? def.len * .6 / Math.max(1, def.browse) * (.5 + Math.random()) : 4 + Math.random() * 5), dance: true } : { kind: pick(KINDS), at: 8 + i * (20 + Math.random() * 25) });
   if (def.thief && Math.random() < def.thief) extras.push({ kind: KINDS.find(k => k.k === 'Goth') || KINDS[0], at: 25 + Math.random() * 60, thief: true });
   extras.forEach(e => { e.look = newLook(e.kind); if (e.thief) e.look.hood = 0x161616 });
-  const goals = GOALS.filter(g => !g.needs || (g.needs === 'thief' ? extras.some(e => e.thief) : def.seller)).sort(() => Math.random() - .5).slice(0, 2).map(g => ({ ...g, n: 0, done: false }));
+  const goals = def.self ? [] : GOALS.filter(g => !g.needs || (g.needs === 'thief' ? extras.some(e => e.thief) : def.seller)).sort(() => Math.random() - .5).slice(0, 2).map(g => ({ ...g, n: 0, done: false }));
   const yr = def.throwback ? pickYear() : null, eras = def.era ? pickTwoYears() : null;
   C.orders.splice(0, 2).forEach(o => plan.splice(Math.min(plan.length, 1 + Math.floor(Math.random() * plan.length)), 0, { kind: KINDS.find(k => k.k === o.kind) || pick(KINDS), look: o.look, order: o })); save();
-  SH = { tStart: slot.t, door: 0, limit: def.dj ? Math.max(240, plan.length * 30 + 60) : plan.length * 40 + 30, closing: false, warned60: false, wave: makeWave(plan.length + 4), arriving: null, year: yr && yr.y, yearPool: yr && yr.pool, era: eras, eraMap: eras ? new Map(eras.flatMap(e => e.pool.map(a => [a.key, e.y]))) : null, misT: 40, till: 0, def, rushAt: def.rush && Math.random() < def.rush ? def.n * 40 * (.3 + Math.random() * .3) : 1e9, cap: def.queue, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
+  SH = { tStart: slot.t, door: 0, limit: def.len || (def.dj ? Math.max(240, plan.length * 30 + 60) : plan.length * 40 + 30), closing: false, warned60: false, wave: makeWave(plan.length + 4), arriving: null, year: yr && yr.y, yearPool: yr && yr.pool, era: eras, eraMap: eras ? new Map(eras.flatMap(e => e.pool.map(a => [a.key, e.y]))) : null, misT: 40, till: 0, def, rushAt: def.rush && Math.random() < def.rush ? def.n * 40 * (.3 + Math.random() * .3) : 1e9, cap: def.queue, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
   // preload: first three right away, the rest in the background
   [...plan.map(p => p.look.av), ...extras.map(e => e.look.av)].filter(Boolean).forEach((id, i) => setTimeout(() => fetchAvatar(id).catch(() => {}), i < 3 ? 0 : i * 700));
   if (def.rain) SH.rain = snd('rain', { at: new THREE.Vector3(0, 1.4, -.1), vol: .55, loop: true, ref: 3, roll: .6 });
-  A.openPanel(null); A.teleport(-4.6, -0.95, 0);
+  A.openPanel(null); if (def.self) A.teleport(-1.6, -8.55, Math.PI); else A.teleport(-4.6, -0.95, 0);
   jarReset(); SH.next = 3 + Math.random() * 6; if (def.dj) djStart(def);
   if (skipped > 0 && !def.dj) setTimeout(() => A.toast(`${skipped === 1 ? 'Next day' : skipped + ' days later'}: ${DAYL[weekday(C.cal.day)]} ${hhmm(C.cal.t)}. ${C.pop < 25 ? 'Quiet backstreet shop for now: serve people well and host DJ nights to bring the crowds in.' : ''}`), 2600);
-  A.toast(def.dj ? `${def.name}! The DJ's on at 8pm. People pay £1.50 on the door, dance, and ask what's playing.` : SH.era ? `Era Wars: ${eras[0].y} vs ${eras[1].y}! Play one side's era and the other side moans.` : SH.year ? `Throwback Night: it's ${SH.year}! Everyone wants what you were playing back then.` : `Clocked in: ${def.name}. You're behind the counter; customers queue in front.`);
+  A.toast(def.self ? `${def.name} with ${djName()}! You're behind the decks: tap a track in your crate, then MIX.` : def.dj ? `${def.name}! The DJ's on at 8pm. People pay £1.50 on the door, dance, and ask what's playing.` : SH.era ? `Era Wars: ${eras[0].y} vs ${eras[1].y}! Play one side's era and the other side moans.` : SH.year ? `Throwback Night: it's ${SH.year}! Everyone wants what you were playing back then.` : `Clocked in: ${def.name}. You're behind the counter; customers queue in front.`);
   if (has('neon')) SH.plan.push(...planShift({ ...def, n: 1, celeb: 0, seller: 0 })); drawBoard(); A.ui(); hud();
 }
 function makeCustomer(look, kind, name, extra = {}) {
@@ -457,9 +457,19 @@ function spawn(p) {
   SH.queue.push(c); SH.spawned++; if (SH.def.dj) doorFee(c); snd('bell', { at: DOORP(), vol: .7 }); drawBubble(c); drawBoard();
 }
 function doorFee(c) { if (!SH) return; SH.door = (SH.door || 0) + 1.5; addCash(1.5); setTimeout(() => floatText(c, '+£1.50 door', '#ff7bd5'), 1200) }
+/* dance floor spots: a loose grid so nobody stands inside anyone else; overflow spills round the edge */
+const DSPOTS = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) DSPOTS.push([-2.55 + i * .68 + (j % 2) * .2, -4.45 - j * .66]);
+[[-3.3, -4.6], [-3.3, -5.4], [-3.3, -6.2], [.75, -4.5], [.75, -5.3], [-.6, -3.85], [-2, -3.85], [-3.1, -3.9]].forEach(p => DSPOTS.push(p));
+function danceSpot() {
+  const taken = people.filter(c => c.danceSpot && c.state !== 'leaving').map(c => c.danceSpot), free = DSPOTS.filter(p => !taken.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < .4));
+  const base = free.length ? free[Math.floor(Math.random() * Math.min(free.length, 20))] : null;
+  if (base) return [base[0] + (Math.random() - .5) * .12, base[1] + (Math.random() - .5) * .12];
+  for (let k = 0; k < 80; k++) { const w = k < 40 ? 1 : 1.6, p = [-1.2 + (Math.random() - .5) * 5.2 * w, -5.3 + (Math.random() - .5) * 3.4 * w]; if (p[0] > -2.6 && p[0] < -.6 && p[1] < -6.85) continue; if (!taken.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < .55)) return p }
+  return [-3.4 + Math.random() * 4.3, -3.8 - Math.random() * 2.9];
+}
 function spawnExtra(e) {
   const c = makeCustomer(e.look, e.kind, pick(NAMES.filter(n => !people.some(x => x.name === n))), { browser: true, thief: !!e.thief, state: 'browse', req: { type: 'browse', short: 'Just browsing', text: '' } });
-  const spot = e.dance ? [-2.6 + Math.random() * 2.8, -4.4 - Math.random() * 2.1] : pick(BROWSE_SPOTS); c.path = [new THREE.Vector3(-1.2, 0, -1.6), new THREE.Vector3(spot[0], 0, spot[1])];
+  const spot = e.dance ? danceSpot() : pick(BROWSE_SPOTS); if (e.dance) c.danceSpot = spot; c.path = [new THREE.Vector3(-1.2, 0, -1.6), new THREE.Vector3(spot[0], 0, spot[1])];
   c.browseT = e.dance ? 9999 : 14 + Math.random() * 14; if (e.dance) { c.dancer = true; c.clubber = true; doorFee(c) } snd('bell', { at: DOORP(), vol: .6 });
 }
 function exitPath(c) { const back = [...PATH_IN].reverse().map(([x, z]) => new THREE.Vector3(x, 0, z)); back.push(new THREE.Vector3(0, 0, .6)); return c.browser ? [new THREE.Vector3(-1.2, 0, -1.6), new THREE.Vector3(0, 0, -.25), new THREE.Vector3(0, 0, .6)] : back }
@@ -656,26 +666,44 @@ function nightList() {
   const gm = new Map(); A.ALB.forEach(a => { const g = A.genreOf(a); if (g && g !== 'Everything else') gm.set(g, (gm.get(g) || 0) + 1) });
   const mine = [...gm].sort((p, q) => q[1] - p[1]).slice(0, 4).map(([g]) => ({ id: 'g:' + g, name: `${g} Night`, ico: '🎧', match: [g.toLowerCase()], seeds: [] }));
   const sp = A.SP && A.SP.connected() ? [{ id: 'spotify', name: 'Your Spotify playlist', ico: '🟢', spotify: true, match: [], seeds: [] }] : [];
+  if (A.YT && A.YT.listId(A.YT.playlistUrl())) sp.push({ id: 'ytpl', name: 'Your YouTube playlist', ico: '🔴', ytpl: true, match: [], seeds: [] });
   return [{ id: 'fav', name: 'House Favourites (your top records)', ico: '⭐', fav: true, match: [], seeds: [] }, ...sp, ...mine, ...NIGHTS];
 }
 function ownFor(n) { if (n.fav) return A.ALB.slice(0, 40); const m = n.match.map(s => s.toLowerCase()), seen = new Set(), out = [];
   A.ALB.forEach(a => { const g = (A.genreOf(a) || '').toLowerCase(); if ((g && g !== 'everything else' && m.some(k => g.includes(k) || k.includes(g))) || n.seeds.some(s2 => sameArtist(a.a, s2))) { if (!seen.has(a.key)) { seen.add(a.key); out.push(a) } } }); return out }
 const nightCost = () => A.QS && A.QS.free ? 0 : 25 + Math.round(C.pop / 4);
+/* tempo and lighting mood for each night */
+const VIBE = { indie: [126, 'party'], britpop: [118, 'party'], northern: [116, 'disco'], disco: [118, 'disco'], house: [124, 'party'], dnb: [174, 'hard'], garage: [132, 'party'], grime: [140, 'hard'], hiphop: [92, 'party'], punk: [168, 'hard'], emo: [150, 'hard'], grunge: [120, 'hard'], metal: [150, 'hard'],
+  shoegaze: [100, 'chill'], synth: [120, 'party'], sixties: [124, 'disco'], jazz: [96, 'chill'], folk: [90, 'chill'], country: [104, 'chill'], reggae: [80, 'chill'], latin: [110, 'disco'], afro: [112, 'disco'], ambient: [80, 'chill'], eighties: [122, 'party'] };
+const vibeOf = n => VIBE[n.id] || [122, 'party'];
+/* full songs need Spotify (Premium); without it the DJ mixes 30-second previews */
+const spOK = () => !!(A.SP && A.SP.connected && A.SP.connected());
+const ytOK = () => !!(A.YT && A.YT.enabled());
+const srcFull = () => { const pref = A.LS ? A.LS.get('ss-src', 'auto') : 'auto'; if (pref === 'youtube' && ytOK()) return 'yt'; if (spOK()) return 'sp'; if (ytOK()) return 'yt'; return null };
+const srcName = s => s === 'yt' ? 'YouTube' : 'Spotify';
+const fullOK = () => !!srcFull() && C.djFull !== false;
+const spDev = () => A.LS ? A.LS.get('ss-sp-dev', '') : '';
+const djName = () => 'DJ ' + ((A.D && A.D.user) || 'You');
+const clamp01 = v => Math.max(0, Math.min(1, v));
 function hostNight(n, playlist) {
   if (SH) return A.toast('Finish your shift first'); const cost = nightCost(); if (C.cash < cost) return A.toast(`A DJ costs ${money(cost)} tonight. You've got ${money(C.cash)}.`);
   if (n.spotify && !playlist) { boardMode = 'playlists'; drawBoard(); return }
   addCash(-cost); const own = ownFor(n), fit = Math.min(.6, own.length / 25), crowd = Math.round((3 + C.pop / 100 * 9) * (1 + fit) * (n.fav ? 1.2 : 1));
-  DJ = { night: n, own, playlist, cost, set: [], i: -1, on: false, cur: null };
+  const full = !!n.spotify || !!n.ytpl || fullOK(), len = full ? (n.spotify || n.ytpl ? 1260 : 1080) : 0;
+  DJ = { night: n, own, playlist, cost, set: [], i: -1, on: false, cur: null, full, src: n.ytpl ? 'yt' : n.spotify ? 'sp' : srcFull() };
   boardMode = 'rota';
-  startShift({ id: 'dj', name: `${n.ico} ${n.name}`, from: 20, to: 24, days: null, n: crowd, queue: 3, patience: 95, wage: 0, tipX: 1.3, need: 0, browse: Math.round(crowd * .8) + 2, thief: .15, seller: 0, celeb: .25, rush: 0, dj: true, wide: 0, mix: { djtrack: 5, artist: 1, album: 1, genre: 1 }, blurb: '' });
+  startShift({ id: 'dj', name: `${n.ico} ${n.name}`, from: 20, to: 24, days: null, n: crowd, queue: 3, patience: 95, wage: 0, tipX: 1.3, need: 0, browse: Math.min(26, Math.round((Math.round(crowd * .8) + 2) * (len ? 1.5 : 1))), thief: .15, seller: 0, celeb: .25, rush: 0, dj: true, wide: 0, mix: { djtrack: 5, artist: 1, album: 1, genre: 1 }, blurb: '', len });
 }
-async function buildSet(n, ownList) {
-  const ownAll = ownList || (DJ ? DJ.own : []), own = shuffle(ownAll).slice(0, n.fav ? 7 : 5).map(al => ({ artist: al.a, al, q: al.a + ' ' + al.t }));
-  const seeds = shuffle(n.seeds).slice(0, 10 - own.length).map(a => ({ artist: a, q: a })); const list = shuffle([...own, ...seeds]);
-  const res = await Promise.all(list.map(async t => { try { const r = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent(t.q)}`); const j = await r.json();
-    const hits = (j.results || []).filter(x => x.previewUrl && (x.artistName || '').toLowerCase().includes(t.artist.toLowerCase().slice(0, 6))); const h = hits.length ? pick(hits.slice(0, 4)) : null;
-    return h ? { ...t, url: h.previewUrl, title: h.trackName } : null } catch (e) { return null } }));
-  return res.filter(Boolean).slice(0, 10);
+async function itunesTrack(artist, q) {
+  try { const r = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent(q)}`); const j = await r.json();
+    const hits = (j.results || []).filter(x => x.previewUrl && (x.artistName || '').toLowerCase().includes(artist.toLowerCase().slice(0, 6))); const h = hits.length ? pick(hits.slice(0, 4)) : null;
+    return h ? { artist, url: h.previewUrl, title: h.trackName } : null } catch (e) { return null }
+}
+async function buildSet(n, ownList, count = 10) {
+  const ownAll = ownList || (DJ ? DJ.own : []), own = shuffle(ownAll).slice(0, Math.round(count * (n.fav ? .7 : .5))).map(al => ({ artist: al.a, al, q: al.a + ' ' + al.t }));
+  const seeds = shuffle(n.seeds).slice(0, count - own.length).map(a => ({ artist: a, q: a })); const list = shuffle([...own, ...seeds]);
+  const res = await Promise.all(list.map(async t => { const h = await itunesTrack(t.artist, t.q); return h ? { ...t, url: h.url, title: h.title } : null }));
+  const seen = new Set(); return res.filter(t => t && !seen.has(t.title + t.artist) && seen.add(t.title + t.artist)).slice(0, count);
 }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a }
 function buildBooth() {
@@ -690,31 +718,261 @@ function buildBooth() {
   A.EXT.block.push(booth.userData.block = [-2.4, -.8, -7.6, -6.9]);
 }
 async function djStart(def) {
-  buildBooth(); A.stop && A.stop(); const n = DJ ? DJ.night : NIGHTS[0];
+  buildBooth(); A.stop && A.stop(); const n = DJ ? DJ.night : NIGHTS[0], [bpm, mood] = vibeOf(n);
+  if (window.CLUB) window.CLUB.on({ bpm, mood: mood === 'disco' ? 'party' : mood, palette: mood, energy: DJ.self ? DJ.energy : .8 });
+  if (DJ.self) return gigStart();
   const look = newLook(KINDS[5]); djFig = makeCustomer(look, { ...KINDS[5], k: 'resident DJ' }, pick(['DJ Priya', 'DJ Sam-I-Am', 'DJ Vinyl Vic', 'DJ Nightingale', 'DJ Crewe Cut']), { slot: -1, npc: { vibe: 2, intro: '', spec: 'dj' }, djNPC: true });
   djFig.state = 'npc'; djFig.req = { type: 'npc', text: `Tonight: ${n.name}!`, short: 'DJ', accept: () => [0, ''] }; djFig.g.position.set(-1.6, 0, -7.75); djFig.path = []; djFig.g.rotation.y = 0;
   DJ.on = true; snd('cheer', { vol: .5 });
-  if (n.spotify && DJ.playlist && A.SP) { try { await A.SP.playContext({ uri: DJ.playlist.uri, device: A.LS && A.LS.get('ss-sp-dev', '') }); DJ.sp = true; talk(djFig, `Playing your playlist “${DJ.playlist.name}”, shuffled!`, 5) } catch (e) { A.toast(e.message); DJ.sp = false } return }
-  talk(djFig, `Evening, Nantwich! Tonight it's ${n.name}!`, 4); DJ.set = await buildSet(n); if (!DJ || !DJ.on) return;
-  if (!DJ.set.length) { A.toast('The DJ couldn’t reach the music (no connection?). The crowd dances to the crackle anyway.'); return } djNext();
+  if (n.spotify && DJ.playlist && A.SP) { try { await A.SP.playContext({ uri: DJ.playlist.uri, device: spDev() }); DJ.sp = true; talk(djFig, `Playing your playlist “${DJ.playlist.name}”, shuffled, full songs!`, 5) } catch (e) { A.toast(e.message); DJ.sp = false } return }
+  if (n.ytpl) { try { await A.YT.playList(A.YT.listId(A.YT.playlistUrl()), null, true); A.YT.setVolume(A.QS ? A.QS.vol : .85); DJ.yt = true; talk(djFig, 'Playing your YouTube playlist, shuffled, music videos on the big screen!', 5) } catch (e) { A.toast(e.message) } return }
+  talk(djFig, `Evening, Nantwich! Tonight it's ${n.name}!`, 4); DJ.set = await buildSet(n, null, DJ.full ? 6 : 10); if (!DJ || !DJ.on) return;
+  if (!DJ.set.length) { A.toast('The DJ couldn’t reach the music (no connection?). The crowd dances to the crackle anyway.'); return }
+  if (DJ.full) { try { if (DJ.src === 'yt') await djYouTubeSet(); else await djSpotifySet(); return } catch (e) { A.toast(`${e.message} The DJ is mixing 30-second previews instead.`); DJ.full = false; DJ.sp = false; if (SH) SH.limit = Math.max(SH.el + 240, 240) } }
+  djNext();
+}
+/* the NPC's set as full songs on Spotify: one queue of tracks, the night lasts as long as the set */
+async function djSpotifySet() {
+  const got = []; for (const t of DJ.set) { try { const m = await A.SP.matchTrack(t.artist, t.title); if (m) got.push({ ...t, uri: m.uri }) } catch (e) { if (e.status === 401 || e.status === 403) throw e } if (!DJ || !DJ.on) return }
+  if (!got.length) throw new Error('Couldn’t find the set on Spotify.');
+  const info = await A.SP.trackInfo(got.map(t => t.uri)).catch(() => ({})); got.forEach(t => t.dur = (info[t.uri] || {}).dur || 210);
+  await A.SP.playUris(got.map(t => t.uri), spDev()); if (!DJ || !DJ.on) { A.SP.pause(); return }
+  DJ.set = got; DJ.sp = true; DJ.i = 0; DJ.cur = got[0]; djAnnounce();
+  if (SH) SH.limit = Math.max(SH.el + 60, SH.el + got.reduce((a, t) => a + t.dur, 0) + 10);
+}
+/* the NPC's set as YouTube videos: one playlist, music videos on SCROBBLE TV */
+async function djYouTubeSet() {
+  const got = []; for (const t of DJ.set) { try { const v = await A.YT.findSong(t.artist, t.title); if (v) got.push({ ...t, yt: v.id }) } catch (e) { if (!got.length) throw e; break } if (!DJ || !DJ.on) return }
+  if (!got.length) throw new Error('Couldn’t find the set on YouTube.');
+  await A.YT.playList(got.map(t => t.yt), null); A.YT.setVolume(A.QS ? A.QS.vol : .85); if (!DJ || !DJ.on) { A.YT.pause(); return }
+  DJ.set = got; DJ.yt = true; DJ.i = 0; DJ.cur = got[0]; djAnnounce(); if (SH) SH.limit = Math.max(SH.el + 60, SH.el + got.length * 215);
+}
+function ytPoll(dt) {
+  DJ.ytT = (DJ.ytT || 0) - dt; if (DJ.ytT > 0) return; DJ.ytT = .5; const np = A.YT.now(); if (!np) return; DJ.ytNp = np;
+  if (DJ.self) { const t = DJ.cur; if (!t || !t.yt || DJ.src !== 'yt') return; if (np.id !== t.yt) return; const nx = DJ.live === 0 ? 1 : 0; if (np.ended || (np.dur && np.prog > np.dur - (DJ.decks[nx] ? 3 : .6))) gigEnded(); return }
+  if (DJ.night && DJ.night.ytpl) { if (np.title && (!DJ.cur || DJ.cur.title !== np.title)) { DJ.cur = { title: np.title, artist: np.author || '' }; djAnnounce() } return }
+  const i = DJ.set.findIndex(t => t.yt === np.id); if (i >= 0 && i !== DJ.i) { DJ.i = i; DJ.cur = DJ.set[i]; djAnnounce() }
+  if (np.ended && i === DJ.set.length - 1 && SH && !SH.closing) SH.el = Math.max(SH.el, SH.limit - 20);
+}
+function djAnnounce() {
+  const t = DJ && DJ.cur; if (!t) return; window.CLUB && window.CLUB.kick();
+  if (djFig) { djFig.req.text = `Now playing: “${t.title}” by ${t.artist}`; drawBubble(djFig) }
+  people.filter(c => c.clubber && c.state === 'browse').slice(0, 3).forEach((c, k) => setTimeout(() => floatText(c, pick(['♪ ♫', 'TUNE!', '🙌']), '#ffd23f'), 400 + k * 500));
+}
+function playPreview(url) {
+  const a = new Audio(); a.crossOrigin = 'anonymous'; a.src = url; a.volume = A.QS ? A.QS.vol : .85; a._xf = false;
+  const old = djAudio; djAudio = a; a.play().then(() => { try { A.SFX.musicFrom(a, booth.userData.src, A.EXT.speakers.flatMap(f => f())) } catch (e) { } }).catch(() => { });
+  if (old) { let v = old.volume; const fade = setInterval(() => { v -= .08; if (v <= 0) { old.pause(); clearInterval(fade) } else old.volume = v }, 120) }
+  return a;
 }
 function djNext() {
   if (!DJ || !DJ.on) return; DJ.i++; if (DJ.i >= DJ.set.length) { DJ.cur = null; if (SH && !SH.closing) { SH.el = Math.max(SH.el, SH.limit - 25); A.toast('Last song! The night is winding down.') } if (DJ.i > DJ.set.length + 1) return; DJ.i = 0 }
-  const t = DJ.set[DJ.i]; DJ.cur = t; const a = new Audio(); a.crossOrigin = 'anonymous'; a.src = t.url; a.volume = A.QS ? A.QS.vol : .85; a._xf = false;
-  const old = djAudio; djAudio = a; a.play().then(() => { try { A.SFX.musicFrom(a, booth.userData.src, A.EXT.speakers.flatMap(f => f())) } catch (e) { } }).catch(() => { });
-  if (old) { let v = old.volume; const fade = setInterval(() => { v -= .08; if (v <= 0) { old.pause(); clearInterval(fade) } else old.volume = v }, 120) }
-  if (djFig) { djFig.req.text = `Now playing: “${t.title}” by ${t.artist}`; drawBubble(djFig) }
+  const t = DJ.set[DJ.i]; DJ.cur = t; playPreview(t.url); djAnnounce();
+}
+function djPoll(dt) {
+  DJ.pollT = (DJ.pollT || 0) - dt; if (DJ.pollT > 0 || DJ.polling) return; DJ.pollT = DJ.self ? 2 : 3.5; DJ.polling = true;
+  A.SP.nowPlaying().then(np => { if (!DJ) return; DJ.np = np; DJ.npAt = performance.now(); if (!np) return; if (DJ.self) return gigPoll(np);
+    const i = DJ.set.findIndex(t => t.uri === np.uri);
+    if (i >= 0 && i !== DJ.i) { DJ.i = i; DJ.cur = DJ.set[i]; djAnnounce() }
+    else if (i < 0 && DJ.playlist && (!DJ.cur || DJ.cur.title !== np.name)) { DJ.cur = { title: np.name, artist: np.artist || '' }; djAnnounce() } }).catch(() => { }).finally(() => { if (DJ) DJ.polling = false });
 }
 function djTick(dt) {
   if (!DJ || !DJ.on) return;
-  if (djAudio && djAudio.duration && !djAudio._xf && djAudio.currentTime > djAudio.duration - 2.5) { djAudio._xf = true; djNext() }
-  if (booth) { const t = performance.now() / 1000; booth.userData.lights.forEach((l, i) => { l.position.x = -1.5 + i * 1.5 + Math.sin(t * 1.3 + i) * 1.2; l.intensity = 1.6 + Math.max(0, Math.sin(t * 8 + i * 2)) * 1.4 }); [-.4, .4].forEach(dx => { const p = booth.userData['p' + dx]; if (p) p.rotation.y -= dt * 3.5 }) }
+  if (DJ.sp) djPoll(dt); if (DJ.yt) ytPoll(dt);
+  if (DJ.self) gigTick(dt);
+  else { if (djAudio && djAudio.duration && !djAudio._xf && djAudio.currentTime > djAudio.duration - 2.5) { djAudio._xf = true; djNext() }
+    if (window.CLUB) window.CLUB.energy = .6 + .35 * Math.min(1, people.filter(c => c.clubber).length / 10) }
+  if (booth) { const t = performance.now() / 1000, B = window.CLUB ? window.CLUB.beat : 0; const cols = window.CLUB && window.CLUB.cols; booth.userData.lights.forEach((l, i) => { l.position.x = -1.5 + i * 1.5 + Math.sin(t * 1.3 + i) * 1.2; l.intensity = 1.4 + B * 2.6; if (cols && cols[i]) l.color.setHex(cols[i]) }); [-.4, .4].forEach(dx => { const p = booth.userData['p' + dx]; if (p) p.rotation.y -= dt * 3.5 }) }
 }
 function djFinish(done) {
-  const d = DJ || { cost: 0 }; const heads = SH ? SH.plan.length + SH.extras.length : 0, gain = Math.min(14, 3 + heads * .35 + (SH && SH.plan.length ? done / SH.plan.length * 4 : 0));
+  const d = DJ || { cost: 0 }; const heads = SH ? SH.plan.length + SH.extras.length : 0;
+  let gain = Math.min(14, 3 + heads * .35 + (SH && SH.plan.length ? done / SH.plan.length * 4 : 0)), self = null;
+  if (d.self) { const avg = d.eN ? d.eSum / d.eN : 0; gain = Math.max(0, Math.min(18, 1 + avg * 11 + heads * .3 + d.promo)); if (avg < .25) gain = Math.max(0, gain - 4);
+    self = { avg, played: d.played.length, fit: d.played.filter(p => p.fit).length, reqs: d.reqsDone || 0, tips: d.tips, left: d.left || 0, mixes: d.mixes, best: d.played.slice().sort((a, b) => b.d - a.d)[0] }; C.gig = null; C.djNights = (C.djNights || 0) + 1 }
   popAdd(gain); C.buzz = C.cal.day + 3; C.nights++; (C.nightLog = C.nightLog || []).push({ day: C.cal.day, name: d.night ? d.night.name : 'DJ night' }); if (C.nightLog.length > 60) C.nightLog.shift(); save();
-  if (djAudio) { djAudio.pause(); djAudio = null } if (d.sp && A.SP) A.SP.pause(); if (booth) { booth.visible = false; const k = A.EXT.block.indexOf(booth.userData.block); if (k >= 0) A.EXT.block.splice(k, 1); booth.userData.block = null; booth = null }
-  if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain }; DJ = null; drawCal(); return out;
+  if (djAudio) { djAudio.pause(); djAudio = null } if (d.sp && A.SP) A.SP.pause(); if (d.yt && A.YT) A.YT.pause(); window.CLUB && window.CLUB.off();
+  if (booth) { booth.visible = false; const k = A.EXT.block.indexOf(booth.userData.block); if (k >= 0) A.EXT.block.splice(k, 1); booth.userData.block = null; if (booth.userData.console) { const m = booth.userData.console.userData.screen; const pi = A.pickables.indexOf(m); if (pi >= 0) A.pickables.splice(pi, 1); booth.remove(booth.userData.console) } booth = null }
+  if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain, self, name: d.night && d.night.name }; DJ = null; drawCal(); drawGigPosters(); return out;
+}
+
+/* ---------------------------------------------------------------
+   BE THE DJ: book your own night, advertise it, then play it yourself.
+   Pick a genre and how hard to promote it. Posters go up (in the shop and facing the street), customers talk
+   about it, and on the night you're behind the decks with a crate: tracks that fit the night, a few wildcards from
+   your own top records, and shouted requests. Keep the floor full: on-genre tracks and requests lift the energy,
+   off-genre tracks, repeats and dead air kill it. Energy drives the dancing, the lights, tips and how much
+   popularity you get.
+   --------------------------------------------------------------- */
+const PROMOS = [
+  { name: 'Word of mouth', ico: '🗣', cost: 0, x: 1, days: 0, when: 'tonight, no posters' },
+  { name: 'Flyers on the counter', ico: '📄', cost: 6, x: 1.35, days: 1, when: 'tomorrow night' },
+  { name: 'Posters round town', ico: '🖼', cost: 15, x: 1.7, days: 1, when: 'tomorrow night' },
+  { name: 'Posters and a local radio advert', ico: '📻', cost: 30, x: 2.2, days: 2, when: 'in two days' } ];
+let gigPick = null, gigPage = 0, posters = [];
+const gigNight = g => nightList().find(n => n.id === g.id) || NIGHTS.find(n => n.id === g.id) || NIGHTS[0];
+const gigWhen = g => g.day === C.cal.day ? 'tonight' : g.day === C.cal.day + 1 ? 'tomorrow' : `${DAYL[weekday(g.day)]} ${dateOf(g.day).getDate()} ${MONN[dateOf(g.day).getMonth()]}`;
+const gigDate = g => `${DAYN[weekday(g.day)]} ${dateOf(g.day).getDate()} ${MONN[dateOf(g.day).getMonth()]}`;
+function gigCrowd(g, promo) { const n = gigNight(g), fit = Math.min(.5, ownFor(n).length / 20), p = PROMOS[promo != null ? promo : g.promo]; return Math.max(3, Math.min(28, Math.round((4 + C.pop / 100 * 10) * p.x * (1 + fit) + (g.hype || 0) * .6))) }
+function bookGig(n, pi) {
+  if (SH) return A.toast('Finish your shift first'); if (C.gig) return A.toast(`You've already got ${C.gig.name} booked for ${gigWhen(C.gig)}.`);
+  const p = PROMOS[pi], cost = A.QS && A.QS.free ? 0 : p.cost; if (C.cash < cost) return A.toast(`${p.name} costs ${money(cost)}. You've got ${money(C.cash)}.`);
+  let day = C.cal.day + p.days; if (day === C.cal.day && C.cal.t >= 22 * 60) day++;
+  addCash(-cost); C.gig = { id: n.id, name: n.name, ico: n.ico, promo: pi, day, hype: 0 }; save();
+  boardMode = 'rota'; gigPick = null; drawGigPosters(); drawBoard(); renderPanel(); snd('cheer', { vol: .35 });
+  A.toast(`Booked: ${n.name} with ${djName()}, ${gigWhen(C.gig)} at 8pm.${pi ? ' The posters are up: customers will start talking about it.' : ' Tell your customers!'}`);
+}
+function cancelGig() { if (!C.gig) return; const g = C.gig; C.gig = null; save(); drawGigPosters(); drawBoard(); renderPanel(); A.toast(`Cancelled ${g.name}. The posters come down (no refund).`) }
+function gigChat(c) {
+  if (!C.gig || !people.includes(c) || c.state === 'leaving') return; const g = C.gig, w = gigWhen(g);
+  talk(c, pick([`Saw your poster! ${g.name} ${w}? I'll be there.`, `Is it you DJing ${w}? ${g.name}! Count me in.`, `My mate won't shut up about your ${g.name} night.`, `${g.name} ${w}… are you playing any proper classics?`, `Me and the lads are coming to ${g.name}!`]), 4);
+  g.hype = Math.min(10, (g.hype || 0) + 1); save(); floatText(c, '🎤 +hype', '#ff7bd5');
+}
+function startGig() {
+  const g = C.gig; if (!g) return; if (SH) return A.toast('Finish your shift first'); if (g.day < C.cal.day) return;
+  const n = gigNight(g), crowd = gigCrowd(g), full = fullOK();
+  DJ = { self: true, night: n, own: ownFor(n), cost: 0, full, src: srcFull(), set: [], crate: [], decks: [null, null], live: -1, cur: null, energy: .4, eSum: 0, eN: 0, lvl: 1, played: [], reqs: [], hypeCD: 0, page: 0, tips: 0, mixes: 0, on: false, crowd, promo: g.promo, loading: true, reqT: 25, tipT: 20, msg: null };
+  boardMode = 'rota'; const t0 = g.day === C.cal.day ? Math.min(23 * 60, Math.max(C.cal.t, 20 * 60)) : 20 * 60;
+  startShift({ id: 'gig', name: `🎤 ${n.name}`, from: 20, to: 24, days: null, slot: { day: g.day, t: t0 }, n: 0, self: true, queue: 1, patience: 95, wage: 0, tipX: 1, need: 0, browse: crowd, thief: 0, seller: 0, celeb: 0, rush: 0, dj: true, wide: 0, mix: { djtrack: 1 }, blurb: '', len: full ? 1200 : 540 });
+}
+async function gigStart() {
+  DJ.on = true; buildConsole(); drawConsole();
+  const n = DJ.night, fit = (await buildSet(n, null, 14)).map(t => ({ ...t, fit: true, g: n.name }));
+  const ownKeys = new Set(DJ.own.map(a => a.key)), off = shuffle(A.ALB.slice(0, 60).filter(a => !ownKeys.has(a.key))).slice(0, 4);
+  const offT = (await Promise.all(off.map(async al => { const t = await itunesTrack(al.a, al.a + ' ' + al.t); return t && { ...t, al, fit: false, g: A.genreOf(al) || 'something else' } }))).filter(Boolean);
+  if (!DJ || !DJ.self) return; DJ.crate = shuffle([...fit, ...offT]); DJ.loading = false;
+  if (!DJ.crate.length) A.toast('Your crate came up empty: no connection to the music. End the night from the console.');
+  drawConsole();
+}
+const gigReq = t => DJ.reqs.find(r => sameArtist(r.artist, t.artist));
+function gigLoad(t) {
+  if (!DJ || !DJ.self || !t) return; const d = DJ.live === 0 ? 1 : 0;
+  if (DJ.live >= 0 && DJ.decks[DJ.live] === t) return A.toast('That one’s already playing');
+  DJ.decks[d] = t; snd('needle', { vol: .45, at: new THREE.Vector3(-1.6, 1, -7.3) });
+  if (DJ.live < 0 || !DJ.cur) return gigGo(d, false);
+  DJ.msg = { text: `Loaded on deck ${'AB'[d]}: hit MIX when you're ready`, col: '#9fd8c4', t: 4 }; drawConsole();
+}
+function gigMix() { if (!DJ || !DJ.self) return; const d = DJ.live === 0 ? 1 : 0; if (!DJ.decks[d]) return A.toast('Load the next track first: tap one in your crate'); gigGo(d, true) }
+function gigGo(d, manual) {
+  const t = DJ.decks[d]; if (!t) return; const prev = DJ.live, wasPlaying = !!DJ.cur; if (prev >= 0 && prev !== d) DJ.decks[prev] = null;
+  DJ.live = d; DJ.cur = t; DJ.dead = 0; DJ.deadSaid = false; gigPlay(t); gigScore(t, manual && wasPlaying); drawConsole();
+}
+async function gigPlay(t) {
+  if (DJ.full && DJ.src === 'yt') { try { if (!t.yt) { const v = await A.YT.findSong(t.artist, t.title); if (!v) throw new Error(`“${t.title}” isn’t on YouTube.`); t.yt = v.id }
+      if (!DJ || DJ.cur !== t) return; if (djAudio) { djAudio.pause(); djAudio = null } await A.YT.play(t.yt, err => { if (err && DJ && DJ.cur === t) { A.toast(A.YT.problem() + ' Playing the preview.'); playPreview(t.url) } }); A.YT.setVolume(A.QS ? A.QS.vol : .85); DJ.yt = true; DJ.ytT = 1.5; return }
+    catch (e) { if (!DJ) return; if (/key|quota|load/i.test(e.message)) { DJ.full = false; A.toast(`${e.message} Switching to 30-second previews.`) } else A.toast(`${e.message} Playing the preview.`) } }
+  if (DJ.full && DJ.src !== 'yt') { try { if (!t.uri) { const m = await A.SP.matchTrack(t.artist, t.title); if (!m) throw new Error(`“${t.title}” isn’t on Spotify.`); t.uri = m.uri }
+      if (!t.dur) { const info = await A.SP.trackInfo([t.uri]).catch(() => ({})); t.dur = (info[t.uri] || {}).dur || 210 }
+      if (!DJ || DJ.cur !== t) return; await A.SP.playUris([t.uri], spDev()); DJ.sp = true; DJ.np = { uri: t.uri, prog: 0, dur: t.dur, playing: true }; DJ.npAt = performance.now(); DJ.pollT = 3; if (djAudio) { djAudio.pause(); djAudio = null } return }
+    catch (e) { if (!DJ) return; if (e.status === 403 || /premium|device|connect/i.test(e.message)) { DJ.full = false; A.toast(`${e.message} Switching to 30-second previews.`) } else A.toast(`${e.message} Playing the preview.`) } }
+  if (!DJ || DJ.cur !== t) return; if (DJ.sp && A.SP) { A.SP.pause(); DJ.sp = false } if (DJ.yt && A.YT) { A.YT.pause(); DJ.yt = false } const a = playPreview(t.url); a.addEventListener('ended', () => { if (DJ && DJ.cur === t) gigEnded() });
+}
+function gigEnded() { if (!DJ || !DJ.self) return; const nx = DJ.live === 0 ? 1 : 0; if (DJ.decks[nx]) { DJ.msg = { text: 'Auto-mixed: the record ran out, so the next one dropped in', col: '#ffd23f', t: 4 }; gigGo(nx, false) } else { DJ.cur = null; if (DJ.live >= 0) DJ.decks[DJ.live] = null; DJ.dead = 0; drawConsole() } }
+function gigPoll(np) {
+  const t = DJ.cur; if (!t || !t.uri || !DJ.full || DJ.src === 'yt') return;
+  if (np.uri !== t.uri) { if ((performance.now() - (DJ.goAt || 0)) > 6000) { A.SP.pause(); gigEnded() } return }
+  const nx = DJ.live === 0 ? 1 : 0; if (np.dur && np.prog > np.dur - (DJ.decks[nx] ? 3 : 1.2)) gigEnded(); else if (!np.playing && np.prog > 5) gigEnded();
+}
+function crowd(n = 3) { return shuffle(people.filter(c => c.clubber && c.state === 'browse')).slice(0, n) }
+function gigScore(t, manual) {
+  DJ.goAt = performance.now(); const req = gigReq(t), last = DJ.played[DJ.played.length - 1]; let d = 0, msg = '', col = '#5bd17a';
+  const again = DJ.played.some(p => p.title === t.title && p.artist === t.artist);
+  if (req) { d += .2; msg = `★ ${req.c.name}'s request! +£2 tip`; DJ.reqs.splice(DJ.reqs.indexOf(req), 1); DJ.reqsDone = (DJ.reqsDone || 0) + 1; addCash(2); DJ.tips += 2;
+    if (people.includes(req.c)) { talk(req.c, pick(['YESSS! That’s my song!', 'You absolute legend!', 'I asked for this one! Thank you!']), 3); floatText(req.c, '+£2 tip', '#ffd23f') } }
+  else if (t.fit) { d += .12; msg = pick(['The floor loves it', 'Right on the money', 'Big tune!', 'Hands in the air']) }
+  else { d -= .16; msg = `That's not ${DJ.night.name}: they came for what was on the posters`; col = '#ff5a63' }
+  if (again) { d -= .14; msg = 'You already played that one!'; col = '#ff5a63' } else if (last && sameArtist(last.artist, t.artist)) { d -= .05; if (!req) { msg = 'Same artist twice in a row: a bit samey'; col = '#ffb347' } }
+  if (manual) { d += .04; DJ.mixes++; if (d > 0 && !req) msg = 'Smooth mix! ' + msg }
+  DJ.energy = clamp01(DJ.energy + d); DJ.played.push({ title: t.title, artist: t.artist, fit: !!t.fit || !!req, d }); DJ.msg = { text: msg, col, t: 5 };
+  const at = new THREE.Vector3(-1.2, 1.4, -5.4);
+  if (d > .05) { snd('cheer', { at, vol: .55 }); crowd(3).forEach((c, k) => setTimeout(() => { floatText(c, pick(['🙌', 'TUNE!', '♫ ♪ ♫', 'WOOO!']), '#ffd23f'); if (k === 0 && Math.random() < .5 && !c.say) talk(c, pick(['Ohhh I love this one!', 'TUNE!', 'Get in!']), 2) }, k * 350)) }
+  else if (d < 0) { snd('huff', { at, vol: .5 }); crowd(2).forEach((c, k) => setTimeout(() => { floatText(c, '👎', '#ff5a63'); if (!c.say) talk(c, pick(['What is this?', 'Boo! Play some ' + (DJ.night.seeds[0] || 'proper music') + '!', 'Not this…', 'Wrong night, mate!']), 2.4) }, k * 400)) }
+}
+function gigHype() {
+  if (!DJ || !DJ.self) return; if (DJ.hypeCD > 0) return A.toast(`Save your voice: ${Math.ceil(DJ.hypeCD)}s`); DJ.hypeCD = 25;
+  if (!DJ.cur) { DJ.msg = { text: 'Shouting into silence… put a record on first!', col: '#ff5a63', t: 4 }; drawConsole(); return }
+  const line = pick([`Make some noise, Nantwich!`, `Is everybody having a good time?!`, `This one's for the ${DJ.night.name} crew!`, `Hands up if you love ${DJ.night.name}!`]);
+  if (DJ.energy > .3) { DJ.energy = clamp01(DJ.energy + .07); snd('cheer', { at: new THREE.Vector3(-1.2, 1.4, -5.4), vol: .7 }); crowd(4).forEach((c, k) => setTimeout(() => floatText(c, pick(['WOOOO!', '🙌', 'YEAAAH!']), '#ff7bd5'), k * 200)); window.CLUB && window.CLUB.kick(); DJ.msg = { text: `📣 “${line}” The crowd roars back!`, col: '#ff7bd5', t: 4 } }
+  else { DJ.energy = clamp01(DJ.energy - .03); const c = crowd(1)[0]; if (c) talk(c, 'Er… woo?', 2); DJ.msg = { text: `📣 “${line}” …tumbleweed. Win them back with a better track.`, col: '#ffb347', t: 4 } }
+  drawConsole();
+}
+function gigTick(dt) {
+  if (!DJ.cur) { DJ.dead = (DJ.dead || 0) + dt; if (DJ.crate.length) DJ.energy = clamp01(DJ.energy - .03 * dt); if (DJ.dead > 4 && !DJ.deadSaid && DJ.played.length) { DJ.deadSaid = true; const c = crowd(1)[0]; if (c) talk(c, pick(['Oi! Put a record on!', 'Hello?! Music?!', 'Did the DJ fall asleep?']), 3) } }
+  else { const last = DJ.played[DJ.played.length - 1]; DJ.energy = clamp01(DJ.energy + (last && last.fit ? .004 : -.006) * dt) }
+  DJ.eSum += DJ.energy * dt; DJ.eN += dt; DJ.lvl = !DJ.cur ? -1 : DJ.energy > .55 ? 2 : DJ.energy > .28 ? 1 : -1;
+  if (window.CLUB) window.CLUB.energy = DJ.cur ? .25 + DJ.energy * .75 : .12; DJ.hypeCD = Math.max(0, DJ.hypeCD - dt); if (DJ.msg) { DJ.msg.t -= dt; if (DJ.msg.t <= 0) DJ.msg = null }
+  // shouted requests
+  DJ.reqT -= dt; if (DJ.reqT <= 0 && DJ.crate.length) { DJ.reqT = 35 + Math.random() * 35; const c = crowd(1)[0];
+    if (c && DJ.reqs.length < 3) { const left = DJ.crate.filter(t => !DJ.played.some(p => p.title === t.title)), art = left.length && Math.random() < .75 ? pick(left).artist : pick(DJ.night.seeds.length ? DJ.night.seeds : left.map(t => t.artist));
+      if (art && !DJ.reqs.some(r => r.artist === art)) { DJ.reqs.push({ artist: art, c, t: 55 }); talk(c, pick([`Any ${art}?!`, `Play some ${art}!`, `DJ! ${art}, please!`]), 4); floatText(c, '★ request', '#ffd23f') } } }
+  DJ.reqs.forEach(r => r.t -= dt); DJ.reqs.filter(r => r.t <= 0).forEach(r => { if (people.includes(r.c) && !r.c.say) talk(r.c, 'Never mind then…', 2) }); DJ.reqs = DJ.reqs.filter(r => r.t > 0 && people.includes(r.c));
+  // empty floor when it's dead, tips when it's rammed
+  if (DJ.energy < .2 && DJ.played.length) { DJ.leaveT = (DJ.leaveT == null ? 8 : DJ.leaveT) - dt; if (DJ.leaveT <= 0) { DJ.leaveT = 9; const c = crowd(1)[0]; if (c) { c.bored = true; talk(c, pick(['This is dead. I’m off.', 'Boring! Night.', 'Is this a funeral?']), 2.5); c.browseT = 0; DJ.left = (DJ.left || 0) + 1 } } } else DJ.leaveT = null;
+  if (DJ.energy > .72 && DJ.cur) { DJ.tipT -= dt; if (DJ.tipT <= 0) { DJ.tipT = 22 + Math.random() * 20; const c = crowd(1)[0]; if (c) { floatText(c, '+£1 for the DJ', '#ffd23f'); addCash(1); DJ.tips += 1 } } }
+  // a preview that's nearly over with the next record waiting
+  if ((!DJ.full || !DJ.yt) && !DJ.sp && djAudio && DJ.cur && djAudio.duration && !djAudio._xf && djAudio.currentTime > djAudio.duration - 2) { const nx = DJ.live === 0 ? 1 : 0; if (DJ.decks[nx]) { djAudio._xf = true; gigEnded() } }
+  DJ.conT = (DJ.conT || 0) - dt; if (DJ.conT <= 0) { DJ.conT = .25; drawConsole() }
+}
+/* the DJ console: a screen on the booth facing you */
+let conC = null, conCells = [];
+function buildConsole() {
+  if (!booth || booth.userData.console) return; conC = document.createElement('canvas'); conC.width = 1024; conC.height = 640;
+  const tex = new THREE.CanvasTexture(conC); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const g = new THREE.Group(); g.position.set(0, 1.2, -.16); g.rotation.y = Math.PI; booth.add(g);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.92, .575), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.rotation.x = -.5; g.add(scr);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(.95, .6, .02), new THREE.MeshStandardMaterial({ color: 0x111116 })); back.rotation.x = -.5; back.position.z = -.012; g.add(back);
+  scr.userData = { type: 'djdesk' }; A.pickables.push(scr); g.userData = { screen: scr, tex }; booth.userData.console = g;
+}
+function drawConsole() {
+  if (!conC || !DJ || !DJ.self) return; const x = conC.getContext('2d'), W = 1024, H = 640; conCells = [];
+  const T = (t, px, py, sz, col = '#f2efe6', al = 'left', max = 900, wt = 700) => { x.textAlign = al; x.font = `${wt} ${sz}px Archivo,sans-serif`; x.fillStyle = col; x.fillText(t, px, py, max) };
+  const btn = (bx, by, bw, bh, label, col, fn, on = true) => { x.fillStyle = on ? col : '#2a2a33'; x.fillRect(bx, by, bw, bh); T(label, bx + bw / 2, by + bh / 2 + 12, 32, on ? '#111' : '#666', 'center', bw - 10, 900); if (on) conCells.push([bx, by, bx + bw, by + bh, fn]) };
+  x.fillStyle = '#0b0b12'; x.fillRect(0, 0, W, H);
+  T(`🎤 ${djName()} · ${DJ.night.ico} ${DJ.night.name}`, 24, 44, 30, '#ff7bd5', 'left', 640, 900);
+  const clubbers = people.filter(c => c.clubber && c.state !== 'leaving').length; T(`⏱ ${SH ? mmss(leftOf()) : '0:00'} · 👥 ${clubbers} · tips ${money(DJ.tips)}`, W - 24, 44, 26, '#9fd8c4', 'right');
+  // energy
+  const e = DJ.energy, lab = !DJ.cur ? 'DEAD AIR!' : e > .8 ? 'RAMMED!' : e > .55 ? 'Bouncing' : e > .28 ? 'Warming up' : 'Dying on its feet';
+  x.fillStyle = '#22222c'; x.fillRect(24, 62, 976, 26); x.fillStyle = e > .55 ? '#5bd17a' : e > .28 ? '#ffd23f' : '#ff5a63'; x.fillRect(24, 62, 976 * e, 26); T(`ENERGY · ${lab}`, 34, 83, 20, '#111', 'left', 600, 900);
+  // now playing
+  const t = DJ.cur; let prog = 0;
+  if (t) { if (DJ.yt && DJ.ytNp && t.yt === DJ.ytNp.id) prog = DJ.ytNp.dur ? DJ.ytNp.prog / DJ.ytNp.dur : 0; else if (DJ.full && DJ.np && DJ.np.uri === t.uri) { const el = DJ.np.prog + (DJ.np.playing ? (performance.now() - DJ.npAt) / 1000 : 0); prog = DJ.np.dur ? Math.min(1, el / DJ.np.dur) : 0 } else if (djAudio && djAudio.duration) prog = djAudio.currentTime / djAudio.duration }
+  T(t ? `▶ ${t.title} — ${t.artist}` : DJ.loading ? 'Digging through the crate…' : 'Nothing playing: pick a track!', 24, 130, 30, t ? '#fff' : '#ff9a9a', 'left', 976);
+  x.fillStyle = '#22222c'; x.fillRect(24, 142, 976, 8); x.fillStyle = '#ff7bd5'; x.fillRect(24, 142, 976 * prog, 8);
+  // decks and mix
+  [0, 1].forEach(d => { const bx = d ? 640 : 24, live = DJ.live === d && DJ.cur, tr = DJ.decks[d]; x.strokeStyle = live ? '#5bd17a' : '#444'; x.lineWidth = 4; x.strokeRect(bx, 162, 360, 74);
+    T(`DECK ${'AB'[d]}${live ? ' · LIVE' : tr ? ' · next' : ''}`, bx + 14, 190, 20, live ? '#5bd17a' : '#9fd8c4', 'left', 330, 900); T(tr ? tr.title : 'empty', bx + 14, 222, 24, tr ? '#f2efe6' : '#666', 'left', 330) });
+  const nx = DJ.live === 0 ? 1 : 0; btn(402, 162, 220, 74, DJ.cur ? 'MIX ▶' : 'PLAY ▶', '#5bd17a', gigMix, !!DJ.decks[nx]);
+  // crate
+  const per = 7, list = DJ.crate, pages = Math.max(1, Math.ceil(list.length / per)); DJ.page = ((DJ.page % pages) + pages) % pages;
+  T(`YOUR CRATE  ✓ fits tonight · ✗ wildcard · ★ requested · ↺ played`, 24, 270, 20, '#9fd8c4', 'left', 760, 700); T(`${DJ.page + 1}/${pages}`, W - 120, 270, 20, '#9fd8c4', 'center');
+  list.slice(DJ.page * per, DJ.page * per + per).forEach((tr, i) => { const y = 282 + i * 40, req = gigReq(tr), played = DJ.played.some(p => p.title === tr.title && p.artist === tr.artist), onDeck = DJ.decks.includes(tr);
+    x.fillStyle = onDeck ? '#1f3326' : i % 2 ? '#14141c' : '#191922'; x.fillRect(24, y, 880, 37);
+    T(`${req ? '★' : ' '} ${tr.fit ? '✓' : '✗'} ${played ? '↺ ' : ''}${tr.title} — ${tr.artist}`, 36, y + 27, 22, req ? '#ffd23f' : played ? '#777' : tr.fit ? '#f2efe6' : '#ffb3a8', 'left', 640);
+    T(tr.fit ? DJ.night.name : tr.g, 892, y + 27, 18, tr.fit ? '#5bd17a' : '#ff8a7a', 'right', 230, 600); conCells.push([24, y, 904, y + 37, () => gigLoad(tr)]) });
+  btn(916, 282, 84, 130, '▲', '#9fd8c4', () => { DJ.page--; drawConsole() }, pages > 1); btn(916, 420, 84, 137, '▼', '#9fd8c4', () => { DJ.page++; drawConsole() }, pages > 1);
+  // requests, message and buttons
+  if (DJ.msg) T(DJ.msg.text, 24, 586, 22, DJ.msg.col, 'left', 600); else if (DJ.reqs.length) T(`Requests: ${DJ.reqs.map(r => `${r.artist} (${r.c.name})`).join(' · ')}`, 24, 586, 22, '#ffd23f', 'left', 600);
+  btn(640, 566, 170, 62, DJ.hypeCD > 0 ? `📣 ${Math.ceil(DJ.hypeCD)}s` : '📣 Hype', '#ff7bd5', gigHype, DJ.hypeCD <= 0);
+  btn(824, 566, 176, 62, 'End night', '#ff9a9a', () => endShift(true));
+  if (booth && booth.userData.console) booth.userData.console.userData.tex.needsUpdate = true;
+}
+/* posters: one inside by the door, one facing the street */
+function posterCanvas(g) {
+  const n = gigNight(g); return A.canvasTex(512, 720, (x, w, h) => {
+    const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1a0633'); gr.addColorStop(1, '#3a0a3a'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++) { x.strokeStyle = `hsla(${(i * 37) % 360},90%,60%,.35)`; x.lineWidth = 6; x.beginPath(); x.arc(w / 2, 300, 40 + i * 22, 0, Math.PI * 2); x.stroke() }
+    x.textAlign = 'center'; x.fillStyle = '#19e5d5'; x.font = '900 30px Archivo,sans-serif'; x.fillText('SCROBBLE RECORDS PRESENTS', w / 2, 60, w - 40);
+    x.font = '130px serif'; x.fillText(n.ico, w / 2, 330);
+    x.fillStyle = '#ffd23f'; x.font = '62px "Permanent Marker",cursive'; const words = n.name.toUpperCase().split(' '); let ln = '', ly = 430; const lines = [];
+    words.forEach(wd => { const tt = ln ? ln + ' ' + wd : wd; if (x.measureText(tt).width > w - 50 && ln) { lines.push(ln); ln = wd } else ln = tt }); lines.push(ln); lines.slice(0, 3).forEach((l, i) => x.fillText(l, w / 2, ly + i * 64, w - 30));
+    x.fillStyle = '#ff7bd5'; x.font = '900 40px Archivo,sans-serif'; x.fillText(`with ${djName()}`, w / 2, 470 + lines.length * 64 - 30, w - 40);
+    x.fillStyle = '#fff'; x.font = '900 36px Archivo,sans-serif'; x.fillText(`${gigDate(g).toUpperCase()} · 8PM`, w / 2, 640, w - 40); x.font = '700 24px Archivo,sans-serif'; x.fillStyle = '#c9b8ff'; x.fillText('£1.50 on the door · requests welcome', w / 2, 684, w - 40) });
+}
+function drawGigPosters() {
+  if (!A || !THREE) return; posters.forEach(m => { A.scene.remove(m); m.material.map && m.material.map.dispose() }); posters = [];
+  const g = C.gig; if (!g || g.promo === 0) return; const tex = posterCanvas(g), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .7 });
+  const inside = new THREE.Mesh(new THREE.PlaneGeometry(.6, .84), mat); inside.position.set(2.4, 1.55, -.035); inside.rotation.y = Math.PI; A.scene.add(inside);
+  const out = new THREE.Mesh(new THREE.PlaneGeometry(.6, .84), mat); out.position.set(2.4, 1.55, .035); A.scene.add(out); posters.push(inside, out);
+  if (g.promo >= 2) { const s = new THREE.Mesh(new THREE.PlaneGeometry(.45, .63), mat); s.position.set(-5.94, 1.6, -1.6); s.rotation.y = Math.PI / 2; A.scene.add(s); posters.push(s) }
 }
 function drawDJBoard(x, chalk, W, H) {
   if (boardMode === 'playlists') { chalk('PICK A PLAYLIST', W / 2, 70, 48, '#ff7bd5', 'center');
@@ -722,12 +980,28 @@ function drawDJBoard(x, chalk, W, H) {
     else if (!djLists.length) chalk('No playlists found. Reconnect Spotify (the DJ needs permission to read them).', W / 2, 200, 24, '#f2efe6', 'center');
     else djLists.slice(0, 8).forEach((pl, i) => { const y = 110 + i * 54; chalk(`🟢 ${pl.name}`, 64, y + 36, 30, '#f2efe6', 'left', 700); chalk(`${pl.n} tracks ›`, W - 64, y + 36, 24, '#9fd8c4', 'right'); boardRows.push([y, y + 52, () => hostNight(nightList().find(n => n.spotify), pl)]) });
     chalk('‹ Back', 120, 610, 32, '#ffd23f', 'center'); boardRows.push([575, 640, () => { boardMode = 'dj'; djLists = null; drawBoard() }]); return }
-  const list = nightList(), per = 8, pages = Math.ceil(list.length / per); djPage = ((djPage % pages) + pages) % pages; const cost = nightCost();
-  chalk('🎧 DJ NIGHTS', W / 2, 62, 50, '#ff7bd5', 'center');
-  chalk(`Costs ${cost ? money(cost) : 'nothing (free play)'} · £1.50 a head on the door · popularity up · busier for 3 days`, W / 2, 100, 22, '#9fd8c4', 'center');
-  list.slice(djPage * per, djPage * per + per).forEach((n, i) => { const y = 116 + i * 56, own = n.spotify ? null : ownFor(n).length;
-    x.strokeStyle = 'rgba(242,239,230,.3)'; x.lineWidth = 2; x.strokeRect(40, y + 2, W - 80, 52); chalk(`${n.ico} ${n.name}`, 60, y + 38, 30, '#f2efe6', 'left', 620);
-    chalk(n.spotify ? 'your playlists ›' : n.fav ? 'your top records ›' : `${own} of your records fit ›`, W - 60, y + 38, 22, own ? '#ffd23f' : '#9fd8c4', 'right'); boardRows.push([y + 2, y + 54, () => hostNight(n)]) });
+  if (boardMode === 'promo' && gigPick) { const n = gigPick; chalk(`🎤 ${n.ico} ${n.name}`, W / 2, 66, 46, '#ff7bd5', 'center'); chalk(`with ${djName()} · how hard do you want to promote it?`, W / 2, 106, 24, '#9fd8c4', 'center');
+    PROMOS.forEach((p, i) => { const y = 130 + i * 102, cost = A.QS && A.QS.free ? 0 : p.cost; x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 3; x.strokeRect(40, y, W - 80, 94);
+      chalk(`${p.ico} ${p.name}`, 64, y + 42, 34, '#f2efe6', 'left', 640); chalk(`${p.when} · ~${gigCrowd({ id: n.id, hype: 0 }, i)} people expected`, 64, y + 78, 22, '#9fd8c4', 'left', 640);
+      chalk(cost ? money(cost) : 'free', W - 64, y + 58, 34, '#ffd23f', 'right'); boardRows.push([y, y + 94, () => bookGig(n, i)]) });
+    chalk('‹ Back', 120, 610, 32, '#ffd23f', 'center'); boardRows.push([575, 640, () => { boardMode = 'gig'; drawBoard() }]); return }
+  if (boardMode === 'gig') { const list = nightList().filter(n => !n.spotify), per = 7, pages = Math.ceil(list.length / per); gigPage = ((gigPage % pages) + pages) % pages;
+    chalk('🎤 BE THE DJ', W / 2, 62, 50, '#ff7bd5', 'center'); chalk('Pick the night you’ll play. You play it yourself: keep it on-genre and keep the floor full.', W / 2, 100, 22, '#9fd8c4', 'center');
+    list.slice(gigPage * per, gigPage * per + per).forEach((n, i) => { const y = 116 + i * 62, own = ownFor(n).length; x.strokeStyle = 'rgba(242,239,230,.3)'; x.lineWidth = 2; x.strokeRect(40, y + 2, W - 80, 58);
+      chalk(`${n.ico} ${n.name}`, 60, y + 42, 32, '#f2efe6', 'left', 620); chalk(n.fav ? 'your top records ›' : `${own} of your records fit ›`, W - 60, y + 42, 22, own ? '#ffd23f' : '#9fd8c4', 'right'); boardRows.push([y + 2, y + 60, () => { gigPick = n; boardMode = 'promo'; drawBoard() }]) });
+    chalk('‹ DJ nights', 130, 610, 30, '#ffd23f', 'center'); boardRows.push([578, 640, () => { boardMode = 'dj'; drawBoard() }]);
+    chalk(`page ${gigPage + 1}/${pages}  ›`, W - 130, 610, 30, '#ffd23f', 'center'); boardRows.push([578, 640, () => { gigPage++; drawBoard() }]); return }
+  const list = nightList(), per = 6, pages = Math.ceil(list.length / per); djPage = ((djPage % pages) + pages) % pages; const cost = nightCost();
+  chalk('🎧 DJ NIGHTS', W / 2, 58, 48, '#ff7bd5', 'center');
+  chalk(`Hire a DJ: ${cost ? money(cost) : 'free (free play)'} · £1.50 a head on the door · popularity up · busier for 3 days`, W / 2, 94, 22, '#9fd8c4', 'center');
+  x.strokeStyle = '#ff7bd5'; x.lineWidth = 3; x.strokeRect(40, 108, W - 80, 54);
+  if (C.gig) { chalk(`🎤 Your night: ${C.gig.name}, ${gigWhen(C.gig)} 8pm`, 60, 146, 28, '#ff7bd5', 'left', 700); chalk(C.gig.day === C.cal.day ? 'START ›' : 'cancel ✕', W - 60, 146, 26, '#ffd23f', 'right'); boardRows.push([108, 162, () => C.gig.day === C.cal.day ? startGig() : cancelGig()]) }
+  else { chalk('🎤 Be the DJ yourself: pick a genre, advertise it, play it', 60, 146, 28, '#ff7bd5', 'left', 780); chalk('›', W - 60, 146, 30, '#ffd23f', 'right'); boardRows.push([108, 162, () => { boardMode = 'gig'; gigPage = 0; drawBoard() }]) }
+  const fs = srcFull(), songs = fs ? (C.djFull !== false ? `Full songs on ${srcName(fs)} (tap for 30-second previews)` : `30-second previews (tap for full songs on ${srcName(fs)})`) : 'Songs: 30-second previews · set up Spotify or YouTube in Music for full songs';
+  chalk(songs, W / 2, 196, 22, fs ? '#ffd23f' : '#8a8a80', 'center'); if (fs) boardRows.push([170, 210, () => { C.djFull = C.djFull === false; save(); drawBoard() }]);
+  list.slice(djPage * per, djPage * per + per).forEach((n, i) => { const y = 214 + i * 58, own = n.spotify ? null : ownFor(n).length;
+    x.strokeStyle = 'rgba(242,239,230,.3)'; x.lineWidth = 2; x.strokeRect(40, y + 2, W - 80, 54); chalk(`${n.ico} ${n.name}`, 60, y + 40, 30, '#f2efe6', 'left', 620);
+    chalk(n.spotify ? 'your playlists ›' : n.fav ? 'your top records ›' : `${own} of your records fit ›`, W - 60, y + 40, 22, own ? '#ffd23f' : '#9fd8c4', 'right'); boardRows.push([y + 2, y + 56, () => hostNight(n)]) });
   chalk('‹ Rota', 110, 610, 30, '#ffd23f', 'center'); boardRows.push([578, 640, () => { boardMode = 'rota'; drawBoard() }]);
   chalk(`page ${djPage + 1}/${pages}  ›`, W - 130, 610, 30, '#ffd23f', 'center'); boardRows.push([578, 640, () => { djPage++; drawBoard() }]);
 }
@@ -915,8 +1189,9 @@ function drawBoard() {
     if (boardMode !== 'rota') { drawDJBoard(x, chalk, W, H); A.chalkTex.needsUpdate = true; return }
     chalk('STAFF ROTA', W / 2, 62, 52, '#ffd23f', 'center');
     chalk(`${calStr()} · ${hhmm(C.cal.t)}  ·  popularity ${Math.round(C.pop)}% (${REPS[repTier()][1]})  ·  wallet ${money(C.cash)}  ·  ${'★'.repeat(Math.round(stars()))}${'☆'.repeat(5 - Math.round(stars()))}`, W / 2, 104, 24, '#9fd8c4', 'center');
-    const rh = Math.min(98, 400 / SHIFTS.length), sm = rh < 90;
-    SHIFTS.forEach((s, i) => { const y = 150 + i * rh, locked = C.shifts < s.need;
+    if (C.gig) { chalk(`🎤 Your night: ${C.gig.name}, ${gigWhen(C.gig)} 8pm · ~${gigCrowd(C.gig)} expected${C.gig.day === C.cal.day ? ' · START ›' : ''}`, W / 2, 138, 24, '#ff7bd5', 'center'); boardRows.push([114, 148, () => C.gig.day === C.cal.day ? startGig() : (boardMode = 'dj', drawBoard())]) }
+    const rh = Math.min(98, (C.gig ? 390 : 400) / SHIFTS.length), sm = rh < 90;
+    SHIFTS.forEach((s, i) => { const y = (C.gig ? 152 : 150) + i * rh, locked = C.shifts < s.need;
       x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 3; x.strokeRect(40, y + 4, W - 80, rh - 6);
       chalk(s.name, 64, y + rh * (sm ? .5 : .55), sm ? 30 : 40, locked ? '#8a8a80' : '#f2efe6', 'left', 560);
       chalk(locked ? `🔒 after ${s.need} shift${s.need === 1 ? '' : 's'}` : `${s.days ? s.days.map(d => DAYN[d]).join('/') + ' ' : ''}${s.from}:00–${s.to}:00 · next: ${slotLabel(s)} · ~${popN(s)} customers · £${s.wage} + tips`, 64, y + rh * .88, sm ? 18 : 24, locked ? '#777' : '#9fd8c4', 'left', 760);
@@ -984,6 +1259,7 @@ function hud() {
   if (!hudEl) return; const c = front();
   if (!SH) { hudEl.hidden = false; hudEl.innerHTML = `📅 Day ${C.cal.day + 1} · ${calStr()} · <b>${hhmm(C.cal.t)}</b> · popularity ${Math.round(C.pop)}%${buzzX() > 1 ? ' · 🔥 busy week' : ''}`; return } hudEl.hidden = false;
   const served = SH.log.filter(l => l.score > 0).length;
+  if (SH.def.self && DJ) { hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · 👥 ${people.filter(c => c.clubber && c.state !== 'leaving').length} on the floor · energy ${Math.round(DJ.energy * 100)}%<br><span>${DJ.cur ? '▶ ' + A.esc(DJ.cur.title) : 'Nothing playing!'}</span>`; return }
   hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${SH.closing ? '#ff5a63' : leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
     (c ? `<br><span><b>${A.esc(c.name)}${c.era ? ' (' + c.era + ')' : ''}:</b> ${A.esc(c.state === 'upsell' ? 'Anything else you’d recommend?' : reqText(c))}</span>` : SH.next < 5 && SH.spawned < SH.plan.length && SH.queue.length < SH.cap ? '<br><span>👀 Someone’s heading for the door…</span>' : '<br><span>Waiting for customers…</span>');
 }
@@ -1005,13 +1281,16 @@ export function renderPanel() {
     h += `<div class="shelf"><div class="hd"><span>Shift report: ${A.esc(r.def.name)}</span><span>${'★'.repeat(Math.round(r.avg))}</span></div>` +
       r.log.map(l => `<div class="hint">${l.score > 0 ? '✓' : '✗'} ${A.esc(l.name)}: ${A.esc(l.short)} ${l.extra === 'bought' ? '· you bought it' : l.extra === 'declined' ? '· no deal' : l.extra === 'skipped' ? '· sent on their way' : l.extra === 'ordered' ? '· ordered it in' : l.score > 0 ? '· tip ' + money(l.tip) + (l.extra === 'upsell' ? ' + upsell' : '') : '· walked out'}</div>`).join('') +
       r.goals.map(g => `<div class="hint">${g.done ? '✓' : '○'} Goal: ${A.esc(g.t)} ${g.done ? '+' + money(g.bonus) : ''}</div>`).join('') +
-      `<p><b>Wage ${money(r.wage)} · Commission ${money(r.comm)} · Tips ${money(r.tips)} · Goals ${money(r.goalBonus)}${r.stolen ? ` · Stolen −${money(r.stolen)}` : ''} · Total ${money(r.total)}</b></p>${r.dj ? `<p>🎧 Door ${money(r.dj.door)} from ${r.dj.heads} people · DJ fee ${money(r.dj.cost)} · popularity +${r.dj.gain.toFixed(1)}% · the shop will be busier for the next 3 days</p>` : ''}${r.opening ? `<p>🎉 Opening day bonus: ${money(r.opening)}</p>` : ''}${r.unlocked ? `<p>🔓 New shift unlocked: <b>${A.esc(r.unlocked)}</b></p>` : ''}</div>`;
+      `<p><b>Wage ${money(r.wage)} · Commission ${money(r.comm)} · Tips ${money(r.tips)} · Goals ${money(r.goalBonus)}${r.stolen ? ` · Stolen −${money(r.stolen)}` : ''} · Total ${money(r.total)}</b></p>${r.dj ? `<p>🎧 Door ${money(r.dj.door)} from ${r.dj.heads} people · DJ fee ${money(r.dj.cost)} · popularity +${r.dj.gain.toFixed(1)}% · the shop will be busier for the next 3 days</p>${r.dj.self ? `<p>🎤 Your set: ${r.dj.self.played} tracks (${r.dj.self.fit} on-genre) · average energy ${Math.round(r.dj.self.avg * 100)}% · ${r.dj.self.reqs} request${r.dj.self.reqs === 1 ? '' : 's'} played · ${r.dj.self.mixes} smooth mixes · DJ tips ${money(r.dj.self.tips)}${r.dj.self.left ? ` · ${r.dj.self.left} walked out` : ''}${r.dj.self.best ? ` · best moment: “${A.esc(r.dj.self.best.title)}”` : ''}</p>` : ''}` : ''}${r.opening ? `<p>🎉 Opening day bonus: ${money(r.opening)}</p>` : ''}${r.unlocked ? `<p>🔓 New shift unlocked: <b>${A.esc(r.unlocked)}</b></p>` : ''}</div>`;
     if (r.week) { const w = r.week; h += `<div class="shelf"><div class="hd"><span>📅 Week ${C.shifts / 7} recap</span><span>${A.esc(w.rep)}</span></div><div class="hint">Earned ${money(w.earned)} · ${w.served} customers served · ${w.owned} records added to your wall · ${w.signed} signed · ${w.newVips} new VIPs</div><div class="hint">Favourite regulars: ${w.vips.length ? w.vips.map(A.esc).join(', ') : 'none yet'}</div></div>` } }
   if (SH) h += `<p><b>On shift: ${A.esc(SH.def.name)}</b></p><div class="row"><button class="b r" data-w="end">End shift early</button></div>`;
   else { h += '<h3>Staff rota</h3>'; SHIFTS.forEach((sf, i) => { const lock = C.shifts < sf.need;
     h += `<div class="shelf"><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shift${sf.need === 1 ? '' : 's'}</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${sf.days ? sf.days.map(d => DAYN[d]).join('/') + ' · ' : ''}${sf.from}:00–${sf.to}:00${lock ? '' : ` · next: ${slotLabel(sf)}`} · ~${popN(sf)} customers at ${Math.round(C.pop)}% popularity · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
   h += `<h3>Calendar</h3><p class="hint">📅 Day ${C.cal.day + 1}: ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, ${hhmm(C.cal.t)} · popularity <b>${Math.round(C.pop)}%</b>${buzzX() > 1 ? ' · 🔥 busy after your DJ night' : ''}. Shifts happen on set days; clocking in skips ahead to the next one. Sleep at home to move to the morning.</p>`;
-  h += `<h3>DJ nights</h3><p class="hint">Costs ${nightCost() ? money(nightCost()) : 'nothing in free play'}. People pay £1.50 on the door, dance, and ask for what the DJ plays. Popularity goes up and the shop is busier for 3 days.</p><div class="chips">${nightList().map((n, i) => `<button class="chip" data-w="dj:${i}">${n.ico} ${A.esc(n.name)}</button>`).join('')}</div>`;
+  { const gl = nightList().filter(x => !x.spotify), fr = A.QS && A.QS.free;
+    h += `<h3>🎤 Be the DJ</h3>` + (C.gig ? `<p class="hint">Booked: <b>${A.esc(C.gig.ico + ' ' + C.gig.name)}</b> with ${A.esc(djName())}, ${gigWhen(C.gig)} at 8pm · ${PROMOS[C.gig.promo].name} · ~${gigCrowd(C.gig)} people expected${C.gig.hype ? ` · ${C.gig.hype} customers talking about it` : ''}.</p><div class="row">${C.gig.day === C.cal.day ? '<button class="b y" data-w="gigstart">Start your night</button>' : '<button class="b y" data-w="gigstart">Skip ahead and start</button>'}<button class="b" data-w="gigcancel">Cancel it</button></div>`
+      : `<p class="hint">Play a night yourself. Pick the genre and how hard to promote it: posters go up and customers talk about it. On the night you're behind the decks: on-genre tracks and requests lift the energy, off-genre tracks, repeats and silence kill it.</p><select id="gigsel" aria-label="Genre for your night" style="width:100%;margin:4px 0 8px">${gl.map((n, i) => `<option value="${i}">${n.ico} ${A.esc(n.name)}</option>`).join('')}</select><div class="row" style="flex-wrap:wrap">${PROMOS.map((p, i) => `<button class="b${i ? '' : ' y'}" data-w="gig:${i}">${p.ico} ${A.esc(p.name)} · ${fr || !p.cost ? 'free' : money(p.cost)} · ${p.when}</button>`).join('')}</div>`) }
+  h += `<h3>DJ nights</h3>${srcFull() ? `<div class="row"><button class="b" data-w="djfull">Songs: ${C.djFull !== false ? 'full songs on ' + srcName(srcFull()) : '30-second previews'} (switch)</button></div>` : '<p class="hint">Set up Spotify or YouTube (Music button) for full songs; otherwise DJs mix 30-second previews.</p>'}<p class="hint">Costs ${nightCost() ? money(nightCost()) : 'nothing in free play'}. People pay £1.50 on the door, dance, and ask for what the DJ plays. Popularity goes up and the shop is busier for 3 days.</p><div class="chips">${nightList().map((n, i) => `<button class="chip" data-w="dj:${i}">${n.ico} ${A.esc(n.name)}</button>`).join('')}</div>`;
   h += '<h3>Shop upgrades</h3><p class="hint">Reputation: <b>' + REPS[repTier()][1] + '</b> (' + C.served + ' customers served). Also on the board by the counter.</p>' + SHOP_UPS.map(u => `<div class="shelf"><div class="hd"><span>${A.esc(u.name)}</span>${has(u.id) ? '<span class="hint">Installed ✓</span>' : u.req && !has(u.req) ? '<span class="hint">🔒 buy the one above first</span>' : u.rep && repTier() < u.rep ? `<span class="hint">🔒 ${REPS[u.rep][1]}</span>` : `<button class="b y" data-w="u:${u.id}">${money(u.price)}</button>`}</div><div class="hint">${A.esc(u.desc)}</div></div>`).join('');
   h += '<h3>Milestones</h3>' + MILESTONES.map(([t, f]) => { const [a, b] = f(); return `<div class="hint">${a >= b ? '🏆' : '○'} ${A.esc(t)} (${Math.min(a, b)}/${b})</div>` }).join('');
   h += `<p class="hint">Staff Picks: ${C.picks.length ? C.picks.map(k => A.esc((A.byKey.get(k) || {}).t || '')).join(' · ') : 'none yet. Hold a record and tap the stand by the door.'}</p>`;
@@ -1097,11 +1376,11 @@ function tick(dt) {
       c.legL.rotation.x = s; c.legR.rotation.x = -s; c.armL.rotation.x = -s * .6; c.armR.rotation.x = s * .6; if (c.av) poseAvatar(c, s * 1.4);
     } else {
       c.legL.rotation.x = c.legR.rotation.x = c.armL.rotation.x = c.armR.rotation.x = 0;
-      if (c.state === 'walkin') { c.state = 'wait'; drawBubble(c); A.ui(); if (c.slot === 0) { talk(c, pick(['Hiya!', 'Alright?', 'Morning!', 'Hey there.']) + ' ' + reqText(c), 5); if (c.req.type === 'hum') setTimeout(() => hum(c), 1800) } }
+      if (c.state === 'walkin') { c.state = 'wait'; drawBubble(c); A.ui(); if (c.slot === 0) { talk(c, pick(['Hiya!', 'Alright?', 'Morning!', 'Hey there.']) + ' ' + reqText(c), 5); if (C.gig && SH && !SH.def.dj && Math.random() < .2 + C.gig.promo * .12) setTimeout(() => gigChat(c), 7000); if (c.req.type === 'hum') setTimeout(() => hum(c), 1800) } }
       if (c.state === 'leaving') { if (c.thief && !c.caught && SH) { SH.stolen += 8; addCash(-Math.min(8, C.cash)); A.toast('Someone walked out with a record! £8 off your takings.'); snd('no', { vol: .5 }) } A.scene.remove(c.g); disposeAvatar(c); people.splice(i, 1); continue }
-      const lvl = onAir() ? (c.npc ? c.npc.vibe : c.state === 'wait' || c.state === 'upsell' ? (c.vibe === -1 ? -1 : c.vibe === 1 || c.dancer ? 2 : 1) : c.dancer ? 2 : 1) : 0;
+      const lvl = onAir() ? (c.clubber && DJ && DJ.self ? DJ.lvl : c.npc ? c.npc.vibe : c.state === 'wait' || c.state === 'upsell' ? (c.vibe === -1 ? -1 : c.vibe === 1 || c.dancer ? 2 : 1) : c.dancer ? 2 : 1) : 0;
       if (c.state === 'browse') { c.browseT -= dt; const look = Math.sin(performance.now() / (c.thief ? 300 : 900) + i) * (c.thief ? .8 : .3); if (lvl) groove(c, lvl, performance.now() / 1000, i); else { if (c.av) { poseAvatar(c, 0, look); c.av.wrap.position.y = 0; c.av.wrap.rotation.y = 0 } else c.head.rotation.y = look }
-        if (c.browseT <= 0) { if (!c.thief) { if (has('bargain') && SH) { addCash(1.5); SH.comm += 1.5; snd('till', { at: TILLP(), vol: .5 }); talk(c, 'Grabbed one from the bargain bin! +£1.50', 2) } else talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); if (Math.random() < .5) addReturn() } c.state = 'leaving'; c.path = exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
+        if (c.browseT <= 0) { if (!c.thief && !c.bored) { if (has('bargain') && SH) { addCash(1.5); SH.comm += 1.5; snd('till', { at: TILLP(), vol: .5 }); talk(c, 'Grabbed one from the bargain bin! +£1.50', 2) } else talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); if (Math.random() < .5) addReturn() } c.state = 'leaving'; c.path = exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
       else { const want = Math.atan2(camP.x - c.g.position.x, camP.z - c.g.position.z); let df = want - c.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); c.g.rotation.y += df * Math.min(1, dt * 3);
         if (c.av && c.walk) { poseAvatar(c, 0); c.walk = 0 } c.head.position.y = c.look.h * .87 + Math.sin(performance.now() / 600 + i) * .004;
         if (lvl) { groove(c, lvl, performance.now() / 1000, i); c.grooving = true } else if (c.grooving) { c.grooving = false; groove(c, 0, 0, i); if (c.av) poseAvatar(c, 0) } }
@@ -1205,9 +1484,13 @@ export function init(api) {
   document.getElementById('wbody').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; const w = b.dataset.w;
     if (w.startsWith('u:')) return buyUpgrade(w.slice(2));
     if (w.startsWith('dj:')) { const n = nightList()[+w.slice(3)]; if (n && n.spotify) { A.openPanel(null); boardMode = 'playlists'; djLists = null; drawBoard(); return A.toast('Pick a playlist on the chalkboard') } A.openPanel(null); return hostNight(n) }
+    if (w.startsWith('gig:')) { const sel = document.getElementById('gigsel'), n = nightList().filter(x => !x.spotify)[sel ? +sel.value : 0]; return bookGig(n, +w.slice(4)) }
+    if (w === 'gigstart') { A.openPanel(null); return startGig() } if (w === 'gigcancel') return cancelGig(); if (w === 'djfull') { C.djFull = C.djFull === false; save(); return renderPanel() }
     if (w === 'end') endShift(true); else if (w === 'home') { A.openPanel(null); A.EXT.goHome && A.EXT.goHome() } else if (w[0] === 's') { REPORT = null; startShift(SHIFTS[+w.slice(1)]) } });
-  renderPanel(); drawBoard();
+  renderPanel(); drawBoard(); drawGigPosters();
+  A.EXT.pick.djdesk = (h, hit) => { if (!hit.uv || !DJ || !DJ.self) return; const px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 640, c = conCells.find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (c) { c[4](); A.buzz && A.buzz(h, .4, 40) } };
+  A.EXT.acts.push(acts => { if (DJ && DJ.self && DJ.on) { acts.unshift(['📣 Hype', '', gigHype]); acts.unshift([DJ.cur ? 'MIX ▶' : 'PLAY ▶', 'y', gigMix]) } });
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }

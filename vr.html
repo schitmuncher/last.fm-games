@@ -60,16 +60,16 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 27 · polish</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 28 · club nights + YouTube</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v27</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v28</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
   <button class="b" id="bposters">Posters</button>
-  <button class="b" id="bsp" style="border-color:#1db954">Spotify</button>
+  <button class="b" id="bsp" style="border-color:#1db954">Music</button>
   <button class="b" id="bhelp" aria-label="How to play">?</button>
   <span id="vrslot"></span>
 </div>
@@ -111,6 +111,18 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
     <p class="hint">“The turntable” plays in this browser. Pick your phone, speaker or computer to keep listening in the background. If a device is missing, open Spotify on it first.</p>
   </div>
   <p class="hint">Needs Spotify Premium. While the app is in Spotify's Development Mode, only accounts added under User Management in the Spotify dashboard (up to five) can connect. Everyone else still gets the preview and a link to Spotify.</p>
+  <h2 style="margin-top:18px">YouTube</h2>
+  <p class="hint" id="ytst"></p>
+  <label for="ytkey" style="font-weight:800">Your YouTube API key</label>
+  <input id="ytkey" type="password" autocomplete="off" placeholder="AIza…" style="width:100%;margin:4px 0 8px">
+  <label for="ytpl" style="font-weight:800">A YouTube playlist for DJ nights (optional)</label>
+  <input id="ytpl" type="url" placeholder="https://www.youtube.com/playlist?list=…" style="width:100%;margin:4px 0 8px">
+  <div class="row"><button class="b y" id="ytsave" style="background:#ff3d3d;border-color:#ff3d3d;color:#fff">Save</button><button class="b" id="ytclear">Remove key</button></div>
+  <div class="row" style="align-items:center;margin-top:8px"><label for="ssrc" style="font-weight:800;min-width:110px">Full songs from</label><select id="ssrc" style="flex:1 1 180px;width:auto"><option value="auto">Whichever is set up</option><option value="spotify">Spotify</option><option value="youtube">YouTube</option></select></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="ytwall"> Show music videos on the SCROBBLE TV screen in the shop (phone and computer)</label>
+  <h3>Getting a key (free, about 3 minutes)</h3>
+  <ol class="help"><li>Go to <b>console.cloud.google.com</b>, make a project and turn on <b>YouTube Data API v3</b>.</li><li>Under Credentials, <b>Create credentials → API key</b>.</li><li>Restrict it: <b>Websites</b> → this site's address, and <b>API</b> → YouTube Data API v3. Paste it above.</li></ol>
+  <p class="hint">The key stays on this device. Google allows about 100 song searches a day for free; songs you've played before are remembered, so they don't use any. Sign in to YouTube Premium in this browser and there are no ads. In VR the screen shows each video's picture and title, because headsets can't show web videos inside the 3D shop.</p>
 </div>
 <div class="panel" id="phelp" aria-label="How to play"><button class="b x" data-close>✕</button>
   <h2>How it works</h2>

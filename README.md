@@ -172,6 +172,15 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Club nights, being the DJ, and YouTube (v28)
+- **Club lighting on DJ nights:** a mirror ball throwing spots round the walls, four moving-head beams on a truss, a laser fan, an LED dance floor and thumping speaker stacks. The house lights dim, colours and movement suit the genre (chill nights are slow and warm, metal and drum & bass are fast and red), and everything follows the beat: the real bass when it can be measured, otherwise the night's tempo. Dancers move on the beat.
+- **Full songs:** with Spotify Premium or YouTube set up, the hired DJ plays whole songs (about 18 minutes for a set). Playlist nights (Spotify or YouTube) play full songs too. Without either, it's 30-second previews as before. Switch on the chalkboard or in the Work panel.
+- **Be the DJ:** chalkboard → DJ nights → Be the DJ yourself (or the Work panel). Pick a genre and how hard to promote it: word of mouth tonight (free), flyers or posters for tomorrow, or posters plus a local radio advert in two days. Posters go up inside and facing the street, customers talk about it (more hype, bigger crowd), and if you don't turn up, popularity drops.
+- **On the night** you're behind the decks with a console: your crate (tracks that fit the night, plus a few wildcards from your own top records), two decks, MIX, Hype and End night. On-genre tracks, smooth mixes and shouted requests raise the energy; off-genre tracks, repeats and dead air drop it. Energy drives the dancing, the lights, tips for the DJ and the popularity you get. When it's dead, people leave.
+- **Dancers keep their own spot** on a loose grid across the floor, spilling round the edges when it's packed.
+- **YouTube:** Music button → YouTube. Add your own YouTube Data API key (free, stays on your device) and owned records, DJ nights and your own nights can play from YouTube. A YouTube playlist link gives you a playlist DJ night without a key. Choose Spotify or YouTube under “Full songs from”.
+- **SCROBBLE TV:** a double-sided screen hangs between the counter and the dance floor. On phones and computers the real music video is laid over it; in VR it shows each video's picture and title, because headsets can't show web videos inside the 3D shop.
+
 ### Polish (v27)
 - The chalkboard's DJ night and Spotify playlist pages now actually draw (they used to stay on the rota).
 - The VR quick menu's Work & home tab lists the three shifts coming up soonest, with their day and time.

@@ -4,6 +4,7 @@ import {VRButton} from './lib/VRButton.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SP from './spotify.js';
+import * as YT from './youtube.js';
 import * as WORK from './work.js';
 import * as HOME from './home.js';
 import * as SFX from './sound.js';
@@ -11,6 +12,7 @@ import * as STACKS from './stacks.js';
 import * as PROPS from './props.js';
 import * as MR from './mr.js';
 import * as ARCADE from './arcade.js';
+import * as CLUB from './club.js';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
 PROPS.init(THREE);
 /* hooks for the add-on modes (work.js: running the shop, home.js: your bedroom) */
@@ -189,9 +191,10 @@ roomSpot.position.set(8.5,2.95,-5.1);roomSpot.target.position.set(8.5,0.8,-6.3);
 roomSpot.castShadow=true;roomSpot.shadow.mapSize.set(512,512);roomSpot.shadow.bias=-0.0018;roomSpot.shadow.camera.near=0.4;roomSpot.shadow.camera.far=7.5;
 scene.add(roomSpot,roomSpot.target);
 
-// Warm non-shadow pools under ceiling & floor lamps
+// Warm non-shadow pools under ceiling & floor lamps (dimmed for DJ nights: POOLS)
+const POOLS=[shopSpot];shopSpot.userData.base=shopSpot.intensity;
 [[-2.8,2.78,-6.7,0xffc97d,8.5,8.5],[2.8,2.78,-6.7,0xffc97d,8.5,8.5],[2.4,2.78,-2.2,0xffc97d,7.0,7.5],[10.3,1.62,-2.55,0xff9644,7.5,6.5]].forEach(([x,y,z,col,int,dist])=>{
-  const l=new THREE.PointLight(col,int,dist,1.6);l.position.set(x,y,z);scene.add(l);
+  const l=new THREE.PointLight(col,int,dist,1.6);l.position.set(x,y,z);scene.add(l);l.userData.base=int;POOLS.push(l);
 });
 
 /* ---------- procedural textures & normal maps (<= 1024 px) ---------- */
@@ -457,7 +460,8 @@ const dayStreet=canvasTex(1024,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,
   const cols=['#b6876a','#9c6f57','#c9b29a','#8f8a82','#a85c48','#d8c7a8'];for(let bx=0;bx<w;bx+=110){const bh=170+((bx*37)%120);x.fillStyle=cols[(bx/110|0)%cols.length];x.fillRect(bx,h-bh-60,104,bh);x.fillStyle='rgba(60,80,110,.55)';for(let wy=h-bh-40;wy<h-80;wy+=36)for(let wx=bx+12;wx<bx+92;wx+=26)x.fillRect(wx,wy,16,22)}
   x.fillStyle='#8b8b86';x.fillRect(0,h-60,w,60);x.fillStyle='#a7a7a1';x.fillRect(0,h-60,w,8)});
 const dayWin=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.5),new THREE.MeshBasicMaterial({map:dayStreet,transparent:true,opacity:0}));dayWin.position.set(0,1.25,-0.011);dayWin.rotation.y=Math.PI;dayWin.visible=false;scene.add(dayWin);
-let dayK=-1;function setDaylight(k){if(Math.abs(k-dayK)<.01)return;dayK=k;dayWin.material.opacity=k;dayWin.visible=k>.01;hemiMain.intensity=.42+k*.45;if(typeof streetSpill!=='undefined'){streetSpill.intensity=.28+k*1.0;streetSpill.color.setRGB(.48+k*.52,.64+k*.32,.9-k*.06)}EXT.daylight.forEach(f=>{try{f(k)}catch(e){}})}
+let dayK=-1,clubK=0;function setClub(k){k=Math.max(0,Math.min(1,k));if(Math.abs(k-clubK)<.005)return;clubK=k;const f=1-.88*k;POOLS.forEach(l=>l.intensity=l.userData.base*f);const d=dayK;dayK=-1;setDaylight(d<0?0:d)}
+function setDaylight(k){if(Math.abs(k-dayK)<.01)return;dayK=k;const cf=1-.82*clubK;dayWin.material.opacity=k;dayWin.visible=k>.01;hemiMain.intensity=(.42+k*.45)*cf;if(typeof streetSpill!=='undefined'){streetSpill.intensity=(.28+k*1.0)*cf;streetSpill.color.setRGB(.48+k*.52,.64+k*.32,.9-k*.06)}EXT.daylight.forEach(f=>{try{f(k)}catch(e){}})}
 box(2.5,.08,.1,M.woodDark,0,2.5,-.05);
 box(.06,2.5,.08,M.woodDark,-1.2,1.25,-.04);box(.06,2.5,.08,M.woodDark,1.2,1.25,-.04);box(.04,2.5,.06,M.woodDark,0,1.25,-.03);
 box(.65,.025,.04,M.brass,-0.6,1.02,-.06);
@@ -638,7 +642,7 @@ const ampC=document.createElement('canvas');ampC.width=256;ampC.height=96;const 
 function drawAmp(){const x=ampC.getContext('2d');x.fillStyle='#0d120d';x.fillRect(0,0,256,96);x.fillStyle='#7dff9a';x.font='bold 30px "Courier New",monospace';x.fillText(`VOL ${String(Math.round(QS.vol*100)).padStart(3,' ')}%`,14,40);
   for(let k=0;k<10;k++){x.fillStyle=k<Math.round(QS.vol*10)?(k>7?'#ff5a63':'#7dff9a'):'#1f2a1f';x.fillRect(14+k*23,56,18,26)}ampT.needsUpdate=true}
 let duckT=0;
-function setVol(v,quiet){QS.vol=Math.max(0,Math.min(1,Math.round(v*20)/20));if(audio)audio.volume=QS.vol*(duckT>0?.2:1);saveQS();drawAmp();if(!quiet)toast(`Volume ${Math.round(QS.vol*100)}%${playing&&playing.sp?' (Spotify: use your phone or speaker volume)':''}`);ui()}
+function setVol(v,quiet){QS.vol=Math.max(0,Math.min(1,Math.round(v*20)/20));if(audio)audio.volume=QS.vol*(duckT>0?.2:1);YT.setVolume(QS.vol);saveQS();drawAmp();if(!quiet)toast(`Volume ${Math.round(QS.vol*100)}%${playing&&playing.sp?' (Spotify: use your phone or speaker volume)':''}`);ui()}
 function duck(sec){duckT=Math.max(duckT,sec);if(audio)audio.volume=QS.vol*.2}
 EXT.pick.vol=(h,hit)=>{setVol(QS.vol+hit.object.userData.dir*.1);buzz(h,.25,20);SFX.play('blip',{vol:.3,rate:hit.object.userData.dir<0?.8:1.3})};
 const QUEUE=[],qSleeves=[];
@@ -993,10 +997,10 @@ function place(h,P){
 }
 /* tap the spinning record: outer edge = track 1, towards the label = later tracks, the label itself stops it */
 async function needleDrop(P,point){if(!playing)return;if(!point||playing.platter!==P)return stop();const c=P.getWorldPosition(new THREE.Vector3()),r=Math.hypot(point.x-c.x,point.z-c.z);
-  if(r>.16||r<.05)return stop();if(playing.sp){toast('Needle drops work on previews; Spotify plays the whole album');return}
+  if(r>.16||r<.05)return stop();if(playing.sp&&!playing.yt){toast('Needle drops work on previews; Spotify plays the whole album');return}
   const tr=playing.tracks||await albumOrder(playing.al);if(!playing)return;playing.tracks=tr;const ok=tr.filter(x=>x.previewUrl);if(!ok.length)return toast('No track list for this one');
   const k=Math.min(ok.length-1,Math.floor((.16-r)/.11*ok.length));SFX.play('needle',{obj:P,vol:.7});hands.forEach(h=>buzz(h,.3,30));toast(`Needle drop: track ${k+1}, “${ok[k].trackName}”`);playSong(ok[k].trackName)}
-function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
+function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();if(p.yt)YT.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
 let armTarget=0;
 const firstSong=al=>al.songs&&al.songs[0]?al.songs[0][0]:al.t;
 const spotifyURL=(al,song)=>`https://open.spotify.com/search/${encodeURIComponent(al.a+' '+(song&&!al.single?song:al.t))}`;
@@ -1009,9 +1013,53 @@ async function albumOrder(al){if(ORDER.has(al.key))return ORDER.get(al.key);let 
     const hit=(j.results||[]).find(x=>norm(x.artistName||'').includes(na.slice(0,8))&&norm(x.collectionName||'').startsWith(nt.slice(0,8)))||(j.results||[]).find(x=>norm(x.artistName||'').includes(na.slice(0,8)));
     if(hit){const r2=await fetch(`https://itunes.apple.com/lookup?id=${hit.collectionId}&entity=song`);const j2=await r2.json();out=(j2.results||[]).filter(x=>x.wrapperType==='track').sort((p,q)=>(p.discNumber-q.discNumber)||(p.trackNumber-q.trackNumber))}}catch(e){}
   ORDER.set(al.key,out);return out}
+/* SCROBBLE TV: a screen on the shop's left wall. Whatever YouTube plays shows here: on phones and computers the real video
+   is laid over the screen; in VR (where web pages can't show inside the headset) it shows the video's picture and title. */
+let tv=null;
+function buildTV(){
+  const c=document.createElement('canvas');c.width=640;c.height=360;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const g=new THREE.Group();g.position.set(-1.3,2.4,-3.0);scene.add(g);const dark=new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:.5});
+  box(1.72,1.0,.07,dark,0,0,0,g);[-.6,.6].forEach(x=>box(.012,.42,.012,dark,x,.71,0,g));
+  const mat=new THREE.MeshBasicMaterial({map:t,toneMapped:false}),scrs=[0,Math.PI].map(r=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.9),mat);m.rotation.y=r;m.position.z=r?-.037:.037;m.userData={type:'tv'};g.add(m);return m});
+  tv={c,t,scrs,scr:scrs[0],g,id:'x',img:null,k:0};drawTV();
+}
+function drawTV(){
+  const x=tv.c.getContext('2d'),W=640,H=360,cur=YT.current(),id=cur&&cur.id;x.fillStyle='#07070b';x.fillRect(0,0,W,H);
+  if(id&&tv.img&&tv.img.complete&&tv.img.naturalWidth&&tv.img.ok){const z=1.08+.06*Math.sin(tv.k*.15),w=W*z,h=w*9/16;x.drawImage(tv.img,(W-w)/2+Math.sin(tv.k*.1)*12,(H-h)/2,w,h)}
+  if(id){x.fillStyle='rgba(0,0,0,.6)';x.fillRect(0,H-56,W,56);x.fillStyle='#ff3d3d';x.fillRect(16,H-40,34,24);x.fillStyle='#fff';x.beginPath();x.moveTo(29,H-35);x.lineTo(40,H-28);x.lineTo(29,H-21);x.fill();
+    x.font='700 22px Archivo,sans-serif';x.textAlign='left';x.fillText((cur.title||'Loading…').slice(0,60),62,H-20,W-80);const n=YT.now();if(n&&n.dur){x.fillStyle='#ff3d3d';x.fillRect(0,H-4,W*n.prog/n.dur,4)}}
+  else{x.textAlign='center';x.fillStyle='#ff3d3d';x.font='900 54px Archivo,sans-serif';x.fillText('SCROBBLE TV',W/2,H/2-8);x.fillStyle='#b8b0c8';x.font='700 20px Archivo,sans-serif';x.fillText(YT.enabled()?'Music videos play here: YouTube plays your owned records':'Set up YouTube in Music settings for music videos',W/2,H/2+34,W-40)}
+  tv.t.needsUpdate=true;
+}
+const _tvc=[0,1,2,3].map(()=>new THREE.Vector3());
+function tvTick(dt){
+  if(!tv)return;const cur=YT.current(),id=cur&&cur.id;tv.k+=dt;
+  if(id!==tv.id){tv.id=id;tv.img=null;if(id){const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{im.ok=true;drawTV()};im.onerror=()=>{im.ok=false};im.src=YT.thumb(id);tv.img=im}drawTV()}
+  tv.tT=(tv.tT||0)-dt;if(tv.tT<=0){tv.tT=id?.25:2;drawTV()}
+  // lay the real video over the screen on flat displays when it's in view
+  if(!id||renderer.xr.isPresenting||!YT.wantWall()){YT.toWall(null);return}
+  const hw=.8,hh=.45,pts=[[-hw,hh],[hw,hh],[hw,-hh],[-hw,-hh]];let ok=true;const out=[];camera.getWorldPosition(_hd);
+  tv.scr=tv.scrs.find(m=>{m.updateWorldMatrix(true,false);return new THREE.Vector3(0,0,1).transformDirection(m.matrixWorld).dot(_hd.clone().sub(m.getWorldPosition(new THREE.Vector3())))>0})||tv.scrs[0];
+  const to=_hd.clone().sub(tv.scr.getWorldPosition(new THREE.Vector3()));if(to.length()>11)ok=false;
+  if(ok)pts.forEach(([px,py],i)=>{const v=_tvc[i].set(px,py,0).applyMatrix4(tv.scr.matrixWorld).project(camera);if(v.z>1||v.z<-1)ok=false;out.push([(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight])});
+  if(ok){const xs=out.map(p=>p[0]),ys=out.map(p=>p[1]);if(Math.max(...xs)<0||Math.min(...xs)>innerWidth||Math.max(...ys)<0||Math.min(...ys)>innerHeight)ok=false}
+  if(ok){YT.show(true);YT.toWall(out)}else{YT.toWall(null);YT.show(false)}
+}
+/* which service plays full songs: your choice in Music settings, else whichever is set up */
+function musicSrc(){const pref=LS.get('ss-src','auto');if(pref==='youtube'&&YT.enabled())return 'yt';if(SP.connected())return 'sp';if(YT.enabled())return 'yt';return null}
+async function ytNext(al){if(!playing||playing.al!==al)return;if(QUEUE.length&&playQueued())return;if(al.single)return stop();
+  const tr=playing.tracks||await albumOrder(al);if(!playing||playing.al!==al)return;playing.tracks=tr;const names=tr.map(x=>x.trackName),i=names.findIndex(n=>norm(n)===norm(playing.song||names[0]));
+  if(i>=0&&i<names.length-1)playSong(names[i+1]);else{toast(`That's the end of “${al.t}”.`);stop()}}
 async function startMusic(al,song){
   const preview=playing&&playing.preview;
-  if(SP.connected()&&!preview){
+  if(!preview&&musicSrc()==='yt'){
+    drawNowPlaying(al,'Finding it on YouTube…');
+    try{let name=song;if(!name){if(al.single)name=al.t;else{const tr=await albumOrder(al);if(playing&&playing.al===al)playing.tracks=tr;name=(tr[0]&&tr[0].trackName)||firstSong(al)}}
+      const v=await YT.findSong(al.a,name);if(!v)throw new Error(`Couldn’t find “${name}” on YouTube.`);if(!playing||playing.al!==al||playing.song!==song)return;
+      if(audio){audio.pause();audio=null}if(!song)playing.song=null;await YT.play(v.id,err=>{if(err)toast(YT.problem());ytNext(al)});YT.setVolume(QS.vol);playing.yt=v;playing.ytSong=name;drawNowPlaying(al,`On YouTube: “${v.title}”`);ui();return}
+    catch(e){if(!playing||playing.al!==al)return;toast(e.message);drawNowPlaying(al,e.message.slice(0,60))}
+  }
+  if(SP.connected()&&!preview&&!(playing&&playing.yt)&&musicSrc()!=='yt'){
     drawNowPlaying(al,'Finding it on Spotify…');
     try{const r=await SP.play({artist:al.a,album:al.t,song,single:al.single,device:LS.get('ss-sp-dev','')});
       if(!playing||playing.al!==al||playing.song!==song)return;playing.sp=true;drawNowPlaying(al,`On Spotify: “${r.track}” on ${r.device}`);spStatus();return}
@@ -1040,7 +1088,7 @@ function onSpState(st){
   if(sg&&sg[0]!==playing.song){playing.song=sg[0];drawNowPlaying(playing.al,`On Spotify: “${t.name}” on the turntable`);ui()}
 }
 async function spStatus(){
-  const on=SP.connected();$('spgo').hidden=on;$('spout').hidden=!on;$('spdevw').hidden=!on;$('bsp').textContent=on?'Spotify ✓':'Spotify';
+  const on=SP.connected();$('spgo').hidden=on;$('spout').hidden=!on;$('spdevw').hidden=!on;$('bsp').textContent=on||YT.enabled()?'Music ✓':'Music';ytStatus();
   if(!SP.enabled()){$('spst').textContent='Add a Spotify Client ID to config.js to turn this on.';$('spgo').hidden=true;return}
   if(!on){$('spst').textContent='Connect Spotify and the turntable plays the real album, from the song you choose.';return}
   $('spst').textContent=SP.sdkReady()?'Connected. The turntable can play right here in this browser.':SP.sdkProblem()?`Connected. This browser can’t play Spotify itself (${SP.sdkProblem()}), so pick your phone, speaker or computer below.`:'Connected. Getting the turntable ready…';
@@ -1463,7 +1511,8 @@ function quickItems(){
       if(!SH){const ok=W.SHIFTS.map((s,i)=>[s,i]).filter(([s])=>W.C.shifts>=s.need).map(([s,i])=>{const sl=W.nextSlot(s);return [s,i,sl.day*1440+sl.t]}).sort((a,b)=>a[2]-b[2]);ok.slice(0,3).forEach(([s,i])=>it.push([s.name,'clock in · '+W.slotLabel(s),()=>W.startShift(i)]))}
       else{it.push(['Say that again',c?c.name:'no one waiting',()=>c&&W.give({held:null},c),1],['Another clue',c&&c.req.type==='vague'?`${c.req.clues.length-c.req.shown} left`:'vague ones only',()=>c&&W.clue(c),1],
         ['Ask the till','halves the tip',()=>c&&W.askTill(c),1],['End shift','',()=>W.endShift(true)])}}
-    if(W&&!W.SH){it.push(['DJ nights','host one on the chalkboard',()=>{W.setBoard('dj');toast('Pick a night on the chalkboard behind the counter')}]);it.push(['Sleep till morning',W.calStr()+' '+W.hhmm(W.C.cal.t),()=>W.sleep()])}
+    if(W&&!W.SH&&W.C.gig){const g=W.C.gig;it.push(['🎤 '+g.name,g.day===W.C.cal.day?'your night: start it':'your night is booked',()=>{if(g.day===W.C.cal.day)W.startGig();else{W.setBoard('dj');toast('Your night is on the chalkboard')}}])}
+    if(W&&!W.SH){it.push(['DJ nights','host one, or be the DJ',()=>{W.setBoard('dj');toast('Pick a night on the chalkboard behind the counter')}]);it.push(['Sleep till morning',W.calStr()+' '+W.hhmm(W.C.cal.t),()=>W.sleep()])}
     if(Hm){it.push(['Telly',Hm.G.on?'on':'off',()=>Hm.togglePower(),1]);
       it.push(['Wallpaper','next one you own',()=>{const C=W.C;const own=[0,1,2,3].filter(i=>i===0||C.items['wall'+i]);Hm.chooseWall(own[(own.indexOf(C.room.wall||0)+1)%own.length])},1])}
     return it}
@@ -1568,6 +1617,12 @@ const panels=['pfind','pshelves','pposters','phelp','pspotify','pwork','phome'];
 const openPanel=id=>panels.forEach(p=>$(p).classList.toggle('on',p===id));
 $('bfind').onclick=()=>{openPanel('pfind');setTimeout(()=>$('fq').focus(),250)};$('bshelves').onclick=()=>{openPanel('pshelves');renderShelves()};$('bposters').onclick=()=>openPanel('pposters');$('bhelp').onclick=()=>openPanel('phelp');
 $('bsp').onclick=()=>{openPanel('pspotify');spStatus()};
+function ytStatus(){const k=YT.enabled();$('ytst').textContent=k?'YouTube is set up: owned records and DJ nights can play full songs and music videos.':'Add your own YouTube API key to find songs on YouTube (a playlist link works without one).';
+  $('ytkey').value=YT.key()?'••••••••'+YT.key().slice(-4):'';$('ytpl').value=YT.playlistUrl();$('ssrc').value=LS.get('ss-src','auto');$('ytwall').checked=YT.wantWall()}
+$('ytsave').onclick=()=>{const v=$('ytkey').value.trim();if(v&&!v.startsWith('••'))YT.setKey(v);const pl=$('ytpl').value.trim();if(pl&&!YT.listId(pl))return toast('That doesn’t look like a YouTube playlist link (it needs “list=” in it).');YT.setPlaylist(pl);spStatus();toast(YT.enabled()?'YouTube saved.':'Saved.')};
+$('ytclear').onclick=()=>{YT.setKey('');spStatus();toast('YouTube key removed from this device.')};
+$('ssrc').onchange=e=>{LS.set('ss-src',e.target.value);toast(e.target.value==='youtube'?'Full songs from YouTube':e.target.value==='spotify'?'Full songs from Spotify':'Full songs from whichever is set up')};
+$('ytwall').onchange=e=>{if(YT.wantWall()!==e.target.checked)document.getElementById('ytbig')?document.getElementById('ytbig').click():LS.set('ss-yt-wall',e.target.checked)};
 $('sq').onchange=e=>{QS.q=e.target.value;applyPerf();saveQS()};$('sturn').onchange=e=>setTurn(e.target.value);$('svig').onchange=e=>{QS.vignette=e.target.checked;saveQS()};$('sout').onchange=e=>{QS.outlines=e.target.checked;OUTLINES=QS.outlines;refreshOwned();saveQS()};$('ssp').onchange=e=>{QS.spatial=e.target.checked;applyPerf();saveQS()};$('ssf').onchange=e=>{QS.sfx=e.target.checked;applyPerf();saveQS()};$('sfp').onchange=e=>{QS.free=e.target.checked;saveQS()};$('sh').oninput=e=>{QS.h=+e.target.value/100;applyPerf();saveQS()};applyPerf();
 $('spgo').onclick=()=>SP.login();$('spout').onclick=()=>{SP.logout();LS.set('ss-sp-dev','');spStatus();toast('Spotify disconnected')};
 $('sprf').onclick=()=>spStatus();$('spdev').onchange=e=>{LS.set('ss-sp-dev',e.target.value);if(e.target.value==='turntable')SP.activate();toast('Records will play on '+e.target.selectedOptions[0].textContent)};
@@ -1632,7 +1687,7 @@ renderer.setAnimationLoop((now)=>{
   for(let i=tasks.length-1;i>=0;i--){if(tasks[i](dt))tasks.splice(i,1)}
   crates.forEach(c=>{if(c.anim>0){c.anim=Math.max(0,c.anim-dt);c.front.rotation.x=TILT+(c.anim/.16)*.55*c.dir}});
   if(playing)(playing.platter||platter).rotation.y-=dt*3.49;
-  for(const f of EXT.tick)f(dt,now);
+  for(const f of EXT.tick)f(dt,now);tvTick(dt);
   arm.rotation.y+=(armTarget-arm.rotation.y)*Math.min(1,dt*3);
   arm.position.y=0.10-0.007*Math.min(1,Math.max(0,(-arm.rotation.y-0.15)/0.25));
   for(let i=0;i<MOTE_COUNT;i++){
@@ -1645,7 +1700,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={renderer,collRack,flipHeld:()=>flipHeld(screenHand),get RECENT(){return RECENT},setVol,duck,get QS(){return QS},refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={yt:YT,renderer,collRack,flipHeld:()=>flipHeld(screenHand),get RECENT(){return RECENT},setVol,duck,get QS(){return QS},refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
@@ -1661,11 +1716,11 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
     get D(){return D},get ALL(){return ALL},get ALB(){return ALB},byKey,genreOf,get COLOURS(){return COLOURS},get playing(){return playing},
     areaOf,openPanel,findAlbum,takeFromHand,putBack,stop,buzz,say,addContactShadow,texFrom,chalkCanvas,chalkTex,updateChalkboard,frame,
-    isOut:k=>OUT.has(k),setDaylight,duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
+    isOut:k=>OUT.has(k),setDaylight,setClub,duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
-    goShop,makePad:null,SFX,SP,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
-  WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);renderCollection();
+    goShop,makePad:null,SFX,SP,YT,musicSrc,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
+  WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);buildTV();renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);

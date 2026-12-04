@@ -62,12 +62,16 @@ export function babble(obj, text, pitch = 1, y = 1.6) {
 /* route the turntable's preview through the 3D world so it sounds like it comes from the deck */
 let musicNode = null;
 /* music comes out of the turntable and, if you've bought them, every speaker around the shop */
+/* bass level of the music playing through the shop (0–1), or -1 when it can't be measured (Spotify, no 3D audio) */
+let analyser = null, fbuf = null;
+export function level() { if (!analyser) return -1; analyser.getByteFrequencyData(fbuf); let s = 0; for (let i = 1; i < 7; i++) s += fbuf[i]; return s / 6 / 255 }
 export function musicFrom(audioEl, obj, speakers = []) {
   musicNode && musicNode.stop(); musicNode = null; if (!ctx || !S.spatial || !audioEl.crossOrigin) return false;
   try { unlock(); const src = ctx.createMediaElementSource(audioEl), outs = [];
+    analyser = ctx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = .55; src.connect(analyser); fbuf = new Uint8Array(analyser.frequencyBinCount); const an = analyser;
     const mk = (o, ref, vol) => { const p = new THREE.PositionalAudio(listener); p.panner.panningModel = 'HRTF'; p.setRefDistance(ref); p.setRolloffFactor(1.1); p.setVolume(vol); src.connect(p.getOutput()); o.add(p); outs.push(p) };
     mk(obj, 2.2, speakers.length ? .8 : 1); speakers.forEach(o => mk(o, 2.6, .75));
-    musicNode = { stop: () => { try { src.disconnect(); outs.forEach(p => { try { p.disconnect() } catch (e) {} p.removeFromParent() }) } catch (e) {} } }; return true } catch (e) { return false }
+    musicNode = { stop: () => { if (analyser === an) analyser = null; try { src.disconnect(); outs.forEach(p => { try { p.disconnect() } catch (e) {} p.removeFromParent() }) } catch (e) {} } }; return true } catch (e) { return false }
 }
 /* a short clip of a real song (a customer humming it): spatial from the customer if the host allows it, otherwise flat */
 let clipEl = null;
