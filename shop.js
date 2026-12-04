@@ -13,6 +13,7 @@ import * as PROPS from './props.js';
 import * as MR from './mr.js';
 import * as ARCADE from './arcade.js';
 import * as CLUB from './club.js';
+import * as HANDS from './hands.js';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
 PROPS.init(THREE);
 /* hooks for the add-on modes (work.js: running the shop, home.js: your bedroom) */
@@ -1317,6 +1318,7 @@ function onTrigger(st){
 }
 function onGripDown(st){
   const h=st.h,o=other(st);
+  if(!h.held){const hit=ctrlHit(st),R=hit&&hit.object.userData.dragRoot;if(R){st.dragObj=R;st.dragPar=R.parent;st.c.attach(R);buzz(h,.3,30);say(st,'Moving the screen: let go of grip to drop it');return}}
   if(!h.held&&lkWin.visible){const hit=ctrlHit(st);if(hit&&hit.object===lkWin){st.dragWin=true;st.c.attach(lkWin);buzz(h,.3,30);say(st,'Moving the window: let go of grip to drop it');return}}
   if(h.held){if(h.held.sticky)putBack(h);return}
   const oh=o&&o.h.held;
@@ -1328,7 +1330,7 @@ function onGripDown(st){
   if(u.type==='record'&&hit.object.visible)return grab(h,hit.object,{sticky:false});
   if(u.type==='crate')return flip(u.crate,-1);
 }
-function onGripUp(st){const h=st.h;if(st.dragWin){st.dragWin=false;scene.attach(lkWin);camera.getWorldPosition(_hd);lkWin.lookAt(_hd);buzz(h,.3,30);return}if(st.scratch){st.scratch=null;if(audio)audio.playbackRate=1;return}if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
+function onGripUp(st){const h=st.h;if(st.dragObj){const R=st.dragObj;st.dragPar.attach(R);st.dragObj=null;buzz(h,.3,30);if(R.userData.onDrop)R.userData.onDrop();return}if(st.dragWin){st.dragWin=false;scene.attach(lkWin);camera.getWorldPosition(_hd);lkWin.lookAt(_hd);buzz(h,.3,30);return}if(st.scratch){st.scratch=null;if(audio)audio.playbackRate=1;return}if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
 function hintFor(st){if(mrLock()&&EXT.mrHint&&!st.h.held)return EXT.mrHint(st);
   if(st.sayT>performance.now())return [st.sayText];
   if(!st.h.held&&st.flashT>performance.now())return ['Trigger ✓'];
@@ -1416,7 +1418,7 @@ function applyPerf(){
   try{renderer.xr.setFoveation([0,.5,1,1][lvl])}catch(e){}
   renderer.toneMappingExposure=QS.bright;SFX.S.spatial=QS.spatial;SFX.S.sfx=QS.sfx;
   if(!renderer.xr.isPresenting)camera.position.y=1.6+QS.h;
-  OUTLINES=QS.outlines;const sel=$('sq');if(sel){sel.value=q;if($('sturn')){$('sturn').value=turnKey();$('svig').checked=QS.vignette;$('sout').checked=QS.outlines}$('ssp').checked=QS.spatial;$('ssf').checked=QS.sfx;$('sfp').checked=QS.free;$('sh').value=Math.round(QS.h*100);$('shv').textContent=(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm'}
+  OUTLINES=QS.outlines;const sel=$('sq');if(sel){sel.value=q;if($('sturn')){$('sturn').value=turnKey();if(window.HANDS)$('shand').value=String(window.HANDS.tone);$('svig').checked=QS.vignette;$('sout').checked=QS.outlines}$('ssp').checked=QS.spatial;$('ssf').checked=QS.sfx;$('sfp').checked=QS.free;$('sh').value=Math.round(QS.h*100);$('shv').textContent=(QS.h>=0?'+':'')+Math.round(QS.h*100)+' cm'}
 }
 const qC=document.createElement('canvas');qC.width=768;qC.height=1024;const qT=new THREE.CanvasTexture(qC);qT.colorSpace=THREE.SRGBColorSpace;
 const qMenu=new THREE.Mesh(new THREE.PlaneGeometry(.26,.3467),new THREE.MeshBasicMaterial({map:qT,transparent:true,depthTest:false}));
@@ -1549,6 +1551,7 @@ function quickItems(){
       if(!SH){const ok=W.SHIFTS.map((s,i)=>[s,i]).filter(([s])=>W.C.shifts>=s.need).map(([s,i])=>{const sl=W.nextSlot(s);return [s,i,sl.day*1440+sl.t]}).sort((a,b)=>a[2]-b[2]);ok.slice(0,3).forEach(([s,i])=>it.push([s.name,'clock in · '+W.slotLabel(s),()=>W.startShift(i)]))}
       else{it.push(['Say that again',c?c.name:'no one waiting',()=>c&&W.give({held:null},c),1],['Another clue',c&&c.req.type==='vague'?`${c.req.clues.length-c.req.shown} left`:'vague ones only',()=>c&&W.clue(c),1],
         ['Ask the till','halves the tip',()=>c&&W.askTill(c),1],['End shift','',()=>W.endShift(true)])}}
+    if(W&&W.DJ&&W.DJ.on&&window.CLUB&&window.CLUB.L){const CL=window.CLUB,ids=Object.keys(CL.PRESETS).filter(k=>k!=='strobe'),cur=ids.indexOf(CL.L.preset);it.push(['💡 Lights: '+(CL.PRESETS[CL.L.preset]?CL.PRESETS[CL.L.preset].name:'custom'),'next preset',()=>{CL.preset(ids[(cur+1)%ids.length]);toast('Lights: '+CL.PRESETS[CL.L.preset].name)}])}
     if(W&&!W.SH&&W.C.gig){const g=W.C.gig;it.push(['🎤 '+g.name,g.day===W.C.cal.day?'your night: start it':'your night is booked',()=>{if(g.day===W.C.cal.day)W.startGig();else{W.setBoard('dj');toast('Your night is on the chalkboard')}}])}
     if(W&&!W.SH){it.push(['DJ nights','host one, or be the DJ',()=>{W.setBoard('dj');toast('Pick a night on the chalkboard behind the counter')}]);it.push(['Sleep till morning',W.calStr()+' '+W.hhmm(W.C.cal.t),()=>W.sleep()])}
     if(Hm){it.push(['Telly',Hm.G.on?'on':'off',()=>Hm.togglePower(),1]);
@@ -1670,7 +1673,7 @@ $('ytsave').onclick=()=>{const v=$('ytkey').value.trim();if(v&&!v.startsWith('�
 $('ytclear').onclick=()=>{YT.setKey('');spStatus();toast('YouTube key removed from this device.')};
 $('ssrc').onchange=e=>{LS.set('ss-src',e.target.value);toast(e.target.value==='youtube'?'Full songs from YouTube':e.target.value==='spotify'?'Full songs from Spotify':'Full songs from whichever is set up')};
 $('ytwall').onchange=e=>{if(YT.wantWall()!==e.target.checked)document.getElementById('ytbig')?document.getElementById('ytbig').click():LS.set('ss-yt-wall',e.target.checked)};
-$('sq').onchange=e=>{QS.q=e.target.value;applyPerf();saveQS()};$('sturn').onchange=e=>setTurn(e.target.value);$('svig').onchange=e=>{QS.vignette=e.target.checked;saveQS()};$('sout').onchange=e=>{QS.outlines=e.target.checked;OUTLINES=QS.outlines;refreshOwned();saveQS()};$('ssp').onchange=e=>{QS.spatial=e.target.checked;applyPerf();saveQS()};$('ssf').onchange=e=>{QS.sfx=e.target.checked;applyPerf();saveQS()};$('sfp').onchange=e=>{QS.free=e.target.checked;saveQS()};$('sh').oninput=e=>{QS.h=+e.target.value/100;applyPerf();saveQS()};applyPerf();
+$('shand').onchange=e=>{window.HANDS&&window.HANDS.setTone(+e.target.value)};$('sq').onchange=e=>{QS.q=e.target.value;applyPerf();saveQS()};$('sturn').onchange=e=>setTurn(e.target.value);$('svig').onchange=e=>{QS.vignette=e.target.checked;saveQS()};$('sout').onchange=e=>{QS.outlines=e.target.checked;OUTLINES=QS.outlines;refreshOwned();saveQS()};$('ssp').onchange=e=>{QS.spatial=e.target.checked;applyPerf();saveQS()};$('ssf').onchange=e=>{QS.sfx=e.target.checked;applyPerf();saveQS()};$('sfp').onchange=e=>{QS.free=e.target.checked;saveQS()};$('sh').oninput=e=>{QS.h=+e.target.value/100;applyPerf();saveQS()};applyPerf();
 $('spgo').onclick=()=>SP.login();$('spout').onclick=()=>{SP.logout();LS.set('ss-sp-dev','');spStatus();toast('Spotify disconnected')};
 $('sprf').onclick=()=>spStatus();$('spdev').onchange=e=>{LS.set('ss-sp-dev',e.target.value);if(e.target.value==='turntable')SP.activate();toast('Records will play on '+e.target.selectedOptions[0].textContent)};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openPanel(null));
@@ -1766,8 +1769,8 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
     isOut:k=>OUT.has(k),setDaylight,setClub,duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
-    goShop,makePad:null,SFX,SP,YT,musicSrc,shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
-  WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);buildTV();renderCollection();
+    goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
+  WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);

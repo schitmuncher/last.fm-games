@@ -12,6 +12,24 @@ const PALS = {
   chill: [0x3d6bff, 0x9a5cff, 0xff9a3d, 0x2fd6c0],
   disco: [0xffc23d, 0xff4f9a, 0xff7a00, 0xfff2b0],
 };
+PALS.uv = [0x7a3dff, 0x3d2bff, 0xd13dff, 0x5b8cff]; PALS.ice = [0x9fe8ff, 0xffffff, 0x3da5ff, 0x6bd6ff]; PALS.fire = [0xff3d00, 0xff9a1f, 0xffd23f, 0xff5a1f]; PALS.mono = [0xffffff, 0xdfe8ff, 0xffffff, 0xfff2dd]; PALS.forest = [0x3dff6a, 0x19e5d5, 0xb6ff3d, 0x2fae5a];
+/* the lighting desk: presets, palettes, fixtures on/off, speed, brightness, house lights. Saved per night genre. */
+export const PRESETS = {
+  auto: { name: 'Auto (genre)', palette: null, speed: 1, bright: 1, house: .8, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
+  party: { name: 'Party', palette: 'party', speed: 1, bright: 1, house: .8, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
+  rave: { name: 'Rave', palette: 'hard', speed: 1.6, bright: 1.15, house: 1, ball: 0, heads: 1, lasers: 2, floor: 1, strobe: 0 },
+  chill: { name: 'Chill', palette: 'chill', speed: .45, bright: .75, house: .6, ball: 1, heads: 1, lasers: 0, floor: 1, strobe: 0 },
+  disco: { name: 'Disco', palette: 'disco', speed: .9, bright: 1, house: .7, ball: 1, heads: 1, lasers: 0, floor: 1, strobe: 0 },
+  lasershow: { name: 'Laser show', palette: 'forest', speed: 1.2, bright: 1, house: 1, ball: 0, heads: 0, lasers: 2, floor: 0, strobe: 0 },
+  spots: { name: 'Spotlights', palette: 'mono', speed: .5, bright: 1, house: .9, ball: 0, heads: 1, lasers: 0, floor: 0, strobe: 0 },
+  uv: { name: 'UV glow', palette: 'uv', speed: .7, bright: .9, house: 1, ball: 1, heads: 1, lasers: 0, floor: 1, strobe: 0 },
+  rainbow: { name: 'Rainbow', palette: 'rainbow', speed: 1, bright: 1, house: .8, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
+  strobe: { name: 'Strobe ⚠', palette: 'mono', speed: 1.4, bright: 1.1, house: 1, ball: 0, heads: 1, lasers: 1, floor: 1, strobe: 1 },
+};
+export const PALNAMES = ['party', 'hard', 'chill', 'disco', 'uv', 'ice', 'fire', 'forest', 'mono', 'rainbow'];
+let L = { ...PRESETS.auto, preset: 'auto' }, nightId = '';
+const SAVED = (() => { try { return JSON.parse(localStorage.getItem('ss-lights') || '{}') } catch (e) { return {} } })();
+const saveL = () => { if (nightId) { SAVED[nightId] = L; try { localStorage.setItem('ss-lights', JSON.stringify(SAVED)) } catch (e) { } } };
 const N_SPOT = 110, N_HEAD = 4, N_LASER = 9, FX = 6, FZ = 4;
 
 function softTex(inner = 'rgba(255,255,255,1)') {
@@ -63,11 +81,11 @@ function build() {
     [.35, .82].forEach((y, k2) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(k2 ? .1 : .15, k2 ? .1 : .15, .03, 24), cone); w.rotation.x = Math.PI / 2; w.position.set(0, y, .2); g.add(w); woofers.push(w) }) });
   rig.userData = { ball, ballM, pin, dirs, spots, heads, lasers, laserRoot, tiles: tiles2, woofers };
 }
-function col(i) { return pal[((i % pal.length) + pal.length) % pal.length] }
+function col(i) { if (L.palette === 'rainbow') { const c = new THREE.Color().setHSL(((i * .17 + t * .08) % 1 + 1) % 1, 1, .55); return c.getHex() } const P = L.palette ? PALS[L.palette] || pal : pal; return P[((i % P.length) + P.length) % P.length] }
 function setRGB(attr, i, hex, s) { attr.array[i * 3] = ((hex >> 16) & 255) / 255 * s; attr.array[i * 3 + 1] = ((hex >> 8) & 255) / 255 * s; attr.array[i * 3 + 2] = (hex & 255) / 255 * s }
 
 function frame(dt) {
-  t += dt; const U = rig.userData, e = k * (.35 + .65 * energy), chill = mood === 'chill';
+  const sdt = dt * L.speed; t += sdt; const U = rig.userData, strobe = L.strobe && Math.floor(phase * 4) % 2 === 0, e = k * (.35 + .65 * energy) * L.bright * (L.strobe ? (strobe ? 1.6 : .05) : 1), chill = mood === 'chill' && !L.palette;
   // beat: measured bass if we have it, else the tempo clock (always ticking so the phase stays useful)
   const lv = A.SFX && A.SFX.level ? A.SFX.level() : -1, eff = bpm > 140 ? bpm / 2 : bpm;
   phase += dt * eff / 60; let kicked = false;
@@ -76,23 +94,24 @@ function frame(dt) {
   if (kicked) { lastKick = t; beats++; pulse = 1; if (beats % 16 === 0) pat = (pat + 1) % 4 }
   pulse = Math.max(0, pulse - dt * (chill ? 2.5 : 5.5)); const P = chill ? .35 + .3 * pulse : .45 + .55 * pulse;
   // house lights
-  A.setClub && A.setClub(k);
+  A.setClub && A.setClub(k * L.house);
   // ball and its spots
-  const rot = t * (chill ? .25 : .45); U.ball.rotation.y = rot; U.ballM.color.setScalar(.45 + .55 * P * k);
+  const rot = t * (chill ? .25 : .45); U.ball.rotation.y = rot; U.ballM.color.setScalar(.45 + .55 * P * k); U.ball.visible = true; U.spots.visible = !!L.ball; U.pin.forEach(m => m.visible = !!L.ball);
   U.pin.forEach(m => m.material.opacity = .16 * k);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), nz = new THREE.Vector3(0, 0, 1), nrm = new THREE.Vector3();
   const cr = Math.cos(rot), sr = Math.sin(rot), tint = col(Math.floor(beats / 8));
-  U.dirs.forEach((d, i) => {
+  const sb = L.bright * (L.strobe ? (strobe ? 1.4 : .05) : 1); U.dirs.forEach((d, i) => {
     const dx = d.x * cr + d.z * sr, dy = d.y, dz = -d.x * sr + d.z * cr; let best = 1e9, ax = 0, sg = 0;
     const test = (dv, o, lo, hi, a) => { if (Math.abs(dv) < 1e-4) return; const b = dv > 0 ? hi : lo, tt = (b - o) / dv; if (tt > 0 && tt < best) { best = tt; ax = a; sg = dv > 0 ? 1 : -1 } };
     test(dx, MB[0], BOX.x0, BOX.x1, 0); test(dy, MB[1], BOX.y0, BOX.y1, 1); test(dz, MB[2], BOX.z0, BOX.z1, 2);
     p.set(MB[0] + dx * best, MB[1] + dy * best, MB[2] + dz * best); nrm.set(ax === 0 ? -sg : 0, ax === 1 ? -sg : 0, ax === 2 ? -sg : 0); p.addScaledVector(nrm, .012);
     q.setFromUnitVectors(nz, nrm); const s = (.05 + best * .028) * (k > .02 ? 1 : 0); sc.set(s, s, s); m4.compose(p, q, sc); U.spots.setMatrixAt(i, m4);
-    setRGB(U.spots.instanceColor, i, i % 3 ? 0xffffff : tint, .75 * P * k + .25 * k) });
+    setRGB(U.spots.instanceColor, i, i % 3 ? 0xffffff : tint, (.75 * P * k + .25 * k) * sb) });
   U.spots.instanceMatrix.needsUpdate = true; U.spots.instanceColor.needsUpdate = true;
   // moving heads
   const sp = chill ? .35 : mood === 'hard' ? 1.1 : .75, cols = [];
   U.heads.forEach((h, i) => {
+    h.g.visible = !!L.heads; h.pool.visible = !!L.heads; if (!L.heads) return;
     const s = i % 2 ? -1 : 1, w = t * sp; let tx, tz;
     if (pat === 0) { tx = Math.sin(w + i * .8) * .7; tz = .35 + Math.cos(w * .7) * .3 } // sweep
     else if (pat === 1) { tx = s * (.25 + .45 * Math.sin(w)); tz = .5 } // fan
@@ -103,22 +122,22 @@ function frame(dt) {
     h.beam.material.color.setHex(c).multiplyScalar(inten); h.lens.material.color.setHex(c).multiplyScalar(.4 + inten);
     // where the beam lands on the floor
     const dir = new THREE.Vector3(0, -1, 0).applyEuler(h.aim.rotation), o = h.g.position;
-    if (dir.y < -.15) { const tt = (o.y - .012) / -dir.y; h.pool.position.set(o.x + dir.x * tt, .012, o.z + dir.z * tt); const sz = Math.min(2.2, .55 + tt * .2); h.pool.scale.set(sz, sz, 1); h.pool.material.color.setHex(c).multiplyScalar(inten * .9); h.pool.visible = true;
+    if (dir.y < -.15 && L.heads) { const tt = (o.y - .012) / -dir.y; h.pool.position.set(o.x + dir.x * tt, .012, o.z + dir.z * tt); const sz = Math.min(2.2, .55 + tt * .2); h.pool.scale.set(sz, sz, 1); h.pool.material.color.setHex(c).multiplyScalar(inten * .9); h.pool.visible = true;
       cols[i] = c } else h.pool.visible = false;
   });
   // lasers: party and hard nights, on alternate phrases, more when the crowd is up for it
-  const lzOn = !chill && energy > .45 && Math.floor(beats / 16) % 2 === 1, lc = mood === 'hard' ? 0xff2020 : Math.floor(beats / 32) % 2 ? 0x33ff66 : 0x3dc8ff;
+  const lzOn = L.lasers === 2 || (L.lasers === 1 && !chill && energy > .45 && Math.floor(beats / 16) % 2 === 1), lc = mood === 'hard' ? 0xff2020 : Math.floor(beats / 32) % 2 ? 0x33ff66 : 0x3dc8ff;
   U.laserRoot.visible = k > .05; const spread = .25 + .2 * Math.sin(t * .9), tilt = -.08 + Math.sin(t * .6) * .1;
   U.lasers.forEach((L, i) => { const f = i / (N_LASER - 1) - .5, yaw = f * spread * 2, len = 8.7 / Math.max(.6, Math.cos(yaw));
     L.piv.rotation.set(Math.PI / 2 + tilt, 0, -yaw, 'YXZ'); L.a.scale.y = L.b.scale.y = len; L.piv.visible = lzOn; L.m.color.setHex(lc).multiplyScalar(k * (.5 + .5 * P)) });
   // LED floor
-  const T = U.tiles.instanceColor;
+  U.tiles.visible = !!L.floor; const T = U.tiles.instanceColor;
   for (let i = 0; i < FX; i++) for (let j = 0; j < FZ; j++) { const n = i * FZ + j; let v, c;
     if (pat === 0) { v = (i + j + beats) % 2 ? 1 : .08; c = col(beats >> 2) }
     else if (pat === 1) { v = (beats % FX) === i ? 1 : .12; c = col(j) }
     else if (pat === 2) { const d = Math.hypot(i - 2.5, j - 1.5); v = .5 + .5 * Math.sin(d * 1.6 - phase * Math.PI); c = col(Math.floor(d) + (beats >> 3)) }
     else { v = ((n * 7919 + beats * 31) % 11) < 4 ? 1 : .1; c = col(n + beats) }
-    setRGB(T, n, c, v * e * (chill ? .6 : .5 + .5 * pulse)) }
+    setRGB(T, n, L.strobe && strobe ? 0xffffff : c, v * e * (chill ? .6 : .5 + .5 * pulse)) }
   T.needsUpdate = true;
   window.CLUB.cols = cols;
   U.woofers.forEach((w, i) => { const s = 1 + pulse * (i % 2 ? .06 : .12) * k; w.scale.set(s, 1, s) });
@@ -127,7 +146,11 @@ function frame(dt) {
 export function init(api) {
   A = api; THREE = api.THREE;
   window.CLUB = {
-    on(o = {}) { if (!rig) build(); rig.visible = true; on = true; bpm = o.bpm || 120; mood = o.mood || 'party'; pal = PALS[o.palette] || PALS[mood] || PALS.party; if (o.energy != null) energy = o.energy; beats = 0; pat = 0 },
+    on(o = {}) { if (!rig) build(); rig.visible = true; on = true; bpm = o.bpm || 120; mood = o.mood || 'party'; pal = PALS[o.palette] || PALS[mood] || PALS.party; if (o.energy != null) energy = o.energy; beats = 0; pat = 0; nightId = o.id || ''; L = SAVED[nightId] ? { ...PRESETS.auto, ...SAVED[nightId] } : { ...PRESETS.auto, preset: 'auto' } },
+    get L() { return L }, PRESETS, PALNAMES, get night() { return nightId },
+    preset(id) { if (!PRESETS[id]) return; L = { ...PRESETS[id], preset: id }; saveL() },
+    set(patch) { L = { ...L, ...patch, preset: 'custom' }; saveL() },
+    palette(p) { L = { ...L, palette: p, preset: 'custom' }; saveL() },
     off() { on = false },
     get active() { return on }, get k() { return k },
     get energy() { return energy }, set energy(v) { energy = Math.max(0, Math.min(1, v)) },

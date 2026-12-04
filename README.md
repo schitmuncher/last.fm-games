@@ -172,6 +172,17 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Mosh pits, pushing, taking the decks, lighting desk, real hands (v32)
+- **Real hands in VR:** skinned hands (the WebXR generic-hand model, W3C licence, in assets/hands) hold the controllers, and the fingers follow what you touch: index curls on the trigger and points when you lift it off, the others squeeze with grip, the thumb drops onto the buttons. Put the controllers down and hand tracking drives the same hands. Skin tone (or gloves) in Settings.
+- **28 dance moves:** headbang, pogo, skank, disco point, the twist, YMCA, robot, running man, vogue, sprinkler, air guitar, shuffle, floss, lasso, body roll, hip roll, shoulder shimmy, spins and more. Each genre has its own set, every dancer has favourites, and they change move every few bars. The DJ actually DJs: hand on the headphones, hand on the deck.
+- **Pushing:** walk into people, shove them with your hands in VR, or use the Push button. They stagger, grumble and walk back. Shove a customer at the counter twice and they storm out.
+- **Mosh pits:** on punk, metal, grunge and emo nights with the energy up, the middle of the floor becomes a mosh pit: moshers bounce off each other, and off you (controllers buzz in VR).
+- **The DJ keeps the song to themselves** unless you ask (point at them, or "Ask the DJ what's playing").
+- **Push the DJ off the decks** and they're yours: the music keeps going, their set becomes your crate, and the counter closes for the night.
+- **Real records on the decks:** drop a record on a platter (VR), or hold one and tap "Put on deck A/B". Its track list appears on the console: pick the song to cue, then MIX.
+- **Lighting desk:** on the console's Lights tab, the Work panel, or the VR quick menu. 10 presets (Auto, Party, Rave, Chill, Disco, Laser show, Spotlights, UV glow, Rainbow, Strobe), 10 colour palettes, mirror ball / beams / lasers / LED floor on or off, speed, brightness and how dark the room goes. Saved per genre. Strobe is off unless you pick it.
+- **DJ console screen:** no longer cut off at the bottom; grab it with grip to move it, or use the ▲ ▼ ⟲ ⟳ buttons on it (↺ resets). Its position is remembered.
+
 ### Spotify playlists and faster genres (v30)
 - **Your playlists in the shop:** with Spotify connected, the playlists you own (or collaborate on) sync once a day, or on demand from Music → Sync playlists now. They share one “Your playlists” rack: its arrows flip from playlist to playlist. Albums you've scrobbled are your own records; anything else turns up as a guest record you can play.
 - **Genres, faster:** MusicBrainz is asked about 12 artists per request instead of one, so a new library's genre racks fill in under a minute. iTunes still fills any gaps, and playlist names (“Indie bangers”, “Sunday jazz”) hint at genres for artists nobody else could place.

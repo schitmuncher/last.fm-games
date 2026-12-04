@@ -61,11 +61,11 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <script src="agg.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 31 · lookup fix</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 32 · mosh pits + real hands</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v31</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v32</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
@@ -137,6 +137,7 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
   <h3>Settings</h3>
   <div class="row" style="align-items:center"><label for="sq" style="font-weight:800;min-width:80px">Quality</label><select id="sq" style="flex:1 1 180px;width:auto"><option value="high">High: sharper shadows</option><option value="balanced">Balanced</option><option value="fast">Fast: no shadows or glow</option><option value="potato">Potato: smoothest, plainest</option></select></div>
   <div class="row" style="align-items:center;margin-top:8px"><label for="sh" style="font-weight:800;min-width:80px">Height</label><input type="range" id="sh" min="-60" max="60" step="5" value="0" style="flex:1 1 160px"><span id="shv" class="hint">+0 cm</span></div>
+  <div class="row" style="align-items:center;margin-top:8px"><label for="shand" style="font-weight:800;min-width:80px">Hands</label><select id="shand" style="flex:1 1 180px;width:auto"><option value="0">Light</option><option value="1">Fair</option><option value="2">Medium</option><option value="3">Olive</option><option value="4">Brown</option><option value="5">Dark</option><option value="6">Gloves</option></select></div>
   <div class="row" style="align-items:center;margin-top:8px"><label for="sturn" style="font-weight:800;min-width:80px">Turning</label><select id="sturn" style="flex:1 1 180px;width:auto"><option value="snap30">Snap 30°</option><option value="snap45">Snap 45°</option><option value="snap90">Snap 90°</option><option value="smooth-slow">Smooth: slow</option><option value="smooth-medium">Smooth: medium</option><option value="smooth-fast">Smooth: fast</option></select></div>
   <div class="row" style="margin-top:8px;gap:16px"><label><input type="checkbox" id="svig"> Comfort vignette (darken edges while turning or gliding)</label><label><input type="checkbox" id="sout"> Record outlines (green = yours, red = not yet)</label></div>
   <div class="row" style="margin-top:8px;gap:16px"><label><input type="checkbox" id="ssf"> Sound effects</label><label><input type="checkbox" id="ssp"> 3D sound</label><label><input type="checkbox" id="sfp"> Free play (play any record in full)</label></div>

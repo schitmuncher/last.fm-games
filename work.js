@@ -6,6 +6,7 @@
 
    How it plugs in: shop.js calls init(api) once the records are loaded. Everything goes through
    that api object and the api.EXT hooks (pick, tick, acts, release, find, board, canPlay). */
+import * as DANCE from './dance.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AVATARS, AV_BASE } from './avatars.js';
 
@@ -286,7 +287,7 @@ async function loadAvatar(id, height) {
   const box = new THREE.Box3().setFromObject(root), size = box.getSize(V3()), k = height / Math.max(.3, size.y);
   const wrap = new THREE.Group(); root.scale.setScalar(k); root.position.set(-(box.min.x + box.max.x) / 2 * k, -box.min.y * k, -(box.min.z + box.max.z) / 2 * k);
   const turn = new THREE.Group(); turn.add(root); if (vrm0 || !vrm1) turn.rotation.y = Math.PI; wrap.add(turn);
-  return { wrap, rig, h: size.y * k };
+  return { wrap, rig, h: size.y * k, f: (vrm0 || !vrm1) ? -1 : 1 };
 }
 function poseAvatar(c, swing, look = 0, dance = 0, b = 0) {
   const rig = c.av.rig, X = c._axis || (c._axis = new THREE.Vector3(1, 0, 0)), Y = c._ay || (c._ay = new THREE.Vector3(0, 1, 0)), q = c._q || (c._q = new THREE.Quaternion()), t = c._t || (c._t = new THREE.Quaternion());
@@ -298,10 +299,75 @@ function poseAvatar(c, swing, look = 0, dance = 0, b = 0) {
   else if (dance === 1) set('neck', Math.sin(b) * .14);
   else if (dance === -1) set('head', Math.sin(b * 1.3) * .35, Y);
 }
+const danceMood = () => DJ && DJ.night ? DANCE.moodFor(DJ.night) : 'party';
+/* ---------------------------------------------------------------
+   PUSHING: everyone has a bit of momentum. Walk into people, shove them with your hands in VR, or use the Push button:
+   they stagger, grumble and walk back to where they were. On hard nights (punk, metal, grunge, emo) with the energy up,
+   the middle of the floor turns into a mosh pit: moshers bounce off each other (and off you).
+   --------------------------------------------------------------- */
+const PIT = [-1.2, -5.4, 1.45]; let pitWas = false, lastCam = null, camV = { x: 0, z: 0 }, handPrev = [null, null];
+function pitOn() { return !!(DJ && DJ.on && DANCE.moodFor(DJ.night) === 'hard' && (DJ.self ? DJ.energy > .5 && DJ.cur : true) && window.CLUB && window.CLUB.energy > .5) }
+function canStand(x0, z0, x1, z1) { if (A.walkable(x1, z1)) return true; return !A.walkable(x0, z0) && x1 > -5.75 && x1 < 10.6 && z1 > -8.85 && z1 < -.3 }
+function shove(c, vx, vz, by = 'you') {
+  if (!c || !c.g || c.state === 'leaving') return;
+  if (!(c.pushed > 0) && !c.mosher) c.anchor = c.path.length ? null : c.g.position.clone();
+  c.vx = (c.vx || 0) + vx; c.vz = (c.vz || 0) + vz; const sp = Math.hypot(c.vx, c.vz); if (sp > 3.2) { c.vx *= 3.2 / sp; c.vz *= 3.2 / sp }
+  c.pushed = Math.max(c.pushed || 0, c.mosher ? .45 : .9 + Math.min(1, sp * .3));
+  if (by !== 'you') return;
+  if (c.djNPC && DJ && DJ.on && !DJ.self && !c.ousted) return takeover();
+  if (c.mosher && pitOn()) { if (Math.random() < .4) floatText(c, pick(['YEAH!', 'WOO!', 'COME ON!', '🤘']), '#ff7bd5'); return }
+  if (!c.say || Math.random() < .5) talk(c, pick(['Oi!', 'Watch it!', 'Steady on!', 'Do you mind?!', 'Easy, tiger!', 'Who pushed me?!']), 1.8);
+  if (c.state === 'wait' || c.state === 'upsell') { c.shoved = (c.shoved || 0) + 1; if (c.shoved >= 2 && SH) { talk(c, 'Right, I’m off. Rude!', 2.5); c.state = 'leaving'; c.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; popAdd(-.8); A.ui() } }
+  snd('huff', { obj: c.g, vol: .35 });
+}
+function physics(c, dt, i) {
+  const p = c.g.position;
+  if (c.vx || c.vz) {
+    const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt;
+    if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { c.vx *= -.35; c.vz *= -.35 }
+    const k = Math.exp(-(c.mosher ? 2.4 : 4.5) * dt); c.vx *= k; c.vz *= k; if (Math.hypot(c.vx, c.vz) < .03) c.vx = c.vz = 0;
+  }
+  if (c.mosher && c.danceSpot && pitOn()) { // springy pit: drift back to your spot, get kicked off it
+    c.vx = (c.vx || 0) + (c.danceSpot[0] - p.x) * 1.6 * dt; c.vz = (c.vz || 0) + (c.danceSpot[1] - p.z) * 1.6 * dt;
+    c.kickT = (c.kickT == null ? Math.random() : c.kickT) - dt;
+    if (c.kickT <= 0) { c.kickT = .5 + Math.random() * 1.1; const others = people.filter(o => o !== c && o.mosher && o.g.position.distanceTo(p) < 1.6), o = others.length ? pick(others) : null;
+      const dx = o ? o.g.position.x - p.x : Math.random() - .5, dz = o ? o.g.position.z - p.z : Math.random() - .5, L = Math.hypot(dx, dz) || 1, sp = 1.3 + Math.random() * 1.2; shove(c, dx / L * sp, dz / L * sp, 'pit') }
+  }
+}
+function collide(dt) { // people bump each other; momentum passes on, so a shove can ripple through a crowd
+  for (let i = 0; i < people.length; i++) { const a = people[i]; if (a.state === 'leaving') continue; const pa = a.g.position, va = Math.hypot(a.vx || 0, a.vz || 0);
+    for (let j = i + 1; j < people.length; j++) { const b = people[j]; if (b.state === 'leaving') continue; const pb = b.g.position, dx = pb.x - pa.x, dz = pb.z - pa.z, d = Math.hypot(dx, dz);
+      if (d > .46 || d < 1e-4) continue; const vb = Math.hypot(b.vx || 0, b.vz || 0); if (va < .25 && vb < .25 && !(a.mosher && b.mosher)) continue;
+      const nx = dx / d, nz = dz / d, push = (.46 - d) / 2; if (canStand(pa.x, pa.z, pa.x - nx * push, pa.z - nz * push)) { pa.x -= nx * push; pa.z -= nz * push } if (canStand(pb.x, pb.z, pb.x + nx * push, pb.z + nz * push)) { pb.x += nx * push; pb.z += nz * push }
+      const rel = ((a.vx || 0) - (b.vx || 0)) * nx + ((a.vz || 0) - (b.vz || 0)) * nz; if (rel > 0) { const imp = rel * .8; shove(b, nx * imp, nz * imp, 'bump'); a.vx -= nx * imp; a.vz -= nz * imp } } }
+}
+function playerPush(dt) {
+  // your body: walking into someone moves them
+  const cp = camP; if (!lastCam) lastCam = cp.clone(); const vx = (cp.x - lastCam.x) / Math.max(dt, 1e-3), vz = (cp.z - lastCam.z) / Math.max(dt, 1e-3); lastCam.copy(cp);
+  const jump = Math.hypot(vx, vz) > 6; if (!jump) { camV.x = vx; camV.z = vz }
+  for (const c of people) { if (c.state === 'leaving') continue; const p = c.g.position, dx = p.x - cp.x, dz = p.z - cp.z, d = Math.hypot(dx, dz); if (d > .42 || d < 1e-4 || jump) continue;
+    const nx = dx / d, nz = dz / d, sp = camV.x * nx + camV.z * nz;
+    if (sp > .35) shove(c, nx * (.7 + sp * .9), nz * (.7 + sp * .9), (c.pushed > 0 || c.mosher) && !c.djNPC ? 'bump' : 'you');
+    else if (!(c.pushed > 0)) { if (canStand(p.x, p.z, p.x + nx * .4 * dt, p.z + nz * .4 * dt)) { p.x += nx * .4 * dt; p.z += nz * .4 * dt } }
+    if (c.mosher && pitOn() && Math.hypot(c.vx || 0, c.vz || 0) > .8) { if (A.xr()) A.ctrls.forEach(st => A.buzz(st.h, .35, 60)); else if (Math.random() < .3) { A.dolly.position.x -= nx * .05; A.dolly.position.z -= nz * .05 } } }
+  // your hands (VR): a quick shove pushes people
+  if (!A.xr()) return;
+  A.ctrls.forEach((st, k) => { if (!st.src) return; const hp = st.grip.getWorldPosition(new THREE.Vector3()), prev = handPrev[k]; handPrev[k] = hp; if (!prev) return;
+    const hv = hp.clone().sub(prev).divideScalar(Math.max(dt, 1e-3)), hs = Math.hypot(hv.x, hv.z); if (hs < 1.1 || hs > 12) return;
+    for (const c of people) { if (c.state === 'leaving' || c.pushed > .5) continue; const p = c.g.position, h = (c.av ? c.av.h : c.look.h) || 1.7, ty = Math.max(.9, Math.min(h * .72, 1.5));
+      const d = Math.hypot(hp.x - p.x, hp.z - p.z), dy = hp.y - ty; if (d > .32 || Math.abs(dy) > .45) continue;
+      const dirx = p.x - hp.x, dirz = p.z - hp.z; if (dirx * hv.x + dirz * hv.z < 0 && d > .12) continue;
+      shove(c, hv.x * .85, hv.z * .85, 'you'); A.buzz(st.h, .6, 70); break } });
+}
+function stagger(c, dt) {
+  const ry = c.g.rotation.y, lx = (c.vx || 0) * Math.cos(ry) - (c.vz || 0) * Math.sin(ry), lz = (c.vx || 0) * Math.sin(ry) + (c.vz || 0) * Math.cos(ry);
+  if (c.av) { DANCE.pose(c, 'stagger', performance.now() / 160, Math.min(1, Math.hypot(lx, lz)), 0); c.av.wrap.rotation.set(Math.max(-.5, Math.min(.5, lz * .28)), 0, Math.max(-.5, Math.min(.5, -lx * .28))) }
+  else { c.armL.rotation.x = -1.2; c.armR.rotation.x = -1.2 }
+}
 /* 2 = dancing, 1 = nodding along, -1 = not having it, 0 = nothing on */
 function groove(c, lvl, t, i) {
   const CL = window.CLUB, b = (CL && CL.k > .1 ? CL.phase * Math.PI * 2 : t * Math.PI * 4) + i * 1.7; // on the club's beat, else two a second
-  if (c.av) { poseAvatar(c, 0, 0, lvl, b); c.av.wrap.position.y = lvl === 2 ? Math.abs(Math.sin(b)) * .05 : 0; c.av.wrap.rotation.y = lvl === 2 ? Math.sin(b * .5) * .35 : 0 }
+  if (c.av) { if (c.djNPC && DJ && DJ.on && !DJ.self && !c.ousted) DANCE.pose(c, 'djing', b, 1, b / (Math.PI * 2)); else if (lvl === 2) DANCE.dance(c, b, c.mosher && pitOn() ? 'hard' : danceMood(), 1); else { poseAvatar(c, 0, 0, lvl, b); c.av.wrap.position.set(0, 0, 0); c.av.wrap.rotation.set(0, 0, 0) } }
   else { c.armL.rotation.x = lvl === 2 ? -2.5 + Math.sin(b) * .5 : 0; c.armR.rotation.x = lvl === 2 ? -2.5 - Math.sin(b) * .5 : 0; c.head.rotation.x = lvl === 1 ? Math.sin(b) * .15 : 0; if (lvl === -1) c.head.rotation.y = Math.sin(b * 1.3) * .35; c.g.children[0] && (c.g.children[0].position.y = lvl === 2 ? Math.abs(Math.sin(b)) * .04 : 0) }
   if (lvl === 2 && !c.danced) { c.danced = true; floatText(c, pick(['♪ ♫', 'TUNE!', '♫ ♪ ♫']), '#ffd23f'); if (Math.random() < .5 && !c.say) talk(c, pick(['Ooh, I love this one!', 'Tune!', 'Turn it up!', 'This takes me back!']), 2.2) }
   if (lvl !== 2) c.danced = c.danced && lvl > 0;
@@ -719,7 +785,7 @@ function buildBooth() {
 }
 async function djStart(def) {
   buildBooth(); A.stop && A.stop(); const n = DJ ? DJ.night : NIGHTS[0], [bpm, mood] = vibeOf(n);
-  if (window.CLUB) window.CLUB.on({ bpm, mood: mood === 'disco' ? 'party' : mood, palette: mood, energy: DJ.self ? DJ.energy : .8 });
+  if (window.CLUB) window.CLUB.on({ bpm, mood: mood === 'disco' ? 'party' : mood, palette: mood, energy: DJ.self ? DJ.energy : .8, id: n.id });
   if (DJ.self) return gigStart();
   const look = newLook(KINDS[5]); djFig = makeCustomer(look, { ...KINDS[5], k: 'resident DJ' }, pick(['DJ Priya', 'DJ Sam-I-Am', 'DJ Vinyl Vic', 'DJ Nightingale', 'DJ Crewe Cut']), { slot: -1, npc: { vibe: 2, intro: '', spec: 'dj' }, djNPC: true });
   djFig.state = 'npc'; djFig.req = { type: 'npc', text: `Tonight: ${n.name}!`, short: 'DJ', accept: () => [0, ''] }; djFig.g.position.set(-1.6, 0, -7.75); djFig.path = []; djFig.g.rotation.y = 0;
@@ -754,9 +820,16 @@ function ytPoll(dt) {
   const i = DJ.set.findIndex(t => t.yt === np.id); if (i >= 0 && i !== DJ.i) { DJ.i = i; DJ.cur = DJ.set[i]; djAnnounce() }
   if (np.ended && i === DJ.set.length - 1 && SH && !SH.closing) SH.el = Math.max(SH.el, SH.limit - 20);
 }
+const DJHYPE = ['Hands up, Nantwich!', 'Who’s having a good night?', 'Make some noise!', 'Keep it locked!', 'Big one coming…', 'Can I get a WOOO?', 'You lot are on fire tonight!', 'Ask me if you want to know what this is!'];
+/* the DJ only tells you what's playing if you ask */
+function askDJ() {
+  if (!djFig || !DJ) return; if (DJ.self || djFig.ousted) return talk(djFig, pick(['Don’t ask me, you’re the DJ now!', 'Your decks, your problem.', 'Mate, I’m just here for a dance now.']), 3);
+  const t = DJ.cur; talk(djFig, t ? pick([`This? “${t.title}” by ${t.artist}${t.al && t.al.t ? `, off ${t.al.t}` : ''}. Tune, eh?`, `It’s ${t.artist}, “${t.title}”. Proper banger.`, `“${t.title}”, ${t.artist}. You’re welcome.`]) : pick(['Just warming the decks up!', 'Hang on, finding the next one…']), 4.5);
+  snd('blip', { obj: djFig.g, y: 1.8, vol: .4 });
+}
 function djAnnounce() {
   const t = DJ && DJ.cur; if (!t) return; window.CLUB && window.CLUB.kick();
-  if (djFig) { djFig.req.text = `Now playing: “${t.title}” by ${t.artist}`; drawBubble(djFig) }
+  if (djFig && !djFig.ousted && Math.random() < .5) { djFig.req.text = pick(DJHYPE); drawBubble(djFig) }
   people.filter(c => c.clubber && c.state === 'browse').slice(0, 3).forEach((c, k) => setTimeout(() => floatText(c, pick(['♪ ♫', 'TUNE!', '🙌']), '#ffd23f'), 400 + k * 500));
 }
 function playPreview(url) {
@@ -788,11 +861,11 @@ function djFinish(done) {
   const d = DJ || { cost: 0 }; const heads = SH ? SH.plan.length + SH.extras.length : 0;
   let gain = Math.min(14, 3 + heads * .35 + (SH && SH.plan.length ? done / SH.plan.length * 4 : 0)), self = null;
   if (d.self) { const avg = d.eN ? d.eSum / d.eN : 0; gain = Math.max(0, Math.min(18, 1 + avg * 11 + heads * .3 + d.promo)); if (avg < .25) gain = Math.max(0, gain - 4);
-    self = { avg, played: d.played.length, fit: d.played.filter(p => p.fit).length, reqs: d.reqsDone || 0, tips: d.tips, left: d.left || 0, mixes: d.mixes, best: d.played.slice().sort((a, b) => b.d - a.d)[0] }; C.gig = null; C.djNights = (C.djNights || 0) + 1 }
+    self = { avg, played: d.played.length, fit: d.played.filter(p => p.fit).length, reqs: d.reqsDone || 0, tips: d.tips, left: d.left || 0, mixes: d.mixes, best: d.played.slice().sort((a, b) => b.d - a.d)[0], taken: !!d.taken }; if (!d.taken) C.gig = null; C.djNights = (C.djNights || 0) + 1 }
   popAdd(gain); C.buzz = C.cal.day + 3; C.nights++; (C.nightLog = C.nightLog || []).push({ day: C.cal.day, name: d.night ? d.night.name : 'DJ night' }); if (C.nightLog.length > 60) C.nightLog.shift(); save();
   if (djAudio) { djAudio.pause(); djAudio = null } if (d.sp && A.SP) A.SP.pause(); if (d.yt && A.YT) A.YT.pause(); window.CLUB && window.CLUB.off();
   if (booth) { booth.visible = false; const k = A.EXT.block.indexOf(booth.userData.block); if (k >= 0) A.EXT.block.splice(k, 1); booth.userData.block = null; if (booth.userData.console) { const m = booth.userData.console.userData.screen; const pi = A.pickables.indexOf(m); if (pi >= 0) A.pickables.splice(pi, 1); booth.remove(booth.userData.console) } booth = null }
-  if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain, self, name: d.night && d.night.name }; DJ = null; drawCal(); drawGigPosters(); return out;
+  deckDisc(0, null); deckDisc(1, null); if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain, self, name: d.night && d.night.name }; DJ = null; drawCal(); drawGigPosters(); return out;
 }
 
 /* ---------------------------------------------------------------
@@ -803,6 +876,44 @@ function djFinish(done) {
    off-genre tracks, repeats and dead air kill it. Energy drives the dancing, the lights, tips and how much
    popularity you get.
    --------------------------------------------------------------- */
+/* push the NPC DJ off the decks and they're yours: the music keeps going, the set becomes your crate */
+function takeover() {
+  if (!DJ || DJ.self || !DJ.on) return; const n = DJ.night, f = djFig;
+  Object.assign(DJ, { self: true, taken: true, energy: .62, eSum: 0, eN: 0, lvl: 2, played: DJ.cur ? [{ title: DJ.cur.title, artist: DJ.cur.artist, fit: true, d: 0 }] : [], reqs: [], hypeCD: 0, page: 0, tips: 0, mixes: 0, reqT: 22, tipT: 20, promo: 0, recs: [null, null], view: null, tab: 'crate',
+    decks: [DJ.cur || null, null], live: DJ.cur ? 0 : -1, crate: (DJ.set || []).map(t => ({ ...t, fit: true, g: n.name })), goAt: performance.now(), loading: false, msg: { text: 'They’re your decks now! Drop a record on a deck (or tap one in the crate), pick a track, then MIX.', col: '#ff7bd5', t: 7 } });
+  if (djAudio) djAudio._xf = false; addWildcards();
+  if (SH) { SH.def.self = true; SH.spawned = SH.plan.length; people.filter(c => !c.clubber && !c.npc && !c.djNPC && (c.state === 'wait' || c.state === 'walkin' || c.state === 'upsell')).forEach(c => { talk(c, pick(['Guess the till’s shut, then!', 'Fine, I’ll come back tomorrow.']), 2.5); c.state = 'leaving'; c.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])] }) }
+  if (f) { f.ousted = true; f.req.text = 'Ex-DJ'; drawBubble(f); talk(f, pick(['OI! Fine, they’re your decks then!', 'Whoa! Alright, alright, show us what you’ve got!', 'Rude! Go on then, hotshot.']), 4); f.path = [new THREE.Vector3(-3.3, 0, -7.6)]; f.state = 'npc'; f.npc = { ...f.npc, vibe: 2 } }
+  buildConsole(); drawConsole(); snd('cheer', { vol: .6 }); A.toast(`You pushed ${f ? f.name : 'the DJ'} off the decks! The crowd is yours.`);
+  if (camP.distanceTo(new THREE.Vector3(-1.6, camP.y, -8.3)) > 1.1) A.teleport(-1.6, -8.55, Math.PI);
+  A.ui();
+}
+async function addWildcards() {
+  const ownKeys = new Set(DJ.own.map(a => a.key)), off = shuffle(A.ALB.slice(0, 60).filter(a => !ownKeys.has(a.key))).slice(0, 4);
+  const offT = (await Promise.all(off.map(async al => { const t = await itunesTrack(al.a, al.a + ' ' + al.t); return t && { ...t, al, fit: false, g: A.genreOf(al) || 'something else' } }))).filter(Boolean);
+  if (DJ && DJ.self) { DJ.crate = shuffle([...DJ.crate, ...offT]); drawConsole() }
+}
+/* real records on the decks: drop one on a platter (VR), point it at the DJ booth, or use the buttons; then pick the track */
+const recFits = al => !!DJ && (DJ.night.fav || DJ.own.some(x => x.key === al.key) || (DJ.night.seeds || []).some(a => sameArtist(a, al.a)));
+async function deckRecord(al, d) {
+  if (!DJ || !DJ.on || !booth) return A.toast('Records go on the decks on DJ nights'); if (!DJ.self) return A.toast(`${djFig ? djFig.name : 'The DJ'} is on the decks. Push them off first!`);
+  if (d == null) d = DJ.live === 0 ? 1 : 0; if (d === DJ.live && DJ.cur) { d = 1 - d } if (d === DJ.live && DJ.cur) return A.toast('Both decks are busy');
+  DJ.recs[d] = { al, tracks: null }; DJ.decks[d] = null; DJ.view = d; DJ.tab = 'crate'; DJ.vpage = 0; deckDisc(d, al); snd('needle', { vol: .4, at: new THREE.Vector3(-1.6, 1, -7.3) }); drawConsole();
+  const tr = await A.albumOrder(al); if (!DJ || !DJ.recs[d] || DJ.recs[d].al !== al) return; DJ.recs[d].tracks = tr.filter(x => x.previewUrl || DJ.full).map(x => ({ title: x.trackName, artist: x.artistName || al.a, url: x.previewUrl, al, fit: recFits(al), rec: true }));
+  if (!DJ.recs[d].tracks.length) DJ.recs[d].tracks = (al.songs || []).slice(0, 12).map(([t]) => ({ title: t, artist: al.a, url: null, al, fit: recFits(al), rec: true }));
+  DJ.msg = { text: `💿 “${al.t}” on deck ${'AB'[d]}: pick a track to cue`, col: '#9fd8c4', t: 5 }; drawConsole(); A.ui();
+}
+async function cueTrack(d, t) {
+  if (!t.url && !DJ.full) { const h = await itunesTrack(t.artist, t.artist + ' ' + t.title); if (h) t.url = h.url; else return A.toast('Can’t find a sample of that one') }
+  DJ.decks[d] = t; DJ.view = null; DJ.msg = { text: `Cued “${t.title}” on deck ${'AB'[d]}${DJ.cur ? ': hit MIX when you’re ready' : ''}`, col: '#9fd8c4', t: 4 };
+  if (!DJ.cur || DJ.live < 0) gigGo(d, false); else drawConsole(); A.ui();
+}
+function deckDisc(d, al) {
+  if (!booth) return; const key = 'disc' + d; if (booth.userData[key]) { booth.remove(booth.userData[key]); booth.userData[key] = null } if (!al) return;
+  const g = new THREE.Group(), vinyl = new THREE.Mesh(new THREE.CylinderGeometry(.135, .135, .004, 40), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: .35, metalness: .2 }));
+  const lab = new THREE.Mesh(new THREE.CircleGeometry(.048, 28), new THREE.MeshBasicMaterial({ map: A.tex(al) })); lab.rotation.x = -Math.PI / 2; lab.position.y = .0025; g.add(vinyl, lab); A.wantCover && A.wantCover(al);
+  g.position.set(d ? .4 : -.4, 1.045, -.03); booth.add(g); booth.userData[key] = g;
+}
 const PROMOS = [
   { name: 'Word of mouth', ico: '🗣', cost: 0, x: 1, days: 0, when: 'tonight, no posters' },
   { name: 'Flyers on the counter', ico: '📄', cost: 6, x: 1.35, days: 1, when: 'tomorrow night' },
@@ -909,6 +1020,7 @@ function gigTick(dt) {
   if (DJ.energy < .2 && DJ.played.length) { DJ.leaveT = (DJ.leaveT == null ? 8 : DJ.leaveT) - dt; if (DJ.leaveT <= 0) { DJ.leaveT = 9; const c = crowd(1)[0]; if (c) { c.bored = true; talk(c, pick(['This is dead. I’m off.', 'Boring! Night.', 'Is this a funeral?']), 2.5); c.browseT = 0; DJ.left = (DJ.left || 0) + 1 } } } else DJ.leaveT = null;
   if (DJ.energy > .72 && DJ.cur) { DJ.tipT -= dt; if (DJ.tipT <= 0) { DJ.tipT = 22 + Math.random() * 20; const c = crowd(1)[0]; if (c) { floatText(c, '+£1 for the DJ', '#ffd23f'); addCash(1); DJ.tips += 1 } } }
   // a preview that's nearly over with the next record waiting
+  if (!DJ.full && djAudio && DJ.cur && djAudio.ended && !djAudio._done) { djAudio._done = true; gigEnded() }
   if ((!DJ.full || !DJ.yt) && !DJ.sp && djAudio && DJ.cur && djAudio.duration && !djAudio._xf && djAudio.currentTime > djAudio.duration - 2) { const nx = DJ.live === 0 ? 1 : 0; if (DJ.decks[nx]) { djAudio._xf = true; gigEnded() } }
   DJ.conT = (DJ.conT || 0) - dt; if (DJ.conT <= 0) { DJ.conT = .25; drawConsole() }
 }
@@ -917,15 +1029,21 @@ let conC = null, conCells = [];
 function buildConsole() {
   if (!booth || booth.userData.console) return; conC = document.createElement('canvas'); conC.width = 1024; conC.height = 640;
   const tex = new THREE.CanvasTexture(conC); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const g = new THREE.Group(); g.position.set(0, 1.2, -.16); g.rotation.y = Math.PI; booth.add(g);
+  const g = new THREE.Group(); g.position.set(0, 1.34, -.16); g.rotation.y = Math.PI; booth.add(g);
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('ss-djscreen') || 'null') } catch (e) { return null } })();
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(.92, .575), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.rotation.x = -.5; g.add(scr);
   const back = new THREE.Mesh(new THREE.BoxGeometry(.95, .6, .02), new THREE.MeshStandardMaterial({ color: 0x111116 })); back.rotation.x = -.5; back.position.z = -.012; g.add(back);
-  scr.userData = { type: 'djdesk' }; A.pickables.push(scr); g.userData = { screen: scr, tex }; booth.userData.console = g;
+  scr.userData = { type: 'djdesk', dragRoot: g }; back.userData = { dragRoot: g }; A.pickables.push(scr); g.userData = { screen: scr, back, tex, onDrop: saveConsole }; booth.userData.console = g;
+  if (saved) { g.position.fromArray(saved.p); g.quaternion.fromArray(saved.q); scr.rotation.x = back.rotation.x = saved.tilt }
 }
+/* the console screen can be moved: grab it with grip in VR, or nudge it with the arrows on it. Remembered next time. */
+function saveConsole() { const g = booth && booth.userData.console; if (!g) return; try { localStorage.setItem('ss-djscreen', JSON.stringify({ p: g.position.toArray(), q: g.quaternion.toArray(), tilt: g.userData.screen.rotation.x })) } catch (e) { } }
+function conAdj(dy, dt) { const g = booth && booth.userData.console; if (!g) return; if (dy === 'reset') { g.position.set(0, 1.34, -.16); g.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)); g.userData.screen.rotation.x = g.userData.back.rotation.x = -.5; localStorage.removeItem('ss-djscreen'); return }
+  g.position.y = Math.max(1.05, Math.min(1.95, g.position.y + dy)); const r = Math.max(-1.25, Math.min(.3, g.userData.screen.rotation.x + dt)); g.userData.screen.rotation.x = g.userData.back.rotation.x = r; saveConsole() }
 function drawConsole() {
   if (!conC || !DJ || !DJ.self) return; const x = conC.getContext('2d'), W = 1024, H = 640; conCells = [];
   const T = (t, px, py, sz, col = '#f2efe6', al = 'left', max = 900, wt = 700) => { x.textAlign = al; x.font = `${wt} ${sz}px Archivo,sans-serif`; x.fillStyle = col; x.fillText(t, px, py, max) };
-  const btn = (bx, by, bw, bh, label, col, fn, on = true) => { x.fillStyle = on ? col : '#2a2a33'; x.fillRect(bx, by, bw, bh); T(label, bx + bw / 2, by + bh / 2 + 12, 32, on ? '#111' : '#666', 'center', bw - 10, 900); if (on) conCells.push([bx, by, bx + bw, by + bh, fn]) };
+  const btn = (bx, by, bw, bh, label, col, fn, on = true) => { x.fillStyle = on ? col : '#2a2a33'; x.fillRect(bx, by, bw, bh); const dark = /^#[0-4]/.test(col); T(label, bx + bw / 2, by + bh / 2 + Math.min(12, bh * .3), Math.min(32, bh * .62), !on ? '#666' : dark ? '#f2efe6' : '#111', 'center', bw - 10, 900); if (on) conCells.push([bx, by, bx + bw, by + bh, fn]) };
   x.fillStyle = '#0b0b12'; x.fillRect(0, 0, W, H);
   T(`🎤 ${djName()} · ${DJ.night.ico} ${DJ.night.name}`, 24, 44, 30, '#ff7bd5', 'left', 640, 900);
   const clubbers = people.filter(c => c.clubber && c.state !== 'leaving').length; T(`⏱ ${SH ? mmss(leftOf()) : '0:00'} · 👥 ${clubbers} · tips ${money(DJ.tips)}`, W - 24, 44, 26, '#9fd8c4', 'right');
@@ -937,23 +1055,55 @@ function drawConsole() {
   if (t) { if (DJ.yt && DJ.ytNp && t.yt === DJ.ytNp.id) prog = DJ.ytNp.dur ? DJ.ytNp.prog / DJ.ytNp.dur : 0; else if (DJ.full && DJ.np && DJ.np.uri === t.uri) { const el = DJ.np.prog + (DJ.np.playing ? (performance.now() - DJ.npAt) / 1000 : 0); prog = DJ.np.dur ? Math.min(1, el / DJ.np.dur) : 0 } else if (djAudio && djAudio.duration) prog = djAudio.currentTime / djAudio.duration }
   T(t ? `▶ ${t.title} — ${t.artist}` : DJ.loading ? 'Digging through the crate…' : 'Nothing playing: pick a track!', 24, 130, 30, t ? '#fff' : '#ff9a9a', 'left', 976);
   x.fillStyle = '#22222c'; x.fillRect(24, 142, 976, 8); x.fillStyle = '#ff7bd5'; x.fillRect(24, 142, 976 * prog, 8);
-  // decks and mix
-  [0, 1].forEach(d => { const bx = d ? 640 : 24, live = DJ.live === d && DJ.cur, tr = DJ.decks[d]; x.strokeStyle = live ? '#5bd17a' : '#444'; x.lineWidth = 4; x.strokeRect(bx, 162, 360, 74);
-    T(`DECK ${'AB'[d]}${live ? ' · LIVE' : tr ? ' · next' : ''}`, bx + 14, 190, 20, live ? '#5bd17a' : '#9fd8c4', 'left', 330, 900); T(tr ? tr.title : 'empty', bx + 14, 222, 24, tr ? '#f2efe6' : '#666', 'left', 330) });
+  // decks and mix (tap a deck to see the record on it)
+  [0, 1].forEach(d => { const bx = d ? 640 : 24, live = DJ.live === d && DJ.cur, tr = DJ.decks[d], rec = DJ.recs && DJ.recs[d]; x.strokeStyle = live ? '#5bd17a' : DJ.view === d ? '#ffd23f' : '#444'; x.lineWidth = 4; x.strokeRect(bx, 162, 360, 74);
+    T(`DECK ${'AB'[d]}${live ? ' · LIVE' : tr ? ' · cued' : rec ? ' · pick a track' : ''}`, bx + 14, 190, 20, live ? '#5bd17a' : rec && !tr ? '#ffd23f' : '#9fd8c4', 'left', 330, 900);
+    T(tr ? (rec ? '💿 ' : '') + tr.title : rec ? '💿 ' + rec.al.t : 'empty', bx + 14, 222, 24, tr || rec ? '#f2efe6' : '#666', 'left', 330);
+    if (rec) conCells.push([bx, 162, bx + 360, 236, () => { DJ.view = DJ.view === d ? null : d; DJ.tab = 'crate'; DJ.vpage = 0; drawConsole() }]) });
   const nx = DJ.live === 0 ? 1 : 0; btn(402, 162, 220, 74, DJ.cur ? 'MIX ▶' : 'PLAY ▶', '#5bd17a', gigMix, !!DJ.decks[nx]);
-  // crate
-  const per = 7, list = DJ.crate, pages = Math.max(1, Math.ceil(list.length / per)); DJ.page = ((DJ.page % pages) + pages) % pages;
-  T(`YOUR CRATE  ✓ fits tonight · ✗ wildcard · ★ requested · ↺ played`, 24, 270, 20, '#9fd8c4', 'left', 760, 700); T(`${DJ.page + 1}/${pages}`, W - 120, 270, 20, '#9fd8c4', 'center');
-  list.slice(DJ.page * per, DJ.page * per + per).forEach((tr, i) => { const y = 282 + i * 40, req = gigReq(tr), played = DJ.played.some(p => p.title === tr.title && p.artist === tr.artist), onDeck = DJ.decks.includes(tr);
-    x.fillStyle = onDeck ? '#1f3326' : i % 2 ? '#14141c' : '#191922'; x.fillRect(24, y, 880, 37);
-    T(`${req ? '★' : ' '} ${tr.fit ? '✓' : '✗'} ${played ? '↺ ' : ''}${tr.title} — ${tr.artist}`, 36, y + 27, 22, req ? '#ffd23f' : played ? '#777' : tr.fit ? '#f2efe6' : '#ffb3a8', 'left', 640);
-    T(tr.fit ? DJ.night.name : tr.g, 892, y + 27, 18, tr.fit ? '#5bd17a' : '#ff8a7a', 'right', 230, 600); conCells.push([24, y, 904, y + 37, () => gigLoad(tr)]) });
-  btn(916, 282, 84, 130, '▲', '#9fd8c4', () => { DJ.page--; drawConsole() }, pages > 1); btn(916, 420, 84, 137, '▼', '#9fd8c4', () => { DJ.page++; drawConsole() }, pages > 1);
+  // tabs
+  const tab = DJ.tab || 'crate'; btn(24, 246, 200, 32, '🎵 Crate', tab === 'crate' ? '#ffd23f' : '#3a3a48', () => { DJ.tab = 'crate'; DJ.view = null; drawConsole() }); btn(232, 246, 200, 32, '💡 Lights', tab === 'lights' ? '#ffd23f' : '#3a3a48', () => { DJ.tab = 'lights'; drawConsole() });
+  [['▲', () => conAdj(.06, 0)], ['▼', () => conAdj(-.06, 0)], ['⟲', () => conAdj(0, -.15)], ['⟳', () => conAdj(0, .15)], ['↺', () => conAdj('reset')]].forEach(([l, f], i) => btn(760 + i * 48, 246, 42, 32, l, '#3a3a48', f));
+  if (tab === 'lights') drawLightsDesk(x, T, btn, 24, 286, 976, 272);
+  else if (DJ.view != null && DJ.recs && DJ.recs[DJ.view]) { const d = DJ.view, rec = DJ.recs[d], list = rec.tracks || [], per = 6, pages = Math.max(1, Math.ceil(list.length / per)); DJ.vpage = ((DJ.vpage || 0) % pages + pages) % pages;
+    T(`💿 ${'AB'[d]}: “${rec.al.t}” ${recFits(rec.al) ? '✓' : '✗'}`, 444, 270, 18, recFits(rec.al) ? '#5bd17a' : '#ffb3a8', 'left', 306, 800);
+    if (!rec.tracks) T('Reading the track list…', 36, 330, 24, '#9fd8c4');
+    list.slice(DJ.vpage * per, DJ.vpage * per + per).forEach((tr, i) => { const y = 290 + i * 40, req = gigReq(tr); x.fillStyle = i % 2 ? '#14141c' : '#191922'; x.fillRect(24, y, 880, 37);
+      T(`${req ? '★ ' : ''}${DJ.vpage * per + i + 1}. ${tr.title}`, 36, y + 27, 22, req ? '#ffd23f' : '#f2efe6', 'left', 700); T('cue ›', 892, y + 27, 20, '#5bd17a', 'right'); conCells.push([24, y, 904, y + 37, () => cueTrack(d, tr)]) });
+    btn(916, 290, 84, 118, '▲', '#9fd8c4', () => { DJ.vpage--; drawConsole() }, pages > 1); btn(916, 414, 84, 116, '▼', '#9fd8c4', () => { DJ.vpage++; drawConsole() }, pages > 1);
+    btn(24, 532, 200, 30, '⏏ Eject', '#ff9a9a', () => { DJ.recs[d] = null; if (DJ.decks[d] && DJ.decks[d].rec && d !== DJ.live) DJ.decks[d] = null; DJ.view = null; deckDisc(d, null); drawConsole() }) }
+  else { const per = 6, list = DJ.crate, pages = Math.max(1, Math.ceil(list.length / per)); DJ.page = ((DJ.page % pages) + pages) % pages;
+    T(`✓ fits · ✗ wildcard · ★ request · ↺ played · ${DJ.page + 1}/${pages}`, 444, 270, 18, '#9fd8c4', 'left', 306, 700);
+    list.slice(DJ.page * per, DJ.page * per + per).forEach((tr, i) => { const y = 290 + i * 40, req = gigReq(tr), played = DJ.played.some(p => p.title === tr.title && p.artist === tr.artist), onDeck = DJ.decks.includes(tr);
+      x.fillStyle = onDeck ? '#1f3326' : i % 2 ? '#14141c' : '#191922'; x.fillRect(24, y, 880, 37);
+      T(`${req ? '★' : ' '} ${tr.fit ? '✓' : '✗'} ${played ? '↺ ' : ''}${tr.title} — ${tr.artist}`, 36, y + 27, 22, req ? '#ffd23f' : played ? '#777' : tr.fit ? '#f2efe6' : '#ffb3a8', 'left', 640);
+      T(tr.fit ? DJ.night.name : tr.g, 892, y + 27, 18, tr.fit ? '#5bd17a' : '#ff8a7a', 'right', 230, 600); conCells.push([24, y, 904, y + 37, () => gigLoad(tr)]) });
+    btn(916, 290, 84, 118, '▲', '#9fd8c4', () => { DJ.page--; drawConsole() }, pages > 1); btn(916, 414, 84, 116, '▼', '#9fd8c4', () => { DJ.page++; drawConsole() }, pages > 1) }
   // requests, message and buttons
   if (DJ.msg) T(DJ.msg.text, 24, 586, 22, DJ.msg.col, 'left', 600); else if (DJ.reqs.length) T(`Requests: ${DJ.reqs.map(r => `${r.artist} (${r.c.name})`).join(' · ')}`, 24, 586, 22, '#ffd23f', 'left', 600);
   btn(640, 566, 170, 62, DJ.hypeCD > 0 ? `📣 ${Math.ceil(DJ.hypeCD)}s` : '📣 Hype', '#ff7bd5', gigHype, DJ.hypeCD <= 0);
   btn(824, 566, 176, 62, 'End night', '#ff9a9a', () => endShift(true));
   if (booth && booth.userData.console) booth.userData.console.userData.tex.needsUpdate = true;
+}
+/* the lighting desk (console tab, also on the Work panel): presets, colours, fixtures, speed, brightness, house lights */
+const PALHEX = { party: '#ff2fa0', hard: '#ff2020', chill: '#3d6bff', disco: '#ffc23d', uv: '#7a3dff', ice: '#9fe8ff', fire: '#ff7a00', forest: '#3dff6a', mono: '#ffffff', rainbow: 'linear' };
+function drawLightsDesk(x, T, btn, X0, Y0, W0) {
+  const CL = window.CLUB; if (!CL || !CL.L) return T('Lights warming up…', X0 + 12, Y0 + 40, 24, '#9fd8c4'); const L = CL.L, P = CL.PRESETS, ids = Object.keys(P);
+  T(`LIGHTS for ${DJ.night.name} · ${L.preset === 'custom' ? 'custom' : P[L.preset] ? P[L.preset].name : ''} · saved for this genre`, X0, Y0 + 4, 18, '#9fd8c4', 'left', W0);
+  ids.forEach((id, i) => { const bw = (W0 - 36) / 5, bx = X0 + (i % 5) * (bw + 9), by = Y0 + 14 + Math.floor(i / 5) * 44; btn(bx, by, bw, 38, P[id].name, L.preset === id ? '#ffd23f' : '#3a3a48', () => { CL.preset(id); drawConsole() }) });
+  CL.PALNAMES.forEach((p, i) => { const bx = X0 + i * 62, by = Y0 + 112; x.fillStyle = p === 'rainbow' ? (() => { const g = x.createLinearGradient(bx, 0, bx + 54, 0); ['#f33', '#fd3', '#3f6', '#3cf', '#a3f'].forEach((c, k) => g.addColorStop(k / 4, c)); return g })() : PALHEX[p]; x.fillRect(bx, by, 54, 38);
+    if (L.palette === p) { x.strokeStyle = '#fff'; x.lineWidth = 4; x.strokeRect(bx - 2, by - 2, 58, 42) } conCells.push([bx, by, bx + 54, by + 38, () => { CL.palette(p); drawConsole() }]) });
+  const tog = (k, label, i) => { const bx = X0 + i * 128, by = Y0 + 160, on = !!L[k]; btn(bx, by, 120, 38, `${on ? '●' : '○'} ${label}`, on ? '#5bd17a' : '#3a3a48', () => { CL.set({ [k]: k === 'lasers' ? (L.lasers ? 0 : 2) : on ? 0 : 1 }); drawConsole() }) };
+  [['ball', 'Mirror ball'], ['heads', 'Beams'], ['lasers', 'Lasers'], ['floor', 'LED floor'], ['strobe', 'Strobe ⚠']].forEach(([k, l], i) => tog(k, l, i));
+  const knob = (k, label, i, lo, hi, st) => { const bx = X0 + i * 244, by = Y0 + 206; T(`${label} ${Math.round(L[k] * 100)}%`, bx, by + 26, 20, '#f2efe6', 'left', 130); btn(bx + 134, by, 46, 38, '−', '#9fd8c4', () => { CL.set({ [k]: Math.max(lo, +(L[k] - st).toFixed(2)) }); drawConsole() }); btn(bx + 186, by, 46, 38, '+', '#9fd8c4', () => { CL.set({ [k]: Math.min(hi, +(L[k] + st).toFixed(2)) }); drawConsole() }) };
+  knob('speed', 'Speed', 0, .2, 2.5, .2); knob('bright', 'Bright', 1, .2, 1.6, .15); knob('house', 'Dark', 2, 0, 1, .2);
+}
+function lightsPanelHTML() {
+  const CL = window.CLUB; if (!CL || !CL.L || !DJ || !DJ.on) return ''; const L = CL.L, P = CL.PRESETS;
+  return `<h3>💡 Lights for ${A.esc(DJ.night.name)}</h3><p class="hint">Saved for this genre. Strobe flashes quickly: leave it off if flashing lights bother you.</p><div class="row" style="flex-wrap:wrap">${Object.keys(P).map(id => `<button class="b${L.preset === id ? ' y' : ''}" data-w="lt:${id}">${A.esc(P[id].name)}</button>`).join('')}</div>
+    <div class="row" style="flex-wrap:wrap">${CL.PALNAMES.map(p => `<button class="b${L.palette === p ? ' y' : ''}" data-w="lp:${p}">${p}</button>`).join('')}</div>
+    <div class="row" style="flex-wrap:wrap">${[['ball', 'Mirror ball'], ['heads', 'Beams'], ['lasers', 'Lasers'], ['floor', 'LED floor'], ['strobe', 'Strobe ⚠']].map(([k, l]) => `<button class="b${L[k] ? ' y' : ''}" data-w="lf:${k}">${L[k] ? '●' : '○'} ${l}</button>`).join('')}</div>
+    <div class="row" style="flex-wrap:wrap">${[['speed', 'Speed', .2], ['bright', 'Brightness', .15], ['house', 'Darkness', .2]].map(([k, l, st]) => `<button class="b" data-w="lk:${k}:-${st}">${l} −</button><button class="b" data-w="lk:${k}:${st}">+ (${Math.round(L[k] * 100)}%)</button>`).join('')}</div>`;
 }
 /* posters: one inside by the door, one facing the street */
 function posterCanvas(g) {
@@ -1283,7 +1433,7 @@ export function renderPanel() {
       r.goals.map(g => `<div class="hint">${g.done ? '✓' : '○'} Goal: ${A.esc(g.t)} ${g.done ? '+' + money(g.bonus) : ''}</div>`).join('') +
       `<p><b>Wage ${money(r.wage)} · Commission ${money(r.comm)} · Tips ${money(r.tips)} · Goals ${money(r.goalBonus)}${r.stolen ? ` · Stolen −${money(r.stolen)}` : ''} · Total ${money(r.total)}</b></p>${r.dj ? `<p>🎧 Door ${money(r.dj.door)} from ${r.dj.heads} people · DJ fee ${money(r.dj.cost)} · popularity +${r.dj.gain.toFixed(1)}% · the shop will be busier for the next 3 days</p>${r.dj.self ? `<p>🎤 Your set: ${r.dj.self.played} tracks (${r.dj.self.fit} on-genre) · average energy ${Math.round(r.dj.self.avg * 100)}% · ${r.dj.self.reqs} request${r.dj.self.reqs === 1 ? '' : 's'} played · ${r.dj.self.mixes} smooth mixes · DJ tips ${money(r.dj.self.tips)}${r.dj.self.left ? ` · ${r.dj.self.left} walked out` : ''}${r.dj.self.best ? ` · best moment: “${A.esc(r.dj.self.best.title)}”` : ''}</p>` : ''}` : ''}${r.opening ? `<p>🎉 Opening day bonus: ${money(r.opening)}</p>` : ''}${r.unlocked ? `<p>🔓 New shift unlocked: <b>${A.esc(r.unlocked)}</b></p>` : ''}</div>`;
     if (r.week) { const w = r.week; h += `<div class="shelf"><div class="hd"><span>📅 Week ${C.shifts / 7} recap</span><span>${A.esc(w.rep)}</span></div><div class="hint">Earned ${money(w.earned)} · ${w.served} customers served · ${w.owned} records added to your wall · ${w.signed} signed · ${w.newVips} new VIPs</div><div class="hint">Favourite regulars: ${w.vips.length ? w.vips.map(A.esc).join(', ') : 'none yet'}</div></div>` } }
-  if (SH) h += `<p><b>On shift: ${A.esc(SH.def.name)}</b></p><div class="row"><button class="b r" data-w="end">End shift early</button></div>`;
+  if (SH) h += `<p><b>On shift: ${A.esc(SH.def.name)}</b></p><div class="row"><button class="b r" data-w="end">End shift early</button></div>` + lightsPanelHTML();
   else { h += '<h3>Staff rota</h3>'; SHIFTS.forEach((sf, i) => { const lock = C.shifts < sf.need;
     h += `<div class="shelf"><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shift${sf.need === 1 ? '' : 's'}</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${sf.days ? sf.days.map(d => DAYN[d]).join('/') + ' · ' : ''}${sf.from}:00–${sf.to}:00${lock ? '' : ` · next: ${slotLabel(sf)}`} · ~${popN(sf)} customers at ${Math.round(C.pop)}% popularity · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
   h += `<h3>Calendar</h3><p class="hint">📅 Day ${C.cal.day + 1}: ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, ${hhmm(C.cal.t)} · popularity <b>${Math.round(C.pop)}%</b>${buzzX() > 1 ? ' · 🔥 busy after your DJ night' : ''}. Shifts happen on set days; clocking in skips ahead to the next one. Sleep at home to move to the morning.</p>`;
@@ -1367,8 +1517,15 @@ function tick(dt) {
     B.parts.forEach((p, i) => { p.v.y -= 4.5 * dt; p.v.multiplyScalar(.985); p.p.addScaledVector(p.v, dt); if (p.p.y < .01) { p.p.y = .01; p.v.set(0, 0, 0) } p.r += p.s * dt; q.setFromEuler(e.set(p.r, p.r * .7, 0)); m4.compose(p.p, q, one); B.m.setMatrixAt(i, m4) });
     B.m.instanceMatrix.needsUpdate = true; if (B.t > 4) { A.scene.remove(B.m); B.m.geometry.dispose(); B.m.material.dispose(); BURSTS.splice(b, 1) } }
   A.camera.getWorldPosition(camP);
+  const pit = pitOn(); if (pit !== pitWas) { pitWas = pit; people.forEach(c => { c.mosher = pit && c.clubber && c.danceSpot && Math.hypot(c.danceSpot[0] - PIT[0], c.danceSpot[1] - PIT[1]) < PIT[2] && Math.random() < .8 }); if (pit) { A.toast('🤘 The middle of the floor has turned into a mosh pit!'); snd('cheer', { at: new THREE.Vector3(PIT[0], 1.4, PIT[1]), vol: .6 }) } }
+  else if (pit) people.forEach(c => { if (c.mosher === undefined && c.clubber && c.danceSpot) c.mosher = Math.hypot(c.danceSpot[0] - PIT[0], c.danceSpot[1] - PIT[1]) < PIT[2] && Math.random() < .8 });
+  playerPush(dt); collide(dt);
   for (let i = people.length - 1; i >= 0; i--) { const c = people[i];
     if (c.sayT > 0) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; drawBubble(c) } }
+    physics(c, dt, i);
+    if (c.pushed > 0) { c.pushed -= dt; stagger(c, dt);
+      if (c.pushed <= 0) { if (c.av) c.av.wrap.rotation.set(0, 0, 0); if (c.anchor && !c.mosher && c.state !== 'leaving' && c.g.position.distanceTo(c.anchor) > .25) c.path = [c.anchor.clone()]; c.anchor = null }
+      c.bubble.lookAt(camP); continue }
     const tgt = c.path[0];
     if (tgt) { const d = tgt.clone().sub(c.g.position); d.y = 0; const L = d.length(), sp = (c.thief && c.state === 'leaving' ? 1.4 : 1) * dt;
       if (L <= sp) { c.g.position.copy(tgt); c.path.shift() } else { d.multiplyScalar(sp / L); c.g.position.add(d); c.g.rotation.y = Math.atan2(d.x, d.z) }
@@ -1395,7 +1552,7 @@ function tick(dt) {
    INIT
    --------------------------------------------------------------- */
 export function init(api) {
-  A = api; THREE = api.THREE; if (window.__LIBUSER && A.D && A.D.user !== 'Samdiddysam') KEY = KEY0 + ':' + A.D.user; load(); camP = new THREE.Vector3();
+  A = api; THREE = api.THREE; DANCE.init(THREE); window.DANCE = DANCE; if (window.__LIBUSER && A.D && A.D.user !== 'Samdiddysam') KEY = KEY0 + ':' + A.D.user; load(); camP = new THREE.Vector3();
   // staff box on the counter
   const bg = new THREE.Group(); bg.position.set(-5.15, 1.03, -1.95); A.scene.add(bg);
   const wood = A.M.crateWood || A.M.wood;
@@ -1445,7 +1602,7 @@ export function init(api) {
   const E = A.EXT;
   E.board = drawBoard;
   E.canPlay = own; E.price = al => money(priceOf(al)); E.onShift = () => !!SH;
-  E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
+  E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.djNPC) { if (h.held) return deckRecord(h.held.al); return askDJ() } if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
   E.pick.bubble = (h, hit) => { const c = hit.object.userData.cust; if (!hit.uv || !c) return; const px = hit.uv.x * 640, py = (1 - hit.uv.y) * 400, r = (c.bRows || []).find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (r) { snd('blip', { obj: c.g, y: c.look.h + .3, vol: .5 }); r[4]() } else give(h, c) };
   E.pick.staffbox = h => buy(h);
   E.pick.counterbell = () => ringBell();
@@ -1484,13 +1641,26 @@ export function init(api) {
   document.getElementById('wbody').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; const w = b.dataset.w;
     if (w.startsWith('u:')) return buyUpgrade(w.slice(2));
     if (w.startsWith('dj:')) { const n = nightList()[+w.slice(3)]; if (n && n.spotify) { A.openPanel(null); boardMode = 'playlists'; djLists = null; drawBoard(); return A.toast('Pick a playlist on the chalkboard') } A.openPanel(null); return hostNight(n) }
+    if (w.startsWith('lt:') && window.CLUB) { window.CLUB.preset(w.slice(3)); drawConsole(); return renderPanel() }
+    if (w.startsWith('lp:') && window.CLUB) { window.CLUB.palette(w.slice(3)); drawConsole(); return renderPanel() }
+    if (w.startsWith('lf:') && window.CLUB) { const k = w.slice(3), L = window.CLUB.L; window.CLUB.set({ [k]: k === 'lasers' ? (L.lasers ? 0 : 2) : L[k] ? 0 : 1 }); drawConsole(); return renderPanel() }
+    if (w.startsWith('lk:') && window.CLUB) { const [, k, st] = w.split(':'), L = window.CLUB.L, lim = { speed: [.2, 2.5], bright: [.2, 1.6], house: [0, 1] }[k]; window.CLUB.set({ [k]: Math.max(lim[0], Math.min(lim[1], +(L[k] + +st).toFixed(2))) }); drawConsole(); return renderPanel() }
     if (w.startsWith('gig:')) { const sel = document.getElementById('gigsel'), n = nightList().filter(x => !x.spotify)[sel ? +sel.value : 0]; return bookGig(n, +w.slice(4)) }
     if (w === 'gigstart') { A.openPanel(null); return startGig() } if (w === 'gigcancel') return cancelGig(); if (w === 'djfull') { C.djFull = C.djFull === false; save(); return renderPanel() }
     if (w === 'end') endShift(true); else if (w === 'home') { A.openPanel(null); A.EXT.goHome && A.EXT.goHome() } else if (w[0] === 's') { REPORT = null; startShift(SHIFTS[+w.slice(1)]) } });
   renderPanel(); drawBoard(); drawGigPosters();
   A.EXT.pick.djdesk = (h, hit) => { if (!hit.uv || !DJ || !DJ.self) return; const px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 640, c = conCells.find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (c) { c[4](); A.buzz && A.buzz(h, .4, 40) } };
-  A.EXT.acts.push(acts => { if (DJ && DJ.self && DJ.on) { acts.unshift(['📣 Hype', '', gigHype]); acts.unshift([DJ.cur ? 'MIX ▶' : 'PLAY ▶', 'y', gigMix]) } });
+  A.EXT.acts.push(acts => { if (DJ && DJ.self && DJ.on) { acts.unshift(['📣 Hype', '', gigHype]); acts.unshift([DJ.cur ? 'MIX ▶' : 'PLAY ▶', 'y', gigMix]) }
+    const me = camP || A.camera.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(A.camera.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize();
+    const H = A.screenHand && A.screenHand.held;
+    if (H && DJ && DJ.on && booth && Math.hypot(me.x + 1.6, me.z + 7.4) < 3.2) { if (DJ.self) { [0, 1].forEach(d => { if (!(d === DJ.live && DJ.cur)) acts.unshift([`💿 Put on deck ${'AB'[d]}`, 'y', () => deckRecord(H.al, d)]) }) } }
+    if (djFig && DJ && DJ.on && !DJ.self && djFig.g.position.distanceTo(me) < 3.5) { acts.push(['🎧 Ask the DJ what’s playing', '', askDJ]); if (djFig.g.position.distanceTo(me) < 2.6) acts.push(['🤚 Push the DJ off the decks', '', () => { const d = djFig.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(djFig, d.x * 2.2, d.z * 2.2) }]) }
+    let best = null, bd = 1.5; for (const c of people) { if (c === djFig || c.state === 'leaving') continue; const d = c.g.position.clone().sub(me); d.y = 0; const L = d.length(); if (L < bd && d.normalize().dot(fwd) > .55) { bd = L; best = c } }
+    if (best) acts.push([`🤚 Push ${best.name}`, '', () => { const d = best.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(best, d.x * 2.4, d.z * 2.4) }]);
+  });
+  A.EXT.release.push(h => { if (!booth || !DJ || !DJ.on || !h.held || h.id === 'screen') return false; const hp = h.anchor.getWorldPosition(new THREE.Vector3());
+    for (const d of [0, 1]) { const pp = new THREE.Vector3(d ? .4 : -.4, 1.03, -.03).applyMatrix4(booth.matrixWorld); if (hp.distanceTo(pp) < .3) { deckRecord(h.held.al, d); A.buzz(h, .5, 50); break } } return false });
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }
