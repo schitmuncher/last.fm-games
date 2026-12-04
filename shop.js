@@ -1148,7 +1148,7 @@ function setHover(m){if(hover===m)return;if(hover)hover.scale.set(1,1,1);hover=m
    ========================================================= */
 const vrBtn=VRButton.createButton(renderer);$('vrslot').appendChild(vrBtn);
 {const ab=document.createElement('button');ab.className='b';ab.id='bmr';ab.textContent='🏠 Your room (passthrough)';ab.hidden=true;ab.onclick=()=>MR.start();$('vrslot').after(ab);
-  if(navigator.xr)navigator.xr.isSessionSupported('immersive-ar').then(ok=>{ab.hidden=!ok}).catch(()=>{})}
+  if(navigator.xr)Promise.all([navigator.xr.isSessionSupported('immersive-ar'),navigator.xr.isSessionSupported('immersive-vr')]).then(([ar,vr])=>{ab.hidden=!(ar&&vr)}).catch(()=>{})} // headsets only (phones get camera AR, which this isn't built for)
 if(!navigator.xr)$('vrslot').hidden=true;else navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)$('vrslot').hidden=true}).catch(()=>{$('vrslot').hidden=true});
 const rayGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)]);
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -1460,7 +1460,7 @@ function quickItems(){
     ['Spotify',SP.connected()?'connected':'not connected',()=>toast(SP.connected()?'Playing through Spotify':'Connect Spotify on the page, outside VR'),1]]}
   if(qTab===2){const it=[];
     if(W){const SH=W.SH,c=W.front&&W.front();
-      if(!SH){const ok=W.SHIFTS.map((s,i)=>[s,i]).filter(([s])=>W.C.shifts>=s.need);ok.slice(-3).reverse().forEach(([s,i])=>it.push([`Clock in`,s.name,()=>W.startShift(i)]))}
+      if(!SH){const ok=W.SHIFTS.map((s,i)=>[s,i]).filter(([s])=>W.C.shifts>=s.need).map(([s,i])=>{const sl=W.nextSlot(s);return [s,i,sl.day*1440+sl.t]}).sort((a,b)=>a[2]-b[2]);ok.slice(0,3).forEach(([s,i])=>it.push([s.name,'clock in · '+W.slotLabel(s),()=>W.startShift(i)]))}
       else{it.push(['Say that again',c?c.name:'no one waiting',()=>c&&W.give({held:null},c),1],['Another clue',c&&c.req.type==='vague'?`${c.req.clues.length-c.req.shown} left`:'vague ones only',()=>c&&W.clue(c),1],
         ['Ask the till','halves the tip',()=>c&&W.askTill(c),1],['End shift','',()=>W.endShift(true)])}}
     if(W&&!W.SH){it.push(['DJ nights','host one on the chalkboard',()=>{W.setBoard('dj');toast('Pick a night on the chalkboard behind the counter')}]);it.push(['Sleep till morning',W.calStr()+' '+W.hhmm(W.C.cal.t),()=>W.sleep()])}

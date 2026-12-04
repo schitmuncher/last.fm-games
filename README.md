@@ -171,6 +171,15 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
+
+### Polish (v27)
+- The chalkboard's DJ night and Spotify playlist pages now actually draw (they used to stay on the rota).
+- The VR quick menu's Work & home tab lists the three shifts coming up soonest, with their day and time.
+- Rota and Work panel show each shift's days, next slot and roughly how many customers to expect at your popularity.
+- The phone HUD no longer blocks taps, and the preview badge sits clear of it on small screens.
+- The passthrough button only shows on headsets that support both AR and VR.
+- Customers no longer share names with the off-shift regulars (Dave, Priya, Marge).
+
 ## Album art wallpaper
 
 The Wallpaper tab turns your top albums (all time, a single year, or one artist) into a wallpaper. There are ten styles: Grid, Mosaic, Photomosaic (your #1 cover rebuilt from your other covers), Galaxy, Polaroids, Record crate, Turntable, Spines (a record shelf), Spotlight and Barcode. Options include colour filters and duotones, backgrounds, rainbow ordering, tilt, rank badges, vignette, film grain, room for the lock screen clock and caption placement, plus Surprise me. Sizes cover this screen, phones, desktops up to 4K, and square. Big tiles use 1200px covers so they stay sharp. Covers come from the Cover Art Archive using the album IDs in your scrobbles, then Apple's iTunes search. Any album with no cover found gets a printed sleeve instead. Save it, or share it straight to your gallery, then set it as your wallpaper from Photos.

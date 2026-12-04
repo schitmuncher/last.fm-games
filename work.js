@@ -111,7 +111,7 @@ const SHIFTS = [
 /* ---------------------------------------------------------------
    PEOPLE
    --------------------------------------------------------------- */
-const NAMES = ['Dave', 'Shaz', 'Kev', 'Priya', 'Gaz', 'Jade', 'Tom', 'Niamh', 'Barry', 'Stacey', 'Ollie', 'Mo', 'Bex', 'Dean', 'Lou', 'Raj', 'Carl', 'Fern', 'Sid', 'Bev', 'Yaz', 'Ian', 'Chloe', 'Mags', 'Wes', 'Tash', 'Ade', 'Rhi'];
+const NAMES = ['Shaz', 'Kev', 'Pete', 'Gaz', 'Jade', 'Tom', 'Niamh', 'Barry', 'Stacey', 'Ollie', 'Mo', 'Bex', 'Dean', 'Lou', 'Raj', 'Carl', 'Fern', 'Sid', 'Bev', 'Yaz', 'Ian', 'Chloe', 'Mags', 'Wes', 'Tash', 'Ade', 'Rhi'];
 /* outfits follow the customer concept art line-up */
 const KINDS = [
   { k: 'Regular browser', pat: 1, tip: 1, style: { shirt: 0x8d8d92, inner: 0x2a2a2e, legs: 0x5b7aa0, cardigan: true } },
@@ -912,14 +912,14 @@ function drawBoard() {
   for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${.012 + Math.random() * .025})`; x.beginPath(); x.ellipse(Math.random() * W, Math.random() * H, 80 + Math.random() * 160, 20 + Math.random() * 50, Math.random() * 6, 0, 6.3); x.fill() }
   const chalk = (t, px, py, size, col = '#f2efe6', al = 'left', max = 940) => { x.textAlign = al; x.font = `${size}px "Permanent Marker",cursive`; x.fillStyle = col; x.fillText(t, px, py, max) };
   if (!SH) {
-    if (boardMode === 'dj') return drawDJBoard(x, chalk, W, H);
+    if (boardMode !== 'rota') { drawDJBoard(x, chalk, W, H); A.chalkTex.needsUpdate = true; return }
     chalk('STAFF ROTA', W / 2, 62, 52, '#ffd23f', 'center');
     chalk(`${calStr()} · ${hhmm(C.cal.t)}  ·  popularity ${Math.round(C.pop)}% (${REPS[repTier()][1]})  ·  wallet ${money(C.cash)}  ·  ${'★'.repeat(Math.round(stars()))}${'☆'.repeat(5 - Math.round(stars()))}`, W / 2, 104, 24, '#9fd8c4', 'center');
     const rh = Math.min(98, 400 / SHIFTS.length), sm = rh < 90;
     SHIFTS.forEach((s, i) => { const y = 150 + i * rh, locked = C.shifts < s.need;
       x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 3; x.strokeRect(40, y + 4, W - 80, rh - 6);
       chalk(s.name, 64, y + rh * (sm ? .5 : .55), sm ? 30 : 40, locked ? '#8a8a80' : '#f2efe6', 'left', 560);
-      chalk(locked ? `🔒 after ${s.need} shifts` : `${s.days ? s.days.map(d => DAYN[d]).join('/') + ' ' : ''}${s.from}:00–${s.to}:00 · next: ${slotLabel(s)} · ~${popN(s)} customers · £${s.wage} + tips`, 64, y + rh * .88, sm ? 18 : 24, locked ? '#777' : '#9fd8c4', 'left', 760);
+      chalk(locked ? `🔒 after ${s.need} shift${s.need === 1 ? '' : 's'}` : `${s.days ? s.days.map(d => DAYN[d]).join('/') + ' ' : ''}${s.from}:00–${s.to}:00 · next: ${slotLabel(s)} · ~${popN(s)} customers · £${s.wage} + tips`, 64, y + rh * .88, sm ? 18 : 24, locked ? '#777' : '#9fd8c4', 'left', 760);
       chalk(locked ? '' : 'CLOCK IN ›', W - 64, y + rh * .62, sm ? 28 : 34, '#ffd23f', 'right');
       boardRows.push([y + 4, y + rh - 2, () => startShift(s)]) });
     chalk('🎧 Host a DJ night ›', W / 4, 590, 32, '#ff7bd5', 'center'); boardRows.push([555, 600, () => { boardMode = 'dj'; djPage = 0; drawBoard() }]);
@@ -1009,7 +1009,7 @@ export function renderPanel() {
     if (r.week) { const w = r.week; h += `<div class="shelf"><div class="hd"><span>📅 Week ${C.shifts / 7} recap</span><span>${A.esc(w.rep)}</span></div><div class="hint">Earned ${money(w.earned)} · ${w.served} customers served · ${w.owned} records added to your wall · ${w.signed} signed · ${w.newVips} new VIPs</div><div class="hint">Favourite regulars: ${w.vips.length ? w.vips.map(A.esc).join(', ') : 'none yet'}</div></div>` } }
   if (SH) h += `<p><b>On shift: ${A.esc(SH.def.name)}</b></p><div class="row"><button class="b r" data-w="end">End shift early</button></div>`;
   else { h += '<h3>Staff rota</h3>'; SHIFTS.forEach((sf, i) => { const lock = C.shifts < sf.need;
-    h += `<div class="shelf"><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shifts</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${sf.from}:00–${sf.to}:00 · ${sf.n} customers · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
+    h += `<div class="shelf"><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shift${sf.need === 1 ? '' : 's'}</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${sf.days ? sf.days.map(d => DAYN[d]).join('/') + ' · ' : ''}${sf.from}:00–${sf.to}:00${lock ? '' : ` · next: ${slotLabel(sf)}`} · ~${popN(sf)} customers at ${Math.round(C.pop)}% popularity · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
   h += `<h3>Calendar</h3><p class="hint">📅 Day ${C.cal.day + 1}: ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, ${hhmm(C.cal.t)} · popularity <b>${Math.round(C.pop)}%</b>${buzzX() > 1 ? ' · 🔥 busy after your DJ night' : ''}. Shifts happen on set days; clocking in skips ahead to the next one. Sleep at home to move to the morning.</p>`;
   h += `<h3>DJ nights</h3><p class="hint">Costs ${nightCost() ? money(nightCost()) : 'nothing in free play'}. People pay £1.50 on the door, dance, and ask for what the DJ plays. Popularity goes up and the shop is busier for 3 days.</p><div class="chips">${nightList().map((n, i) => `<button class="chip" data-w="dj:${i}">${n.ico} ${A.esc(n.name)}</button>`).join('')}</div>`;
   h += '<h3>Shop upgrades</h3><p class="hint">Reputation: <b>' + REPS[repTier()][1] + '</b> (' + C.served + ' customers served). Also on the board by the counter.</p>' + SHOP_UPS.map(u => `<div class="shelf"><div class="hd"><span>${A.esc(u.name)}</span>${has(u.id) ? '<span class="hint">Installed ✓</span>' : u.req && !has(u.req) ? '<span class="hint">🔒 buy the one above first</span>' : u.rep && repTier() < u.rep ? `<span class="hint">🔒 ${REPS[u.rep][1]}</span>` : `<button class="b y" data-w="u:${u.id}">${money(u.price)}</button>`}</div><div class="hint">${A.esc(u.desc)}</div></div>`).join('');
