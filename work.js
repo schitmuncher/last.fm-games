@@ -908,6 +908,44 @@ function buildBooth() {
   booth.userData.pl = [booth.userData['p-0.4'], booth.userData['p0.4']].filter(Boolean); booth.userData.pl.forEach(P => { if (!A.EXT.decks.includes(P)) A.EXT.decks.push(P) });
 }
 const boothP = P => !!(booth && booth.userData.pl && booth.userData.pl.includes(P));
+/* ---------- MY DJ CRATE: a record box beside the booth. Fill it any time (drop a record in it, or "Add to DJ crate"),
+   then on DJ nights tap a record in it (or pick it on the console) to load it on the free deck. Copies only: the shop's records stay on the shelves. ---------- */
+let CRATE = [], crateG = null, crateI = 0;
+const crateAls = () => CRATE.map(k => A.byKey.get(k)).filter(Boolean);
+function crateSave() { A.LS.set('ss-djcrate', CRATE); drawCrate(); if (DJ && DJ.on) drawConsole() }
+function crateAdd(al) { if (!al) return; if (CRATE.includes(al.key)) return A.toast(`“${al.t}” is already in your DJ crate`); if (CRATE.length >= 60) return A.toast('Your DJ crate is full (60 records)');
+  CRATE.push(al.key); crateI = CRATE.length - 1; crateSave(); snd('flip', { at: new THREE.Vector3(-3.4, .9, -6.95), vol: .6 }); A.toast(`📦 Added “${al.t}” to your DJ crate (${CRATE.length})`) }
+function crateRemove(al) { CRATE = CRATE.filter(k => k !== al.key); crateI = Math.max(0, Math.min(crateI, CRATE.length - 1)); crateSave(); A.toast(`Took “${al.t}” out of your DJ crate`) }
+function crateLoad(al) {
+  if (!DJ || !DJ.on || !booth || !booth.userData.pl) return A.toast('Your crate records go on the decks on DJ nights. Fill it up before then!');
+  if (!DJ.self) return A.toast(`${djFig ? djFig.name : 'The DJ'} is on the decks. Push them off first!`);
+  A.SP && A.SP.activate && A.SP.activate(); const live = liveDeck(), d = live === 0 ? 1 : 0, P = booth.userData.pl[live < 0 ? 0 : d];
+  if (live < 0) { stopGigAudio(); DJ.mode = 'shop'; DJ.mixFlag = false; A.playVirtual(P, al, null); DJ.msg = { text: `💿 “${al.t}” is on: pick a track on the deck view`, col: '#9fd8c4', t: 4 }; DJ.view = 0; DJ.vpage = 0; return drawConsole() }
+  if (DJ.cue[d]) { if (DJ.cue[d].virtual) { if (DJ.cue[d].obj.parent) DJ.cue[d].obj.parent.remove(DJ.cue[d].obj) } else A.returnHome(DJ.cue[d].obj, DJ.cue[d].home, DJ.cue[d].homeQ) }
+  const obj = A.vinylFor(al); P.add(obj); obj.position.set(0, .012, 0); const cue = DJ.cue[d] = { al, song: null, virtual: true, obj, tracks: null };
+  A.albumOrder(al).then(tr => { if (DJ && DJ.cue[d] === cue) { cue.tracks = tr.length ? tr.map(x => x.trackName) : (al.songs || []).map(x => x[0]); drawConsole() } });
+  snd('needle', { obj: P, vol: .4 }); DJ.view = d; DJ.tab = 'crate'; DJ.vpage = 0; DJ.msg = { text: `💿 “${al.t}” cued on deck ${'AB'[d]}: pick a track, then MIX`, col: '#9fd8c4', t: 5 }; drawConsole() }
+function buildCrate() {
+  CRATE = A.LS.get('ss-djcrate', []); const g = crateG = new THREE.Group(); g.position.set(-3.4, 0, -6.95); g.rotation.y = .45; A.scene.add(g);
+  const wood = A.M.woodDark || A.M.black; A.box(.5, .6, .44, wood, 0, .3, 0, g);
+  [[0, .73, .21, .5, .26, .02], [0, .66, -.21, .5, .12, .02], [-.24, .7, 0, .02, .2, .44], [.24, .7, 0, .02, .2, .44]].forEach(([x, y, z, w, h, d]) => A.box(w, h, d, A.M.wood || wood, x, y, z, g));
+  for (let k = 0; k < 5; k++) A.box(.42, .3, .008, A.M.edge || A.M.black, 0, .75, -.14 + k * .05, g).rotation.x = -.15;
+  const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), front = new THREE.Mesh(new THREE.PlaneGeometry(.31, .31), fm); front.position.set(0, .8, .14); front.rotation.x = -.35; front.userData = { type: 'djcrate', act: 'load' }; g.add(front); A.pickables.push(front);
+  const sc = document.createElement('canvas'); sc.width = 512; sc.height = 160; const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(.5, .156), new THREE.MeshBasicMaterial({ map: st, toneMapped: false })); sign.position.set(0, 1.1, .02); sign.userData = { type: 'djcrate', act: 'sign' }; g.add(sign); A.pickables.push(sign); A.box(.015, .2, .015, A.M.metal || wood, 0, .93, .02, g);
+  const btnTex = (t, c) => A.canvasTex(64, 64, (x, w, h) => { x.fillStyle = c; x.beginPath(); x.arc(32, 32, 30, 0, Math.PI * 2); x.fill(); x.fillStyle = '#170707'; x.font = 'bold 34px Archivo,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 32, 34) });
+  [['◀', -.3, 'prev', '#ffd23f'], ['▶', .3, 'next', '#ffd23f'], ['✕', .3, 'remove', '#ff9a9a']].forEach(([t, x, act, c], i) => { const b = new THREE.Mesh(new THREE.CircleGeometry(.045, 24), new THREE.MeshBasicMaterial({ map: btnTex(t, c), toneMapped: false })); b.position.set(x, i === 2 ? .98 : .82, i === 2 ? .02 : .2); b.userData = { type: 'djcrate', act }; g.add(b); A.pickables.push(b) });
+  g.userData = { front, sc, st }; A.EXT.block.push([-3.72, -3.08, -7.27, -6.63]); drawCrate() }
+function drawCrate() { if (!crateG) return; const { front, sc, st } = crateG.userData, L = crateAls(); crateI = L.length ? ((crateI % L.length) + L.length) % L.length : 0; const al = L[crateI];
+  if (al) { front.material.map = A.tex(al); front.material.color.set(0xffffff); A.wantCover && A.wantCover(al) } else { front.material.map = null; front.material.color.set(0x2a2018) } front.material.needsUpdate = true;
+  const x = sc.getContext('2d'); x.fillStyle = '#120a24'; x.fillRect(0, 0, 512, 160); x.strokeStyle = '#19e5d5'; x.lineWidth = 6; x.strokeRect(5, 5, 502, 150);
+  x.textAlign = 'center'; x.fillStyle = '#19e5d5'; x.font = '44px "Permanent Marker",cursive'; x.fillText('MY DJ CRATE', 256, 56, 480); x.fillStyle = '#fff'; x.font = '800 24px Archivo,sans-serif';
+  x.fillText(al ? `${crateI + 1}/${L.length} · ${al.t}` : 'Empty: drop records in here', 256, 98, 480); x.fillStyle = '#ffd23f'; x.font = '700 20px Archivo,sans-serif'; x.fillText(al ? `${al.a} · tap the record to load it` : 'or hold one and choose “Add to DJ crate”', 256, 132, 480); st.needsUpdate = true }
+function cratePick(h, hit) { const act = hit.object.userData.act, L = crateAls();
+  if (h.held && h.held.al) { const al = h.held.al; crateAdd(al); A.putBack(h); A.buzz && A.buzz(h, .4, 40); return }
+  if (act === 'prev' || act === 'next') { crateI += act === 'next' ? 1 : -1; snd('flip', { obj: crateG, vol: .4, rate: 1.2 }); drawCrate(); return }
+  const al = L[crateI]; if (!al) return A.toast('Your DJ crate is empty. Drop records in it from anywhere in the shop.');
+  if (act === 'remove') return crateRemove(al); if (act === 'load') { A.buzz && A.buzz(h, .4, 40); return crateLoad(al) } }
 const liveDeck = () => { const P = A.playing; return P && boothP(P.platter) ? booth.userData.pl.indexOf(P.platter) : -1 };
 function stopGigAudio() { if (djAudio) { djAudio.pause(); djAudio = null } if (DJ && DJ.sp && A.SP) { A.SP.pause(); DJ.sp = false } if (DJ && DJ.yt && A.YT) { A.YT.pause(); DJ.yt = false } }
 /* a record put on a booth deck: plays straight away if nothing's on, otherwise it's cued for the MIX */
@@ -924,10 +962,19 @@ function boothPlace(h, P) {
     DJ.msg = { text: `💿 “${H.al.t}” cued on deck ${'AB'[d]}: pick a track if you like, then MIX`, col: '#9fd8c4', t: 5 }; drawConsole(); A.ui(); return true }
   stopGigAudio(); DJ.mode = 'shop'; DJ.mixFlag = live >= 0; return false;
 }
+/* the sound when you hit MIX: a scratch from a set of seven, or a turntable brake, never the same one twice running */
+const MIXFX = ['random', 'baby', 'chirp', 'transformer', 'flare', 'tear', 'spinback', 'brake', 'off'];
+const mixFxName = () => A.LS ? A.LS.get('ss-mixfx', 'random') : 'random';
+let lastFx = '';
+function mixFX(P) { const m = mixFxName(); if (m === 'off' || !A.SFX) return;
+  let n = m; if (m === 'random') { const pool = MIXFX.slice(1, -1).filter(x => x !== lastFx); n = pool[Math.floor(Math.random() * pool.length)] } lastFx = n;
+  A.SFX.play('scr-' + n, { obj: P, vol: .75, rate: .94 + Math.random() * .12, ref: 2.2 }); A.duck && A.duck(.6) }
+function cycleMixFX() { const i = MIXFX.indexOf(mixFxName()), n = MIXFX[(i + 1) % MIXFX.length]; A.LS.set('ss-mixfx', n); if (n !== 'off' && n !== 'random') A.SFX.play('scr-' + n, { vol: .7 }); A.toast(`MIX sound: ${n}`); drawConsole() }
 function boothMix() { // drop the cued record in
   const live = liveDeck(), d = [0, 1].find(k => k !== live && DJ.cue[k]); if (d == null) return false;
   A.SP && A.SP.activate && A.SP.activate(); stopGigAudio(); const cue = DJ.cue[d]; DJ.cue[d] = null; DJ.mode = 'shop'; DJ.mixFlag = true; DJ.view = null;
-  if (cue.virtual) { if (cue.obj.parent) cue.obj.parent.remove(cue.obj); A.playVirtual(booth.userData.pl[d], cue.al, cue.song) } else A.playDisc(booth.userData.pl[d], cue); drawConsole(); return true;
+  mixFX(booth.userData.pl[d]);
+  if (cue.virtual) { if (cue.obj.parent) cue.obj.parent.remove(cue.obj); A.playVirtual(booth.userData.pl[d], cue.al, cue.song, { quiet: true }) } else A.playDisc(booth.userData.pl[d], cue, { quiet: true }); drawConsole(); return true;
 }
 function boothTick() { // follow what the shop's record player is doing on the booth decks
   const live = liveDeck(), P = A.playing;
@@ -1271,15 +1318,23 @@ function drawConsole() {
       T(`${req ? '★ ' : ''}${DJ.vpage * per + i + 1}. ${tr.title}`, 36, y + 27, 22, req ? '#ffd23f' : '#f2efe6', 'left', 700); T('cue ›', 892, y + 27, 20, '#5bd17a', 'right'); conCells.push([24, y, 904, y + 37, () => cueTrack(d, tr)]) });
     btn(916, 290, 84, 118, '▲', '#9fd8c4', () => { DJ.vpage--; drawConsole() }, pages > 1); btn(916, 414, 84, 116, '▼', '#9fd8c4', () => { DJ.vpage++; drawConsole() }, pages > 1);
     btn(24, 532, 200, 30, '⏏ Eject', '#ff9a9a', () => { DJ.recs[d] = null; if (DJ.decks[d] && DJ.decks[d].rec && d !== DJ.live) DJ.decks[d] = null; DJ.view = null; deckDisc(d, null); drawConsole() }) }
-  else { const per = 6, list = DJ.crate, pages = Math.max(1, Math.ceil(list.length / per)); DJ.page = ((DJ.page % pages) + pages) % pages;
-    T(`Grab any record in the shop and put it on a deck · quick picks ${DJ.page + 1}/${pages}`, 444, 270, 16, '#9fd8c4', 'left', 306, 700);
+  else if ((DJ.src || (CRATE.length ? 'mine' : 'picks')) === 'mine') { const per = 6, list = crateAls(), pages = Math.max(1, Math.ceil(list.length / per)); DJ.page = ((DJ.page % pages) + pages) % pages;
+    btn(444, 250, 270, 28, '📦 My crate (' + list.length + ')', '#ffd23f', () => {}); btn(720, 250, 34, 28, '✨', '#3a3a48', () => { DJ.src = 'picks'; DJ.page = 0; drawConsole() });
+    if (!list.length) T('Your crate is empty. Drop records into the crate beside the booth.', 36, 330, 22, '#9fd8c4', 'left', 860);
+    list.slice(DJ.page * per, DJ.page * per + per).forEach((al, i) => { const y = 290 + i * 40, onDeck = DJ.cue.some(c => c && c.al === al) || (A.playing && A.playing.al === al), fit = recFits(al);
+      x.fillStyle = onDeck ? '#1f3326' : i % 2 ? '#14141c' : '#191922'; x.fillRect(24, y, 880, 37);
+      T(`${fit ? '✓' : '✗'} ${al.t} — ${al.a}`, 36, y + 27, 22, onDeck ? '#5bd17a' : fit ? '#f2efe6' : '#ffb3a8', 'left', 700); T(onDeck ? 'on a deck' : 'load ›', 892, y + 27, 20, '#5bd17a', 'right'); conCells.push([24, y, 904, y + 37, () => crateLoad(al)]) });
+    btn(916, 290, 84, 118, '▲', '#9fd8c4', () => { DJ.page--; drawConsole() }, pages > 1); btn(916, 414, 84, 116, '▼', '#9fd8c4', () => { DJ.page++; drawConsole() }, pages > 1) }
+  else { const per = 6, list = DJ.crate, pages = Math.max(1, Math.ceil(list.length / per)); DJ.page = ((DJ.page % pages) + pages) % pages; btn(720, 250, 34, 28, '📦', '#3a3a48', () => { DJ.src = 'mine'; DJ.page = 0; drawConsole() });
+    T(`Quick picks ${DJ.page + 1}/${pages} · or grab any record in the shop`, 444, 270, 16, '#9fd8c4', 'left', 270, 700);
     list.slice(DJ.page * per, DJ.page * per + per).forEach((tr, i) => { const y = 290 + i * 40, req = gigReq(tr), played = DJ.played.some(p => p.title === tr.title && p.artist === tr.artist), onDeck = DJ.decks.includes(tr);
       x.fillStyle = onDeck ? '#1f3326' : i % 2 ? '#14141c' : '#191922'; x.fillRect(24, y, 880, 37);
       T(`${req ? '★' : ' '} ${tr.fit ? '✓' : '✗'} ${played ? '↺ ' : ''}${tr.title} — ${tr.artist}`, 36, y + 27, 22, req ? '#ffd23f' : played ? '#777' : tr.fit ? '#f2efe6' : '#ffb3a8', 'left', 640);
       T(tr.fit ? DJ.night.name : tr.g, 892, y + 27, 18, tr.fit ? '#5bd17a' : '#ff8a7a', 'right', 230, 600); conCells.push([24, y, 904, y + 37, () => gigLoad(tr)]) });
     btn(916, 290, 84, 118, '▲', '#9fd8c4', () => { DJ.page--; drawConsole() }, pages > 1); btn(916, 414, 84, 116, '▼', '#9fd8c4', () => { DJ.page++; drawConsole() }, pages > 1) }
   // requests, message and buttons
-  if (DJ.msg) T(DJ.msg.text, 24, 586, 20, DJ.msg.col, 'left', 392); else if (DJ.reqs.length) T(`Requests: ${DJ.reqs.map(r => `${r.artist} (${r.c.name})`).join(' · ')}`, 24, 586, 20, '#ffd23f', 'left', 392);
+  if (DJ.msg) T(DJ.msg.text, 24, 586, 20, DJ.msg.col, 'left', 286); else if (DJ.reqs.length) T(`Requests: ${DJ.reqs.map(r => `${r.artist} (${r.c.name})`).join(' · ')}`, 24, 586, 20, '#ffd23f', 'left', 286);
+  btn(318, 566, 100, 62, '🎚 ' + mixFxName(), '#9ad1ff', cycleMixFX);
   btn(424, 566, 100, 62, '⚔️ Wall', '#ff9a3d', () => callPit('wall')); btn(530, 566, 100, 62, '🌀 Circle', '#ffd23f', () => callPit('circle'));
   btn(640, 566, 170, 62, DJ.hypeCD > 0 ? `📣 ${Math.ceil(DJ.hypeCD)}s` : '📣 Hype', '#ff7bd5', gigHype, DJ.hypeCD <= 0);
   btn(824, 566, 176, 62, 'End night', '#ff9a9a', () => endShift(true));
@@ -1869,10 +1924,12 @@ export function init(api) {
     if (w === 'gigstart') { A.openPanel(null); return startGig() } if (w === 'gigcancel') return cancelGig(); if (w === 'djfull') { C.djFull = C.djFull === false; save(); return renderPanel() }
     if (w === 'end') endShift(true); else if (w === 'home') { A.openPanel(null); A.EXT.goHome && A.EXT.goHome() } else if (w[0] === 's') { REPORT = null; startShift(SHIFTS[+w.slice(1)]) } });
   renderPanel(); drawBoard(); drawGigPosters();
+  buildCrate(); A.EXT.pick.djcrate = cratePick;
   A.EXT.pick.djdesk = (h, hit) => { if (!hit.uv || !DJ || !DJ.self) return; const px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 640, c = conCells.find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (c) { c[4](); A.buzz && A.buzz(h, .4, 40) } };
   A.EXT.acts.push(acts => { if (DJ && DJ.self && DJ.on) { acts.unshift(['📣 Hype', '', gigHype]); acts.unshift([DJ.cur ? 'MIX ▶' : 'PLAY ▶', 'y', gigMix]) }
     const me = camP || A.camera.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(A.camera.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize();
     const H = A.screenHand && A.screenHand.held;
+    if (H && H.al && !CRATE.includes(H.al.key)) acts.push(['📦 Add to DJ crate', '', () => { crateAdd(H.al); A.putBack(A.screenHand) }]);
     if (H && DJ && DJ.on && booth && Math.hypot(me.x + 1.6, me.z + 7.4) < 3.2) { if (DJ.self) { [0, 1].forEach(d => { if (!(d === DJ.live && DJ.cur)) acts.unshift([`💿 Put on deck ${'AB'[d]}`, 'y', () => deckRecord(H.al, d)]) }) } }
     if (djFig && DJ && DJ.on && !DJ.self && djFig.g.position.distanceTo(me) < 3.5) { acts.push(['🎧 Ask the DJ what’s playing', '', askDJ]); if (djFig.g.position.distanceTo(me) < 2.6) acts.push(['🤚 Push the DJ off the decks', '', () => { const d = djFig.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(djFig, d.x * 2.2, d.z * 2.2) }]) }
     let best = null, bd = 1.5; for (const c of people) { if (c === djFig || c.state === 'leaving') continue; const d = c.g.position.clone().sub(me); d.y = 0; const L = d.length(); if (L < bd && d.normalize().dot(fwd) > .55) { bd = L; best = c } }
@@ -1886,6 +1943,7 @@ export function init(api) {
       if (c.mosher && pitOn()) floatText(c, pick(['YEAH!', 'MORE!', '🤘']), '#ff7bd5');
       else { talk(c, pick(['OW!', 'Did you just throw a RECORD at me?!', 'Hey! That’s vinyl abuse!', 'Watch where you’re chucking that!', 'My head!']), 2.2); if (SH && (c.state === 'wait' || c.state === 'upsell')) { c.shoved = (c.shoved || 0) + 1 } popAdd(-.3) }
       return true } return false };
+  A.EXT.release.push(h => { if (!crateG || !h.held || !h.held.al || h.id === 'screen') return false; const hp = h.anchor.getWorldPosition(new THREE.Vector3()), cp = crateG.localToWorld(new THREE.Vector3(0, .8, 0)); if (hp.distanceTo(cp) > .4) return false; crateAdd(h.held.al); A.putBack(h); A.buzz(h, .5, 50); return true });
   A.EXT.release.push(h => { if (!booth || !DJ || !DJ.on || !h.held || h.id === 'screen') return false; const hp = h.anchor.getWorldPosition(new THREE.Vector3());
     if (h.held.kind !== 'sleeve' || !booth.userData.pl) return false; for (const P of booth.userData.pl) { if (hp.distanceTo(P.getWorldPosition(new THREE.Vector3())) < .3) { if (!DJ.self) { A.toast(`${djFig ? djFig.name : 'The DJ'} is on the decks. Push them off first!`); return false } A.playOnDeck(h, P); A.buzz(h, .5, 50); return true } } return false });
   A.EXT.grab = (st, hit) => { const c = hit.object.userData.cust; if (!c || hit.distance > 6) return false; if (grabPerson(c, st)) { st.grabbed = c; A.buzz(st.h, .5, 60); return true } return false };
@@ -1893,5 +1951,5 @@ export function init(api) {
   A.EXT.deckPlace = (h, P) => boothPlace(h, P); A.EXT.freeDeck = P => boothP(P) && !!DJ && DJ.on;
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }

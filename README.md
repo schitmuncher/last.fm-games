@@ -172,6 +172,12 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Order it in, a DJ crate and real scratches (v37)
+- **Order it in.** If a record isn't on the shelves, search for it on the lookup computer and press **🛒 ORDER IT IN** (on the phone, use **Order it in** in RecordFinder). This searches Spotify's whole catalogue, or iTunes if Spotify isn't connected. The record turns up straight away on the **Special orders** rack with its real cover and track list. It's searchable and it plays like anything else, and it stays stocked between visits. On the phone you can send an order back with **Return**.
+- **My DJ crate.** A record box beside the DJ booth that you can fill at any time. Drop a record into it, tap it while holding a record, or choose **📦 Add to DJ crate** from the quick menu. The crate holds copies, so the shop's records stay on the shelves. On a DJ night, tap the front record to load it onto the free deck (◀ ▶ flip through, ✕ removes). The console's Crate tab also lists your crate, with ✨ to switch to the quick picks.
+- **MIX sounds.** The harsh needle thump has gone. Hitting MIX now plays one of seven DJ scratches (baby, chirp, transformer, flare, tear, spinback or turntable brake), never the same one twice in a row. The 🎚 button on the console picks one, chooses random, or turns them off.
+- **Fixed the bargain bin sign.** Its two sides were in the same place and flickered through each other. Signs drawn before the web fonts load now redraw once the fonts arrive.
+
 ### Dark club lighting, pit calls, fights and cartoon gore (v36)
 - **Ending a DJ set stops the music.**
 - **Events are dark now.** When the club lights come on, the room lights fade right down and haze fills the room, so the lighting rig does the work. New fixtures: wall washes, two audience blinders that flash on drops, and an LED pixel bar on the front of the booth. New presets: **Metal** (deep red and white, blinders and strobe on the hits) and **Concert** (warm side washes, slow moving heads). The normal shop lighting comes back when the night ends.

@@ -38,6 +38,24 @@ function makeAll() {
   BUF.cheer = buf(2.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * env(t, .25, 1.6) * (.6 + .4 * Math.sin(t * 31)) } lowpass(d, .12) });
   BUF.fanfare = buf(1.4, (d, sr) => { const notes = [[0, 523], [.12, 659], [.24, 784], [.4, 1047]]; for (let i = 0; i < d.length; i++) { const t = i / sr; let v = 0; notes.forEach(([t0, f]) => { const u = t - t0; if (u > 0) v += Math.sign(Math.sin(TAU * f * u)) * .3 * Math.exp(-u * (t0 > .3 ? 2.2 : 7)) }); d[i] = v } });
   BUF.ding = buf(1.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.sin(TAU * 2350 * t) + .4 * Math.sin(TAU * 5100 * t)) * Math.exp(-t * 3.5) } });
+  // DJ scratches: a sung "ahh" pressed on a record, read backwards and forwards like a hand on the platter
+  {const sr = ctx.sampleRate, SL = Math.floor(sr * 2.4), src = new Float32Array(SL), f0 = 146, F = [[730, 90, 1], [1090, 110, .5], [2440, 160, .25]];
+    const amp = f => F.reduce((s, [c, bw, g]) => s + g * Math.exp(-(((f - c) / bw) ** 2) / 2), 0) + .04;
+    const H = []; for (let k = 1; k * f0 < 5200; k++) H.push([k, amp(k * f0)]);
+    for (let i = 0; i < SL; i++) { const t = i / sr; let v = 0; for (const [k, A] of H) v += A * Math.sin(TAU * k * f0 * t * (1 + .004 * Math.sin(TAU * 5 * t))); src[i] = v * .55 + (Math.random() * 2 - 1) * .015 }
+    // motion(u) gives the record position in seconds at time u (0..1 of the length); fader(u) is the crossfader (1 open, 0 cut)
+    const scr = (len, motion, fader = () => 1, gain = 1) => buf(len, (d, sr2) => { let prev = motion(0), hp = 0, hx = 0; for (let i = 0; i < d.length; i++) { const u = i / d.length, pos = motion(u), sp = (pos - prev) * sr2; prev = pos;
+        const q = Math.max(0, Math.min(SL - 2, pos * sr)), i0 = q | 0, fr = q - i0, smp = src[i0] * (1 - fr) + src[i0 + 1] * fr, n = Math.random() * 2 - 1; hp = .9 * (hp + n - hx); hx = n;
+        const speed = Math.min(1.4, Math.abs(sp)), edge = Math.min(1, u * 60, (1 - u) * 60); d[i] = (smp * Math.min(1, speed * 1.3) + hp * .05 * speed) * fader(u) * edge * gain } });
+    const ease = x => .5 - .5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
+    BUF['scr-baby'] = scr(.62, u => .3 + .18 * (u < .25 ? ease(u * 4) : u < .5 ? 1 - ease((u - .25) * 4) : u < .75 ? ease((u - .5) * 4) : 1 - ease((u - .75) * 4)));
+    BUF['scr-chirp'] = scr(.5, u => .3 + .16 * (u < .5 ? ease(u * 2) : 1 - ease((u - .5) * 2)), u => (u % .5) < .32 ? 1 : 0);
+    BUF['scr-transformer'] = scr(.9, u => .25 + .55 * ease(u), u => Math.floor(u * 12) % 2 ? 0 : 1);
+    BUF['scr-flare'] = scr(.7, u => .3 + .2 * (u < .5 ? ease(u * 2) : 1 - ease((u - .5) * 2)), u => (u > .17 && u < .23) || (u > .4 && u < .46) || (u > .66 && u < .72) ? 0 : 1);
+    BUF['scr-spinback'] = scr(1.1, u => 2.2 - 1.6 * u - 1.1 * u * u, u => Math.max(0, 1 - u * .9), .9);
+    BUF['scr-tear'] = scr(.55, u => .3 + .2 * (u < .4 ? ease(u / .4) : u < .55 ? 1 - .5 * ease((u - .4) / .15) : 1 - .5 - .5 * ease((u - .55) / .45)));
+    BUF['scr-brake'] = scr(.95, u => .2 + 1.1 * (u - u * u / 2), u => Math.max(0, 1 - u * u), .8);
+  }
   // voice syllables, Animal Crossing style babble: pitch set per customer with playbackRate
   BUF.syl = [0, 1, 2, 3, 4, 5].map(k => buf(.11, (d, sr) => { const f0 = 200 + k * 18, f1 = [700, 400, 900, 300, 600, 500][k]; for (let i = 0; i < d.length; i++) { const t = i / sr;
     d[i] = (Math.sin(TAU * f0 * t) + .7 * Math.sin(TAU * f1 * t) * Math.sin(TAU * f0 * t) + .3 * Math.sin(TAU * f0 * 2 * t)) * Math.sin(Math.PI * t / .11) } }));
@@ -109,3 +127,4 @@ export async function shout(url, o = {}) {
     setTimeout(() => { try { src.disconnect(); conv.disconnect(); wet.disconnect(); dry.disconnect(); pre.disconnect() } catch (e) { } }, 6500);
   } catch (e) { }
 }
+export const _buf = n => BUF[n];

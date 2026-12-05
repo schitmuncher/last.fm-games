@@ -197,7 +197,7 @@ async function saveCover(al,bm){
 }
 /* fetch a cover from the web: Cover Art Archive by album ID, then iTunes */
 async function fetchCover(al,low){
-  let b=al.mb?await blobOf(`https://coverartarchive.org/release/${al.mb}/front-250`):null;
+  let b=al.img?await blobOf(al.img):null;if(!b&&al.mb)b=await blobOf(`https://coverartarchive.org/release/${al.mb}/front-250`);
   if(!b){const it=await itunesArt(al.a,al.t,low);if(it==='none'){if(!al.mb||true)markNone(al.key);return null}b=it}
   return b?await createImageBitmap(b).catch(()=>null):null;
 }
@@ -281,9 +281,12 @@ const POOLS=[shopSpot];shopSpot.userData.base=shopSpot.intensity;
 });
 
 /* ---------- procedural textures & normal maps (<= 1024 px) ---------- */
+/* canvas signs drawn before the web fonts arrive get redrawn once they do (otherwise the bargain bin and friends stay in a fallback serif) */
+let FONTS_OK=false;const LATE=[];
+try{document.fonts.addEventListener('loadingdone',()=>{LATE.splice(0).forEach(([c,draw,t])=>{try{const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);draw(x,c.width,c.height);t.needsUpdate=true}catch(e){}});if(document.fonts.check('20px "Permanent Marker"')&&document.fonts.check('20px "Archivo Black"'))FONTS_OK=true})}catch(e){}
 function canvasTex(w,h,draw,rep,linear=false){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
-  const t=new THREE.CanvasTexture(c);t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.anisotropy=4;
+  const t=new THREE.CanvasTexture(c);if(!FONTS_OK&&performance.now()<60000)LATE.push([c,draw,t]);t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.anisotropy=4;
   if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1])}return t;
 }
 function heightToNormal(hc,strength=2.0,rep){
@@ -700,6 +703,7 @@ function relayout(){
   SHELVES.slice(0,2).filter(s=>s.keys.length).forEach(s=>lists.push({name:s.name,sub:'your shelf',list:s.keys.map(k=>byKey.get(k)).filter(Boolean)}));
   lists.push({name:'Your top 18',sub:'staff picks',list:ALB.slice(0,18)});
   lists.push({name:'Recently played',sub:recentSub(),list:recentList()});
+  const ord=ORDERS.map(o=>byKey.get(o.key)).filter(Boolean).reverse();if(ord.length)lists.push({name:'Special orders',sub:'ordered in for you',list:ord});
   if(PL&&PL.lists.length){const pages=PL.lists.map(l=>({name:l.name,list:plAlbums(l)})).filter(p=>p.list.length),flat=[];pages.forEach(p=>{flat.push(...p.list);while(flat.length%PER)flat.push(null)});
     if(pages.length)lists.push({name:'Your playlists',sub:'from Spotify',list:flat,plPages:pages})}
   const g=new Map(),unk=[];(GALB.length?GALB:ALB).forEach(al=>{const b=genreOf(al);if(!b){if(al.i<300||ALB.includes(al))unk.push(al)}else{if(!g.has(b))g.set(b,[]);g.get(b).push(al)}});
@@ -826,7 +830,7 @@ function buildStacks(){
   if(bin.length>=6){bin.forEach(a=>BARGAIN.add(a.key));const BT={tx:3.6,tz:-2.5,crates:[],bargain:true};spots.splice(lists.length,0,{x:3.6,z:-2.5,ry:-Math.PI/2,T:BT});lists.push(bin.slice().sort((p,q)=>sortKey(p.a).localeCompare(sortKey(q.a))));
     box(.5,.74,.5,M.woodDark,3.6,.37,-2.5);EXT.block.push([3.25,3.95,-2.8,-2.2]);
     const bt=canvasTex(512,256,(x,w,h)=>{x.fillStyle='#ffd23f';x.fillRect(0,0,w,h);x.strokeStyle='#b3161c';x.lineWidth=14;x.strokeRect(10,10,w-20,h-20);x.fillStyle='#b3161c';x.textAlign='center';x.font='96px "Permanent Marker",cursive';x.fillText('BARGAIN BIN',w/2,112,w-40);x.font='900 64px Archivo,sans-serif';x.fillText('£2.99 each',w/2,200)});
-    [0,Math.PI].forEach(r=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.7,.35),new THREE.MeshBasicMaterial({map:bt,side:THREE.DoubleSide}));m.position.set(3.6,1.55,-2.5);m.rotation.y=-Math.PI/2+r;scene.add(m)});box(.02,.55,.02,M.metal,3.6,1.1,-2.5)}
+    box(.012,.37,.72,M.woodDark,3.6,1.55,-2.5);[-1,1].forEach(sd=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(.7,.35),new THREE.MeshBasicMaterial({map:bt}));m.position.set(3.6+sd*.0075,1.55,-2.5);m.rotation.y=sd*Math.PI/2;scene.add(m)});box(.02,.55,.02,M.metal,3.6,1.1,-2.5)}
   const total=lists.reduce((a,l)=>a+l.length,0);
   sliceMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),total);sliceMesh.frustumCulled=false;scene.add(sliceMesh);
   const parts=[[.34,.02,.42,0,.01,0],[.34,.14,.016,0,.07,.205],[.34,.27,.016,0,.135,-.205],[.016,.2,.42,-.17,.1,0],[.016,.2,.42,.17,.1,0]];
@@ -1114,9 +1118,9 @@ tasks.push(dt=>{for(let i=PROJ.length-1;i>=0;i--){const P=PROJ[i],o=P.obj;P.t+=d
 function vinylFor(al){const g=new THREE.Group(),v=new THREE.Mesh(new THREE.CylinderGeometry(.135,.135,.004,40),new THREE.MeshStandardMaterial({color:0x0a0a0a,roughness:.35,metalness:.2}));
   const lab=new THREE.Mesh(new THREE.CircleGeometry(.048,28),new THREE.MeshBasicMaterial({map:tex(al)}));lab.rotation.x=-Math.PI/2;lab.position.y=.0025;g.add(v,lab);wantCover(al);g.userData={album:al,virtual:true};return g}
 function playVirtual(P,al,song,opts={}){SP.activate();if(playing&&!opts.keep)stop(true);const obj=vinylFor(al);P.add(obj);obj.position.set(0,.012,0);
-  playing={al,obj,home:null,homeQ:null,song:song||null,platter:P,preview:false,virtual:true};SFX.play('needle',{obj:P,vol:.6});startMusic(al,song||null);drawNowPlaying(al,'Dropping the needle…');ui();return playing}
-function playDisc(P,rec){SP.activate();if(playing)stop(true);const full=QS.free||!EXT.canPlay||EXT.canPlay(rec.al)||!!(EXT.freeDeck&&EXT.freeDeck(P));
-  playing={al:rec.al,obj:rec.obj,home:rec.home,homeQ:rec.homeQ,song:rec.song||null,platter:P,preview:!full};addRecent(rec.al);SFX.play('needle',{obj:P,vol:.8});startMusic(rec.al,rec.song||null);drawNowPlaying(rec.al,'Dropping the needle…');ui()}
+  playing={al,obj,home:null,homeQ:null,song:song||null,platter:P,preview:false,virtual:true};if(!opts.quiet)SFX.play('needle',{obj:P,vol:.6});startMusic(al,song||null);drawNowPlaying(al,'Dropping the needle…');ui();return playing}
+function playDisc(P,rec,opts={}){SP.activate();if(playing)stop(true);const full=QS.free||!EXT.canPlay||EXT.canPlay(rec.al)||!!(EXT.freeDeck&&EXT.freeDeck(P));
+  playing={al:rec.al,obj:rec.obj,home:rec.home,homeQ:rec.homeQ,song:rec.song||null,platter:P,preview:!full};addRecent(rec.al);if(!opts.quiet)SFX.play('needle',{obj:P,vol:.8});startMusic(rec.al,rec.song||null);drawNowPlaying(rec.al,'Dropping the needle…');ui()}
 /* pick a record up off the shelf and put it on a deck: takes the vinyl out first if it's still in its sleeve */
 function playOnDeck(h,P){if(!h.held)return;SP.activate();if(h.held.kind==='sleeve'){takeOut(h,h,{full:true});setTimeout(()=>place(h,P),350)}else place(h,P)}
 /* tap the spinning record: outer edge = track 1, towards the label = later tracks, the label itself stops it */
@@ -1558,7 +1562,26 @@ function pointAt(al,goThere){if(OUT.has(al.key))return toast('That record is out
 tasks.push(dt=>{if(!arrowFor)return false;arrowT-=dt;if(arrowT<=0){clearArrow();return false}const m=slotFor(arrowFor);if(!m||!m.visible){if(OUT.has(arrowFor.key))clearArrow();return false}
   m.updateMatrixWorld();m.getWorldPosition(_p);const t=performance.now()/1000;arrow.position.set(_p.x,_p.y+.24+Math.sin(t*4)*.035,_p.z);arrow.rotation.y=t*2;arrow.userData.ring.position.set(_p.x,.012,_p.z);
   camera.getWorldPosition(_hd);const d=Math.round(Math.hypot(_hd.x-_p.x,_hd.z-_p.z));if(d!==arrowD){arrowD=d;const x=arC.getContext('2d');x.clearRect(0,0,256,96);x.fillStyle='rgba(10,60,28,.9)';x.beginPath();x.roundRect(4,4,248,88,40);x.fill();x.fillStyle='#fff';x.font='52px "Archivo Black",sans-serif';x.textAlign='center';x.fillText(d<=1?'HERE':d+' m',128,68);arT.needsUpdate=true}return false});
-const LK={q:'',res:[],page:0,cells:[]};
+/* ---------- ORDER IT IN: anything not on the shelves can be ordered from Spotify's catalogue (or iTunes if Spotify isn't connected).
+   It arrives on the Special orders rack straight away, is searchable like everything else, and stays stocked between visits. ---------- */
+let ORDERS=LS.get('ss-orders',[]);
+function orderRec(o){const al={i:ALL.length,a:o.a,t:o.t,n:0,mb:'',songs:(o.songs||[]).map(t=>[t,0]),key:o.key,ordered:true,img:o.img||'',year:o.y||''};ALL.push(al);byKey.set(al.key,al);
+  SEARCH.push({s:norm(al.t+' '+al.a),al});al.songs.forEach(([t])=>SEARCH.push({s:norm(t+' '+al.a),al,song:t,n:0}));if(o.sp&&SP.remember)SP.remember(o.a,o.t,{id:o.sp.id,uri:o.sp.uri,name:o.t,img:o.img});return al}
+async function orderSearch(q){q=q.trim();if(q.length<2)return [];
+  if(SP.connected())try{return await SP.searchAlbums(q)}catch(e){console.warn('spotify search',e)}
+  const r=await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=album&limit=12`);const j=await r.json();
+  return (j.results||[]).map(x=>({a:x.artistName,a1:x.artistName,t:(window.Agg&&Agg.cleanAl?Agg.cleanAl(x.collectionName):x.collectionName)||x.collectionName,y:(x.releaseDate||'').slice(0,4),img:(x.artworkUrl100||'').replace('100x100','600x600'),n:x.trackCount,kind:/ - single$/i.test(x.collectionName)?'single':'album',it:x.collectionId}))}
+const orderSrc=()=>SP.connected()?'Spotify':'iTunes';
+function existingFor(r){const k=norm(r.a1||r.a)+'|'+norm(r.t);return ALL.find(al=>!al.single&&(norm(al.a)+'|'+norm(al.t))===k||(norm(al.a)===norm(r.a)&&norm(al.t)===norm(r.t)))||null}
+async function orderIn(r){
+  const ex=existingFor(r);if(ex){toast(ex.ordered?`“${ex.t}” is already on the Special orders rack`:`“${ex.t}” is already in stock`);return ex}
+  const a=r.a1||r.a,key='order\u0001'+a+'\u0001'+r.t;let songs=[];
+  try{if(r.sp)songs=(await SP.albumTracks(r.sp.id)).map(x=>x.name);else if(r.it){const j=await (await fetch(`https://itunes.apple.com/lookup?id=${r.it}&entity=song`)).json();songs=(j.results||[]).filter(x=>x.wrapperType==='track').sort((p,q)=>(p.discNumber-q.discNumber)||(p.trackNumber-q.trackNumber)).map(x=>x.trackName)}}catch(e){}
+  const o={key,a,t:r.t,y:r.y,img:r.img,sp:r.sp||null,songs:songs.slice(0,40)};ORDERS=ORDERS.filter(x=>x.key!==key);ORDERS.push(o);if(ORDERS.length>120)ORDERS=ORDERS.slice(-120);LS.set('ss-orders',ORDERS);
+  const al=orderRec(o);relayout();SFX.play('flip',{vol:.6});EXT.order&&EXT.order.forEach(f=>{try{f(al)}catch(e){}});
+  toast(`📦 Ordered in: “${al.t}”. It’s on the Special orders rack.`);return al}
+function unorder(al){ORDERS=ORDERS.filter(o=>o.key!==al.key);LS.set('ss-orders',ORDERS);relayout();toast(`Sent “${al.t}” back to the supplier`)}
+const LK={q:'',res:[],page:0,cells:[],mode:'',sp:[],busy:false};
 function lookupSearch(q){q=norm(q);if(q.length<2)return [];const al=[],so=[],seen=new Set();for(const e of SEARCH){if(e.s.includes(q)){if(e.song){if(so.length<20)so.push(e)}else if(al.length<30&&!seen.has(e.al.key)){seen.add(e.al.key);al.push(e)}}if(al.length>=30&&so.length>=20)break}return [...al,...so]}
 const lkC=document.createElement('canvas');lkC.width=1024;lkC.height=768;const lkT=new THREE.CanvasTexture(lkC);lkT.colorSpace=THREE.SRGBColorSpace;
 const lkWin=new THREE.Mesh(new THREE.PlaneGeometry(1.0,.75),new THREE.MeshBasicMaterial({map:lkT}));lkWin.userData={type:'lookup',mrKeep:true};lkWin.visible=false;scene.add(lkWin);pickables.push(lkWin);
@@ -1568,20 +1591,36 @@ function drawLookup(){const x=lkC.getContext('2d'),W=1024,H=768,cells=[];LK.cell
   x.fillStyle='#fff';x.font='bold 30px "Archivo",sans-serif';x.textAlign='left';x.fillText('💿 RecordFinder 95 — Scrobble Records',20,42);bev(W-62,12,44,40);x.fillStyle='#000';x.font='bold 30px Archivo,sans-serif';x.fillText('✕',W-52,44);cells.push([W-62,12,W-18,52,()=>closeLookup()]);
   x.fillStyle='#000';x.font='bold 26px Archivo,sans-serif';x.fillText('Search:',20,104);x.fillStyle='#fff';x.fillRect(130,72,W-150,46);x.fillStyle='#808080';x.fillRect(130,72,W-150,3);x.fillRect(130,72,3,46);
   x.fillStyle='#000';x.font='28px "Courier New",monospace';x.fillText((LK.q||'')+(Math.floor(performance.now()/500)%2?'_':' '),142,105,W-180);
+  if(LK.mode==='order'){drawOrders(x,W,cells,bev);return}
   const per=6,pages=Math.max(1,Math.ceil(LK.res.length/per));LK.page=Math.min(LK.page,pages-1);
   x.fillStyle='#fff';x.fillRect(16,130,W-32,336);
   if(LK.q.length<2){x.fillStyle='#404040';x.font='24px Archivo,sans-serif';x.fillText('Type an album, artist or song. Pick a result and a green arrow appears on the record.',30,180,W-60);x.fillText('▶ GO also takes you there. Grip the window to move it.',30,220)}
-  else if(!LK.res.length){x.fillStyle='#404040';x.font='24px Archivo,sans-serif';x.fillText('No matches in your scrobbles.',30,180)}
+  else if(!LK.res.length){x.fillStyle='#404040';x.font='24px Archivo,sans-serif';x.fillText('Not on the shelves. Press 🛒 ORDER IT IN to get it from '+orderSrc()+'.',30,180,W-60)}
   LK.res.slice(LK.page*per,LK.page*per+per).forEach((e,i)=>{const y=134+i*55,al=e.al;x.fillStyle=i%2?'#f2f2f2':'#fff';x.fillRect(18,y,W-36,53);x.fillStyle=ownedAl(al)?'#1d8a45':'#b0101a';x.fillRect(18,y,8,53);
     x.fillStyle='#000';x.font='bold 22px Archivo,sans-serif';x.fillText(e.song?`♪ ${e.song}`:al.t,36,y+23,560);x.font='18px Archivo,sans-serif';x.fillStyle='#333';x.fillText(`${al.a}${e.song?' · on '+(al.single?'a 7" single':al.t):''} · ${fmt(e.song?e.n:al.n)} plays${ownedAl(al)?' · ✓ yours':''}`,36,y+46,560);
     x.fillStyle='#000080';x.font='bold 17px Archivo,sans-serif';x.fillText(whereIs(al),610,y+32,280);bev(W-110,y+7,88,40);x.fillStyle='#000';x.font='bold 20px Archivo,sans-serif';x.fillText('▶ GO',W-96,y+34);
     cells.push([W-110,y+7,W-22,y+47,()=>{lkPick(e,true)}]);cells.push([18,y,W-115,y+53,()=>{lkPick(e,false)}])});
-  x.fillStyle='#000';x.font='20px Archivo,sans-serif';x.fillText(`${LK.res.length} match${LK.res.length===1?'':'es'} · page ${LK.page+1}/${pages}${EXT.onShift&&EXT.onShift()?' · on shift: a lookup halves that customer’s tip':''}`,20,494,W-200);
+  x.fillStyle='#000';x.font='20px Archivo,sans-serif';x.fillText(`${LK.res.length} match${LK.res.length===1?'':'es'} · page ${LK.page+1}/${pages}${EXT.onShift&&EXT.onShift()?' · lookups halve tips':''}`,20,494,W-430);
+  if(LK.q.length>=2){bev(W-420,472,230,34);x.fillStyle='#000';x.font='bold 19px Archivo,sans-serif';x.fillText('🛒 ORDER IT IN',W-400,496);cells.push([W-420,472,W-190,506,()=>lkOrderSearch()])}
   bev(W-180,472,74,34);bev(W-96,472,74,34);x.fillText('▲',W-150,497);x.fillText('▼',W-66,497);cells.push([W-180,472,W-106,506,()=>{LK.page=Math.max(0,LK.page-1)}]);cells.push([W-96,472,W-22,506,()=>{LK.page++}]);
   const kw=94,kh=48;KEYS.forEach((row,ri)=>{const ox=(W-row.length*(kw+6))/2;[...row].forEach((k,ki)=>{const a=ox+ki*(kw+6),b=516+ri*(kh+6);bev(a,b,kw,kh);x.fillStyle='#000';x.font='bold 26px Archivo,sans-serif';x.textAlign='center';x.fillText(k,a+kw/2,b+33);x.textAlign='left';cells.push([a,b,a+kw,b+kh,()=>lkType(k.toLowerCase())])})});
   const b=516+4*(kh+6);[['SPACE',150,420,' '],['⌫ BACK',580,170,'\b'],['CLEAR',760,150,'\x00']].forEach(([t,a,w,k])=>{bev(a,b,w,kh);x.fillStyle='#000';x.font='bold 24px Archivo,sans-serif';x.textAlign='center';x.fillText(t,a+w/2,b+33);x.textAlign='left';cells.push([a,b,a+w,b+kh,()=>lkType(k)])});
   lkT.needsUpdate=true}
-function lkType(k){if(k==='\b')LK.q=LK.q.slice(0,-1);else if(k==='\x00')LK.q='';else if(LK.q.length<40)LK.q+=k;LK.res=lookupSearch(LK.q);LK.page=0;SFX.play('blip',{vol:.25,rate:2});drawLookup()}
+function drawOrders(x,W,cells,bev){x.fillStyle='#fff';x.fillRect(16,130,W-32,336);const per=6,res=LK.sp,pages=Math.max(1,Math.ceil(res.length/per));LK.page=Math.min(LK.page,pages-1);
+  x.fillStyle='#404040';x.font='22px Archivo,sans-serif';
+  if(LK.busy)x.fillText(`Phoning the ${orderSrc()} warehouse…`,30,180);else if(!res.length)x.fillText(`${orderSrc()} has nothing for “${LK.q}”. Try fewer words.`,30,180,W-60);
+  res.slice(LK.page*per,LK.page*per+per).forEach((r,i)=>{const y=134+i*55,ex=existingFor(r);x.fillStyle=i%2?'#f2f2f2':'#fff';x.fillRect(18,y,W-36,53);x.fillStyle='#1db954';x.fillRect(18,y,8,53);
+    x.fillStyle='#000';x.font='bold 22px Archivo,sans-serif';x.fillText(r.t,36,y+23,700);x.font='18px Archivo,sans-serif';x.fillStyle='#333';x.fillText(`${r.a}${r.y?' · '+r.y:''}${r.n?` · ${r.n} track${r.n===1?'':'s'}`:''}${r.kind&&r.kind!=='album'?' · '+r.kind:''}${ex?' · already in stock':''}`,36,y+46,700);
+    bev(W-170,y+7,148,40);x.fillStyle='#000';x.font='bold 19px Archivo,sans-serif';x.fillText(ex?'▶ FIND':'📦 ORDER',W-154,y+34);
+    cells.push([W-170,y+7,W-22,y+47,async()=>{const al=ex||await orderIn(r);if(al){LK.mode='';closeLookup();pointAt(al,false)}}])});
+  x.fillStyle='#000';x.font='20px Archivo,sans-serif';x.fillText(`Ordering from ${orderSrc()} · page ${LK.page+1}/${pages}`,20,494,W-430);
+  bev(W-420,472,230,34);x.font='bold 19px Archivo,sans-serif';x.fillText('◀ BACK TO SHOP',W-404,496);cells.push([W-420,472,W-190,506,()=>{LK.mode='';LK.page=0}]);
+  bev(W-180,472,74,34);bev(W-96,472,74,34);x.fillStyle='#000';x.fillText('▲',W-150,497);x.fillText('▼',W-66,497);cells.push([W-180,472,W-106,506,()=>{LK.page=Math.max(0,LK.page-1)}]);cells.push([W-96,472,W-22,506,()=>{LK.page++}]);
+  const kw=94,kh=48;KEYS.forEach((row,ri)=>{const ox=(W-row.length*(kw+6))/2;[...row].forEach((k,ki)=>{const a=ox+ki*(kw+6),b=516+ri*(kh+6);bev(a,b,kw,kh);x.fillStyle='#000';x.font='bold 26px Archivo,sans-serif';x.textAlign='center';x.fillText(k,a+kw/2,b+33);x.textAlign='left';cells.push([a,b,a+kw,b+kh,()=>lkType(k.toLowerCase())])})});
+  const b=516+4*(kh+6);[['SPACE',150,300,' '],['⌫ BACK',460,150,'\b'],['CLEAR',620,130,'\x00'],['🔎 SEARCH',760,150,'\r']].forEach(([t,a,w,k])=>{bev(a,b,w,kh);x.fillStyle='#000';x.font='bold 22px Archivo,sans-serif';x.textAlign='center';x.fillText(t,a+w/2,b+33);x.textAlign='left';cells.push([a,b,a+w,b+kh,()=>k==='\r'?lkOrderSearch():lkType(k)])});
+  lkT.needsUpdate=true}
+async function lkOrderSearch(){if(LK.q.length<2)return;LK.mode='order';LK.busy=true;LK.sp=[];LK.page=0;drawLookup();try{LK.sp=await orderSearch(LK.q)}catch(e){toast('Couldn’t reach '+orderSrc()+': '+e.message)}LK.busy=false;if(lkWin.visible)drawLookup()}
+function lkType(k){if(k==='\b')LK.q=LK.q.slice(0,-1);else if(k==='\x00')LK.q='';else if(LK.q.length<40)LK.q+=k;LK.res=lookupSearch(LK.q);if(LK.mode!=='order')LK.page=0;SFX.play('blip',{vol:.25,rate:2});drawLookup()}
 function lkPick(e,go){if(e.song)SONGPICK.set(e.al.key,e.song);closeLookup();pointAt(e.al,go)}
 const lkRay=new THREE.Raycaster();
 function openLookup(){if(!renderer.xr.isPresenting){openPanel('pfind');setTimeout(()=>$('fq').focus(),250);return}
@@ -1770,12 +1809,18 @@ $('sprf').onclick=()=>spStatus();$('spdev').onchange=e=>{LS.set('ss-sp-dev',e.ta
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openPanel(null));
 let SEARCH=[],fqT=0;
 $('fq').addEventListener('input',()=>{clearTimeout(fqT);fqT=setTimeout(findRun,140)});
-function findRun(){const q=norm($('fq').value);if(q.length<2){$('fres').innerHTML='<p class="hint">Type at least two letters. Every album and song you’ve played is here.</p>';return}
+function findRun(){const q=norm($('fq').value);if(q.length<2){$('fres').innerHTML=`<p class="hint">Type at least two letters. Every album and song you’ve played is here, and anything else can be ordered in from ${orderSrc()}.</p>`;return}
   const al=[],so=[];for(const e of SEARCH){if(e.s.includes(q)){if(e.song){if(so.length<15)so.push(e)}else if(al.length<15)al.push(e)}if(al.length>=15&&so.length>=15)break}
   const row=(e,i)=>`<div class="rf-row" style="border-left:6px solid ${ownedAl(e.al)?'#1d8a45':'#b0101a'}"><div class="rf-t"><b>${esc(e.song?'♪ '+e.song:e.al.t)}</b><br><span>${e.song?`on ${esc(e.al.single?'a 7" single':e.al.t)} · `:''}${esc(e.al.a)} · ${fmt(e.song?e.n:e.al.n)} plays${ownedAl(e.al)?' · ✓ yours':''}</span><br><span class="rf-w">📍 ${esc(whereIs(e.al))}</span></div><div class="rf-b"><button class="rf-btn" data-i="${i}" data-m="arrow">🟢 Arrow</button><button class="rf-btn" data-i="${i}" data-m="go">🚶 Take me</button></div></div>`;
   findRun.res=[...al,...so];
-  $('fres').innerHTML=(al.length?'<h3>Albums</h3>'+al.map((e,i)=>row(e,i)).join(''):'')+(so.length?'<h3>Songs</h3>'+so.map((e,i)=>row(e,al.length+i)).join(''):'')||'<p class="hint">Nothing in your scrobbles matches that.</p>'}
-$('fres').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const r=findRun.res[+b.dataset.i];if(r.song)SONGPICK.set(r.al.key,r.song);openPanel(null);pointAt(r.al,b.dataset.m==='go')});
+  const ord=`<div class="rf-row" style="border-left:6px solid #1db954"><div class="rf-t"><b>🛒 Not what you want?</b><br><span>Order any album in from ${orderSrc()}. It goes on the Special orders rack.</span></div><div class="rf-b"><button class="rf-btn" data-m="osearch" style="background:#1db954;color:#fff">Order it in</button></div></div><div id="ores"></div>`;
+  $('fres').innerHTML=(al.length?'<h3>Albums</h3>'+al.map((e,i)=>row(e,i)).join(''):'')+(so.length?'<h3>Songs</h3>'+so.map((e,i)=>row(e,al.length+i)).join(''):'')+(!al.length&&!so.length?'<p class="hint">Nothing on the shelves matches that.</p>':'')+ord;
+  $('fres').querySelectorAll('[data-m=arrow]').forEach(b=>{const r=findRun.res[+b.dataset.i];if(r&&r.al.ordered)b.insertAdjacentHTML('afterend',`<button class="rf-btn" data-i="${b.dataset.i}" data-m="unorder" style="background:#5a2a2a;color:#fff">Return</button>`)})}
+async function phoneOrderSearch(){const q=$('fq').value,el=$('ores');if(!el)return;el.innerHTML=`<p class="hint">Phoning the ${orderSrc()} warehouse…</p>`;let res=[];try{res=await orderSearch(q)}catch(e){el.innerHTML=`<p class="hint">Couldn’t reach ${orderSrc()}: ${esc(e.message)}</p>`;return}
+  phoneOrderSearch.res=res;el.innerHTML=res.length?'<h3>From '+orderSrc()+'</h3>'+res.map((r,i)=>{const ex=existingFor(r);return `<div class="rf-row" style="border-left:6px solid #1db954">${r.img?`<img src="${esc(r.img)}" style="width:48px;height:48px;border-radius:4px;object-fit:cover" alt="">`:''}<div class="rf-t" style="flex:1"><b>${esc(r.t)}</b><br><span>${esc(r.a)}${r.y?' · '+r.y:''}${r.n?` · ${r.n} tracks`:''}${ex?' · already in stock':''}</span></div><div class="rf-b"><button class="rf-btn" data-o="${i}">${ex?'🟢 Find':'📦 Order'}</button></div></div>`}).join(''):`<p class="hint">${orderSrc()} has nothing for that. Try fewer words.</p>`}
+$('fres').addEventListener('click',async e=>{const ob=e.target.closest('[data-o]');if(ob){const r=phoneOrderSearch.res[+ob.dataset.o];ob.disabled=true;ob.textContent='Ordering…';const al=existingFor(r)||await orderIn(r);if(al){openPanel(null);pointAt(al,false)}return}
+  const m=e.target.closest('[data-m]');if(m&&m.dataset.m==='osearch')return phoneOrderSearch();if(m&&m.dataset.m==='unorder'){const r=findRun.res[+m.dataset.i];unorder(r.al);findRun();return}
+  const b=e.target.closest('[data-i]');if(!b)return;const r=findRun.res[+b.dataset.i];if(r.song)SONGPICK.set(r.al.key,r.song);openPanel(null);pointAt(r.al,b.dataset.m==='go')});
 function pulse(m){if(!m)return;let n=0;const t=setInterval(()=>{m.scale.setScalar(n%2?1:1.15);if(++n>9){clearInterval(t);m.scale.setScalar(1)}},260)}
 function findAlbum(al){
   if(OUT.has(al.key))return toast('That record is out of its crate right now');
@@ -1841,7 +1886,7 @@ renderer.setAnimationLoop((now)=>{
   renderer.render(scene,camera);
 });
 function start(){}
-window.SHOP={yt:YT,renderer,scene,throwAt:v=>throwHeld(screenHand,v),BARGAIN,get playingNow(){return playing},PROJ,collRack,flipHeld:()=>flipHeld(screenHand),get RECENT(){return RECENT},setVol,duck,get QS(){return QS},refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
+window.SHOP={orderSearch,orderIn,unorder,get ORDERS(){return ORDERS},yt:YT,renderer,scene,throwAt:v=>throwHeld(screenHand,v),BARGAIN,get playingNow(){return playing},PROJ,collRack,flipHeld:()=>flipHeld(screenHand),get RECENT(){return RECENT},setVol,duck,get QS(){return QS},refreshOwned,pointAt,openLookup,lookupSearch,get arrowFor(){return arrowFor},LK,lkWin,drawLookup,lkType,vig,setTurn,turnKey,get playingAl(){return playing&&playing.al},get playing(){return playing},hold:al=>grab(screenHand,{userData:{album:al},visible:true,updateMatrixWorld(){},getWorldPosition:v=>(v||new THREE.Vector3()).set(dolly.position.x,1.2,dolly.position.z-.6),getWorldQuaternion:q=>(q||new THREE.Quaternion()).identity()}),area:()=>areaOf(dolly.position.x),racks,crates,camera,THREE,dolly,vr:{quick:{toggle:i=>toggleQuick(ctrls[i]),menu:qMenu,items:quickItems,tab:t=>{qTab=t;drawQuick()},cells:()=>qCells,QS},ctrls,onTrigger,onGripDown,onGripUp,stepVR,platter,state:()=>({playing:playing&&playing.al.t,hands:hands.map(h=>h.held?h.held.kind+(h.held.empty?'(empty)':'')+':'+h.held.al.t:'-')})}};
 function loadFail(e){const m=$('lmsg');if(m&&$('load'))m.innerHTML=`Something went wrong opening the shop: ${esc(e&&e.message||e)}<br><button class="b y" onclick="location.reload()" style="margin-top:12px">Try again</button>`}
 addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unhandledrejection',e=>loadFail(e.reason));
 (async()=>{
@@ -1854,6 +1899,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   ALL.forEach(al=>byKey.set(al.key,al));ALB=ALL.filter(a=>!a.single).slice(0,300);if(PL)PL.lists.forEach(l=>plAlbums(l));
   SEARCH=[];ALL.forEach(al=>{if(al.single)return;SEARCH.push({s:norm(al.t+' '+al.a),al});(al.songs||[]).forEach(([t,n])=>SEARCH.push({s:norm(t+' '+al.a),al,song:t,n}))});
   ALL.filter(a=>a.single).forEach(al=>SEARCH.push({s:norm(al.t+' '+al.a),al,song:al.t,n:al.n}));
+  ORDERS=ORDERS.filter(o=>o&&o.key&&!byKey.has(o.key));ORDERS.forEach(o=>orderRec(o));
   const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
     get D(){return D},get ALL(){return ALL},get ALB(){return ALB},byKey,genreOf,get COLOURS(){return COLOURS},get playing(){return playing},
     areaOf,openPanel,findAlbum,takeFromHand,putBack,stop,buzz,say,addContactShadow,texFrom,chalkCanvas,chalkTex,updateChalkboard,frame,
@@ -1861,7 +1907,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
     goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,playDisc,playVirtual,vinylFor,playOnDeck,returnHome,fly,playSong:s=>playSong(s),throwHeld:(h,v)=>throwHeld(h,v),isBargain:al=>BARGAIN.has(al.key),get BARGAIN(){return BARGAIN},albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
-  WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
+  window.SHOP.teleport=API.teleport;WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);

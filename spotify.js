@@ -73,6 +73,10 @@ export async function matchAlbum(a,t){
   MATCH[k]=best&&bs>=5?{id:best.id,uri:best.uri,name:best.name,img:best.images&&best.images[0]&&best.images[0].url}:null;ls.set(MK,MATCH);return MATCH[k];
 }
 const TRACKS=new Map();
+/* "order it in": search the whole Spotify catalogue for albums (and singles) */
+export async function searchAlbums(q){const j=await api('/search?type=album&limit=10&q='+encodeURIComponent(q));
+  return ((j&&j.albums&&j.albums.items)||[]).filter(Boolean).map(it=>({a:(it.artists||[]).map(x=>x.name).join(', ')||'Unknown',a1:(it.artists&&it.artists[0]&&it.artists[0].name)||'Unknown',t:it.name,y:(it.release_date||'').slice(0,4),img:it.images&&it.images[0]&&it.images[0].url,n:it.total_tracks,kind:it.album_type,sp:{id:it.id,uri:it.uri}}))}
+export function remember(a,t,m){MATCH[a+'\u0001'+t]=m;ls.set(MK,MATCH)}
 export async function albumTracks(id){if(TRACKS.has(id))return TRACKS.get(id);const j=await api('/albums/'+id);const tr=((j&&j.tracks&&j.tracks.items)||[]).map(x=>({name:x.name,uri:x.uri}));TRACKS.set(id,tr);return tr}
 export async function matchTrack(a,song){
   const k=a+'\u0001♪'+song;if(k in MATCH)return MATCH[k];
