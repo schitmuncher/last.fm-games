@@ -172,6 +172,11 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Test pass and polish (v38)
+- **The phone action bar scrolls** when there are lots of buttons. On short screens the top buttons used to end up behind the menu bar, where you couldn't press them.
+- **📦 Add to DJ crate is only offered when it's useful:** off shift, on DJ nights, or when you're standing by the crate. That keeps the action bar short while you're serving.
+- Ran the browser tests again; every one passes except a few early ones that no longer match the game. Ordering through Spotify was tested against a stand-in for the Spotify API.
+
 ### Order it in, a DJ crate and real scratches (v37)
 - **Order it in.** If a record isn't on the shelves, search for it on the lookup computer and press **🛒 ORDER IT IN** (on the phone, use **Order it in** in RecordFinder). This searches Spotify's whole catalogue, or iTunes if Spotify isn't connected. The record turns up straight away on the **Special orders** rack with its real cover and track list. It's searchable and it plays like anything else, and it stays stocked between visits. On the phone you can send an order back with **Return**.
 - **My DJ crate.** A record box beside the DJ booth that you can fill at any time. Drop a record into it, tap it while holding a record, or choose **📦 Add to DJ crate** from the quick menu. The crate holds copies, so the shop's records stay on the shelves. On a DJ night, tap the front record to load it onto the free deck (◀ ▶ flip through, ✕ removes). The console's Crate tab also lists your crate, with ✨ to switch to the quick picks.

@@ -1929,7 +1929,7 @@ export function init(api) {
   A.EXT.acts.push(acts => { if (DJ && DJ.self && DJ.on) { acts.unshift(['📣 Hype', '', gigHype]); acts.unshift([DJ.cur ? 'MIX ▶' : 'PLAY ▶', 'y', gigMix]) }
     const me = camP || A.camera.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(A.camera.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize();
     const H = A.screenHand && A.screenHand.held;
-    if (H && H.al && !CRATE.includes(H.al.key)) acts.push(['📦 Add to DJ crate', '', () => { crateAdd(H.al); A.putBack(A.screenHand) }]);
+    if (H && H.al && !CRATE.includes(H.al.key) && (!SH || (DJ && DJ.on) || Math.hypot(me.x + 3.4, me.z + 6.95) < 2.5)) acts.push(['📦 Add to DJ crate', '', () => { crateAdd(H.al); A.putBack(A.screenHand) }]);
     if (H && DJ && DJ.on && booth && Math.hypot(me.x + 1.6, me.z + 7.4) < 3.2) { if (DJ.self) { [0, 1].forEach(d => { if (!(d === DJ.live && DJ.cur)) acts.unshift([`💿 Put on deck ${'AB'[d]}`, 'y', () => deckRecord(H.al, d)]) }) } }
     if (djFig && DJ && DJ.on && !DJ.self && djFig.g.position.distanceTo(me) < 3.5) { acts.push(['🎧 Ask the DJ what’s playing', '', askDJ]); if (djFig.g.position.distanceTo(me) < 2.6) acts.push(['🤚 Push the DJ off the decks', '', () => { const d = djFig.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(djFig, d.x * 2.2, d.z * 2.2) }]) }
     let best = null, bd = 1.5; for (const c of people) { if (c === djFig || c.state === 'leaving') continue; const d = c.g.position.clone().sub(me); d.y = 0; const L = d.length(); if (L < bd && d.normalize().dot(fwd) > .55) { bd = L; best = c } }

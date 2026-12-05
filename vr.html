@@ -24,6 +24,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .b.r{background:var(--red);border-color:var(--red)}
 .b:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #VRButton{position:static!important;transform:none!important;left:auto!important;bottom:auto!important;width:auto!important;min-height:44px;padding:0 16px!important;border-radius:999px!important;border:2px solid var(--acc)!important;background:var(--acc)!important;color:#170707!important;font:800 14px Archivo,sans-serif!important;opacity:1!important}
+#acts{max-height:min(40vh,320px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .ctx{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:10px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(rgba(20,16,16,0),var(--glass) 30%);display:grid;gap:8px}
 .held{display:flex;gap:10px;align-items:center;min-height:24px}
 .held b{font:400 17px/1.15 "Archivo Black",sans-serif}.held span{font-size:13px;opacity:.85}
@@ -61,11 +62,11 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <script src="agg.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 37 · order it in, DJ crate, scratches</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 38 · tested and polished</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v37</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v38</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
