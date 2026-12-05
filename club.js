@@ -15,8 +15,8 @@ const PALS = {
 PALS.uv = [0x7a3dff, 0x3d2bff, 0xd13dff, 0x5b8cff]; PALS.ice = [0x9fe8ff, 0xffffff, 0x3da5ff, 0x6bd6ff]; PALS.fire = [0xff3d00, 0xff9a1f, 0xffd23f, 0xff5a1f]; PALS.mono = [0xffffff, 0xdfe8ff, 0xffffff, 0xfff2dd]; PALS.forest = [0x3dff6a, 0x19e5d5, 0xb6ff3d, 0x2fae5a];
 /* the lighting desk: presets, palettes, fixtures on/off, speed, brightness, house lights. Saved per night genre. */
 export const PRESETS = {
-  auto: { name: 'Auto (genre)', palette: null, speed: 1, bright: 1, house: .8, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
-  party: { name: 'Party', palette: 'party', speed: 1, bright: 1, house: .8, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
+  auto: { name: 'Auto (genre)', palette: null, speed: 1, bright: 1, house: .9, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
+  party: { name: 'Party', palette: 'party', speed: 1, bright: 1, house: .9, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
   rave: { name: 'Rave', palette: 'hard', speed: 1.6, bright: 1.15, house: 1, ball: 0, heads: 1, lasers: 2, floor: 1, strobe: 0 },
   chill: { name: 'Chill', palette: 'chill', speed: .45, bright: .75, house: .6, ball: 1, heads: 1, lasers: 0, floor: 1, strobe: 0 },
   disco: { name: 'Disco', palette: 'disco', speed: .9, bright: 1, house: .7, ball: 1, heads: 1, lasers: 0, floor: 1, strobe: 0 },
@@ -24,6 +24,8 @@ export const PRESETS = {
   spots: { name: 'Spotlights', palette: 'mono', speed: .5, bright: 1, house: .9, ball: 0, heads: 1, lasers: 0, floor: 0, strobe: 0 },
   uv: { name: 'UV glow', palette: 'uv', speed: .7, bright: .9, house: 1, ball: 1, heads: 1, lasers: 0, floor: 1, strobe: 0 },
   rainbow: { name: 'Rainbow', palette: 'rainbow', speed: 1, bright: 1, house: .8, ball: 1, heads: 1, lasers: 1, floor: 1, strobe: 0 },
+  metal: { name: 'Metal gig', palette: 'hard', speed: 1.3, bright: 1.15, house: 1, ball: 0, heads: 1, lasers: 0, floor: 0, strobe: 0, blind: 2 },
+  concert: { name: 'Concert', palette: 'fire', speed: .7, bright: 1, house: .95, ball: 0, heads: 1, lasers: 0, floor: 0, strobe: 0, blind: 1 },
   strobe: { name: 'Strobe ⚠', palette: 'mono', speed: 1.4, bright: 1.1, house: 1, ball: 0, heads: 1, lasers: 1, floor: 1, strobe: 1 },
 };
 export const PALNAMES = ['party', 'hard', 'chill', 'disco', 'uv', 'ice', 'fire', 'forest', 'mono', 'rainbow'];
@@ -38,10 +40,10 @@ function softTex(inner = 'rgba(255,255,255,1)') {
 const add = (o, p) => { (p || rig).add(o); return o };
 function build() {
   rig = new THREE.Group(); rig.visible = false; A.scene.add(rig);
-  const glow = (map, opacity = 1) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const glow = (map, opacity = 1) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false });
   // mirror ball
   const tiles = A.canvasTex(256, 128, (x, w, h) => { for (let i = 0; i < 32; i++) for (let j = 0; j < 16; j++) { const v = 120 + Math.random() * 135 | 0; x.fillStyle = `rgb(${v},${v},${v + 12})`; x.fillRect(i * 8, j * 8, 7, 7) } });
-  const ballM = new THREE.MeshBasicMaterial({ map: tiles, toneMapped: false });
+  const ballM = new THREE.MeshBasicMaterial({ map: tiles, toneMapped: false, fog: false });
   const ball = add(new THREE.Mesh(new THREE.SphereGeometry(.2, 32, 16), ballM)); ball.position.set(...MB);
   const wire = add(new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 3.2 - MB[1] - .2, 6), new THREE.MeshBasicMaterial({ color: 0x222222 }))); wire.position.set(MB[0], (3.2 + MB[1] + .2) / 2, MB[2]);
   // pin spots aimed at the ball from two corners of the ceiling
@@ -67,10 +69,10 @@ function build() {
   const lasers = []; const lg = new THREE.PlaneGeometry(.014, 1); lg.translate(0, .5, 0);
   const laserRoot = add(new THREE.Group()); laserRoot.position.set(-1.6, 2.2, -8.8);
   const lbox = new THREE.Mesh(new THREE.BoxGeometry(.24, .1, .14), new THREE.MeshStandardMaterial({ color: 0x111111 })); laserRoot.add(lbox);
-  for (let i = 0; i < N_LASER; i++) { const piv = new THREE.Group(); laserRoot.add(piv); const m = new THREE.MeshBasicMaterial({ color: 0x33ff66, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  for (let i = 0; i < N_LASER; i++) { const piv = new THREE.Group(); laserRoot.add(piv); const m = new THREE.MeshBasicMaterial({ color: 0x33ff66, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false });
     const a = new THREE.Mesh(lg, m), b = new THREE.Mesh(lg, m); b.rotation.y = Math.PI / 2; piv.add(a, b); lasers.push({ piv, m, a, b }) }
   // LED dance floor
-  const tiles2 = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.47, .47), new THREE.MeshBasicMaterial({ transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), FX * FZ));
+  const tiles2 = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.47, .47), new THREE.MeshBasicMaterial({ transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), FX * FZ));
   tiles2.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FX * FZ * 3), 3);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   for (let i = 0; i < FX; i++) for (let j = 0; j < FZ; j++) { m4.compose(new THREE.Vector3(-2.6 + i * .5, .008, -6.5 + j * .5), q, new THREE.Vector3(1, 1, 1)); tiles2.setMatrixAt(i * FZ + j, m4) }
@@ -84,7 +86,19 @@ function build() {
   fog.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NF * 3), 3); const fp = []; for (let i = 0; i < NF; i++) fp.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), age: 9, life: 1, s: 0 });
   const NC = 420, conf = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .022), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), NC)); conf.frustumCulled = false;
   conf.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NC * 3), 3); const cp = []; for (let i = 0; i < NC; i++) cp.push({ p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), age: 99, col: 0 });
-  rig.userData = { ball, ballM, pin, dirs, spots, heads, lasers, laserRoot, tiles: tiles2, woofers, fog, fp, conf, cp, fx: 0 };
+  // wall washes: coloured up-light on the walls round the floor (and a big backlight behind the DJ, for the silhouette)
+  const washTex = A.canvasTex(64, 256, (x, w, h) => { const g = x.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h) }, null, true);
+  const washes = [[-1.6, -8.6, 0, 3.4, 3.1, 1], [-4.6, -8.6, 0, 1.6, 3.1, 0], [1.6, -8.6, 0, 1.6, 3.1, 0], [3.8, -8.6, 0, 1.6, 3.1, 0], [-5.6, -6.6, Math.PI / 2, 1.8, 3.1, 0], [-5.6, -4.0, Math.PI / 2, 1.8, 3.1, 0], [5.6, -6.4, -Math.PI / 2, 1.8, 3.1, 0], [5.6, -2.6, -Math.PI / 2, 1.8, 3.1, 0]].map(([x, z, r, w, h, back]) => {
+    const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow(washTex, back ? .75 : .45))); m.position.set(x, h / 2, z); m.rotation.y = r; m.userData.back = !!back;
+    const can = add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .12, 12), new THREE.MeshStandardMaterial({ color: 0x111111 }))); can.position.set(x, .06, z + (r ? 0 : .12)); if (r) can.position.x += r > 0 ? .12 : -.12; return m });
+  // blinders: two warm-white 4-lamp panels on the truss, facing the crowd; they flash on the big moments
+  const lampTex = softTex('rgba(255,236,200,1)'), blinders = [-3.1, .7].map(x => { const g = add(new THREE.Group()); g.position.set(x, 2.95, -4.1); const body = new THREE.Mesh(new THREE.BoxGeometry(.42, .42, .12), new THREE.MeshStandardMaterial({ color: 0x141416 })); g.add(body);
+    const lamps = []; for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CircleGeometry(.075, 18), new THREE.MeshBasicMaterial({ color: 0x332211, toneMapped: false, fog: false })); l.position.set((i % 2 - .5) * .19, (Math.floor(i / 2) - .5) * .19, .061); g.add(l); lamps.push(l) }
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), glow(lampTex, 0)); halo.position.z = .08; g.add(halo); g.rotation.x = .35; return { g, lamps, halo } });
+  // LED pixel bar along the front of the booth
+  const NPX = 18, pix = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.065, .05), new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), NPX)); pix.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NPX * 3), 3);
+  for (let i = 0; i < NPX; i++) { const m4 = new THREE.Matrix4().setPosition(-1.6 - .7 + i * (1.4 / (NPX - 1)), .12, -6.968); pix.setMatrixAt(i, m4) }
+  rig.userData = { ball, ballM, pin, dirs, spots, heads, lasers, laserRoot, tiles: tiles2, woofers, fog, fp, conf, cp, fx: 0, washes, blinders, pix, flash: 0 };
 }
 function col(i) { if (L.palette === 'rainbow') { const c = new THREE.Color().setHSL(((i * .17 + t * .08) % 1 + 1) % 1, 1, .55); return c.getHex() } const P = L.palette ? PALS[L.palette] || pal : pal; return P[((i % P.length) + P.length) % P.length] }
 function setRGB(attr, i, hex, s) { attr.array[i * 3] = ((hex >> 16) & 255) / 255 * s; attr.array[i * 3 + 1] = ((hex >> 8) & 255) / 255 * s; attr.array[i * 3 + 2] = (hex & 255) / 255 * s }
@@ -119,6 +133,15 @@ function frame(dt) {
   pulse = Math.max(0, pulse - dt * (chill ? 2.5 : 5.5)); const P = chill ? .35 + .3 * pulse : .45 + .55 * pulse;
   // house lights
   A.setClub && A.setClub(k * L.house);
+  // the room goes dark (the fixtures don't: they ignore exposure), the haze thickens, blinders flash the crowd on the big hits
+  const dark = k * L.house, blindOn = L.blind != null ? L.blind : (mood === 'hard' ? 2 : chill ? 0 : 1);
+  if (kicked && blindOn && ((blindOn === 2 && beats % 4 === 0 && energy > .55) || (beats % 32 === 0 && energy > .6))) U.flash = 1;
+  U.flash = Math.max(0, U.flash - dt * 4.5);
+  if (A.renderer) A.renderer.toneMappingExposure = (A.QS ? A.QS.bright : 1.06) * (1 - .78 * dark) + U.flash * .55 * k;
+  if (A.scene && A.scene.fog) { A.scene.fog.density = .032 + .05 * dark; A.scene.fog.color.setRGB(.05 - .03 * dark, .035 - .02 * dark, .03 + .01 * dark) }
+  U.blinders.forEach(b => { b.lamps.forEach(l => l.material.color.setRGB(.2 + 1.6 * U.flash, .13 + 1.4 * U.flash, .07 + 1.1 * U.flash)); b.halo.material.opacity = U.flash * .9 * k });
+  U.washes.forEach((m, i) => { const c = col(m.userData.back ? Math.floor(beats / 8) : i + Math.floor(beats / 4)), chase = m.userData.back ? 1 : (pat === 1 ? ((beats + i) % 3 === 0 ? 1 : .25) : .6 + .4 * Math.sin(phase * Math.PI + i)); m.material.color.setHex(c).multiplyScalar(k * L.bright * chase * (m.userData.back ? .55 + .45 * P : .7)) });
+  const PX = U.pix.instanceColor; for (let i = 0; i < 18; i++) { const on = pat === 0 ? (i + beats) % 3 === 0 : pat === 1 ? Math.abs(i - 8.5) < (phase % 1) * 9 : pat === 2 ? (i % 2) === (beats % 2) : ((i * 5 + beats * 3) % 7) < 3; setRGB(PX, i, col(i + (beats >> 2)), (on ? 1 : .08) * k * L.bright) } PX.needsUpdate = true;
   // ball and its spots
   const rot = t * (chill ? .25 : .45); U.ball.rotation.y = rot; U.ballM.color.setScalar(.45 + .55 * P * k); U.ball.visible = true; U.spots.visible = !!L.ball; U.pin.forEach(m => m.visible = !!L.ball);
   U.pin.forEach(m => m.material.opacity = .16 * k);
@@ -180,12 +203,12 @@ export function init(api) {
     get energy() { return energy }, set energy(v) { energy = Math.max(0, Math.min(1, v)) },
     get phase() { return phase }, get beat() { return pulse }, get bpm() { return bpm > 140 ? bpm / 2 : bpm },
     kick() { pulse = 1 },
-    hype() { fire() },
+    hype() { fire(); if (rig) rig.userData.flash = 1 },
   };
   A.EXT.tick.push(dt => {
     if (!rig) return; const want = on ? 1 : 0; if (k === want && !on) return;
     k += Math.sign(want - k) * Math.min(Math.abs(want - k), dt / (on ? 2.5 : 1.5));
-    if (k <= 0 && !on) { rig.visible = false; A.setClub && A.setClub(0); return }
+    if (k <= 0 && !on) { rig.visible = false; A.setClub && A.setClub(0); if (A.renderer) A.renderer.toneMappingExposure = A.QS ? A.QS.bright : 1.06; if (A.scene && A.scene.fog) { A.scene.fog.density = .032; A.scene.fog.color.setHex(0x0d0908) } return }
     frame(Math.min(dt, .05));
   });
 }

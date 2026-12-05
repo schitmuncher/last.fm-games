@@ -306,14 +306,17 @@ const danceMood = () => DJ && DJ.night ? DANCE.moodFor(DJ.night) : 'party';
    the middle of the floor turns into a mosh pit: moshers bounce off each other (and off you).
    --------------------------------------------------------------- */
 const PIT = [-1.2, -5.4, 1.45]; let pitMode = 'mosh', pitModeT = 0, pitWas = false, lastCam = null, camV = { x: 0, z: 0 }, handPrev = [null, null];
-function pitOn() { return !!(DJ && DJ.on && DANCE.moodFor(DJ.night) === 'hard' && (DJ.self ? DJ.energy > .5 && DJ.cur : true) && window.CLUB && window.CLUB.energy > .5) }
+function pitOn() { if (DJ && DJ.on && DJ.forcePit > performance.now()) return true; return !!(DJ && DJ.on && DANCE.moodFor(DJ.night) === 'hard' && (DJ.self ? DJ.energy > .5 && DJ.cur : true) && window.CLUB && window.CLUB.energy > .5) }
 function canStand(x0, z0, x1, z1) { if (A.walkable(x1, z1)) return true; return !A.walkable(x0, z0) && x1 > -5.75 && x1 < 10.6 && z1 > -8.85 && z1 < -.3 }
-function shove(c, vx, vz, by = 'you') {
-  if (!c || !c.g || c.state === 'leaving') return;
+function shove(c, vx, vz, by = 'you', src = null) {
+  if (!c || !c.g || c.state === 'leaving') return; if (by === 'you' || by === 'thrown') src = 'player'; maybeFight(c, by, src);
   if (!(c.pushed > 0) && !c.mosher) c.anchor = c.path.length ? null : c.g.position.clone();
-  c.vx = (c.vx || 0) + vx; c.vz = (c.vz || 0) + vz; const sp = Math.hypot(c.vx, c.vz); if (sp > 3.2) { c.vx *= 3.2 / sp; c.vz *= 3.2 / sp }
+  const mass = c.mass || (c.mass = Math.max(.75, Math.min(1.3, ((c.av ? c.av.h : c.look.h) || 1.7) / 1.7 + (Math.random() - .5) * .2))); vx /= mass; vz /= mass;
+  c.vx = (c.vx || 0) + vx; c.vz = (c.vz || 0) + vz; const sp = Math.hypot(c.vx, c.vz); if (sp > 3.6) { c.vx *= 3.6 / sp; c.vz *= 3.6 / sp }
+  if ((by === 'strike' || by === 'you') && sp > 3 && !c.air && c.av && Math.random() < .45) { c.air = true; c.vy = 1.2 + Math.random() * 1.4; c.homeSpot = c.homeSpot || c.g.position.clone() }
+  if (by === 'strike' || by === 'thrown' || (by === 'you' && sp > 2.4)) gore(c, vx, vz, sp);
   c.pushed = Math.max(c.pushed || 0, c.mosher ? .45 : .9 + Math.min(1, sp * .3));
-  if (!c.fallen && c.av && sp > (c.mosher ? 2.1 : 2.6) && Math.random() < (by === 'strike' || by === 'thrown' ? .55 : c.mosher ? .35 : .25)) knockDown(c);
+  if (!c.fallen && !c.air && c.av && sp > (c.mosher ? 2.1 : 2.6) && Math.random() < (by === 'strike' || by === 'thrown' ? .55 : c.mosher ? .35 : .25)) knockDown(c, vx, vz);
   if (by !== 'you') return;
   if (c.djNPC && DJ && DJ.on && !DJ.self && !c.ousted) return takeover();
   if (c.mosher && pitOn()) { if (Math.random() < .4) floatText(c, pick(['YEAH!', 'WOO!', 'COME ON!', '🤘']), '#ff7bd5'); return }
@@ -322,20 +325,73 @@ function shove(c, vx, vz, by = 'you') {
   snd('huff', { obj: c.g, vol: .35 });
 }
 /* flat on their back: down for a couple of seconds, then up again (pit etiquette: the people nearby stop and help) */
-function knockDown(c) {
-  c.fallen = 2.2 + Math.random() * 1.4; c.fallT = 0; c.pushed = c.fallen; snd('thud', { obj: c.g, vol: .5 }); floatText(c, pick(['💥', 'OOF!', 'WHOA!', 'DOWN!']), '#ffb347');
+/* about a third of people are feisty: shove, throw at or hit them and they square up, shove back, then go back to what they were doing */
+function hitFlash() { let el = document.getElementById('hitflash'); if (!el) { el = document.createElement('div'); el.id = 'hitflash'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 40%,rgba(200,0,0,.55) 100%);opacity:0;transition:opacity .35s'; document.body.appendChild(el) } el.style.transition = 'none'; el.style.opacity = '1'; requestAnimationFrame(() => { el.style.transition = 'opacity .5s'; el.style.opacity = '0' }) }
+function maybeFight(c, by, src) {
+  if (!src || c.grudge || c.djNPC || c.carried || (c.mosher && pitOn() && src !== 'player')) return;
+  if (c.feisty == null) c.feisty = Math.random() < (/Goth|Crate|Dad/.test(c.kind && c.kind.k || '') ? .5 : .3);
+  if (!c.feisty || (by === 'bump' && Math.random() < .5)) return;
+  setTimeout(() => { if (!people.includes(c) || c.state === 'leaving' || c.carried) return; c.grudge = { who: src, hits: 1 + (Math.random() < .4 ? 1 : 0), t: 8, cd: .4 + Math.random() * .5 };
+    talk(c, pick(['Right, that’s it!', 'You want some?!', 'Oh, it’s ON.', 'Come here, you!', 'Who do you think you are?!']), 2.2) }, 700 + Math.random() * 500);
+}
+function fightTick(c, dt) {
+  const g = c.grudge; g.t -= dt; g.cd -= dt; const tp = g.who === 'player' ? camP : (g.who && g.who.g && people.includes(g.who) && g.who.state !== 'leaving' ? g.who.g.position : null);
+  if (!tp || g.t <= 0 || g.hits <= 0 || c.fallen > 0 || c.carried) { c.grudge = null; if (c.fightHome && !c.clubber && c.state !== 'leaving') c.path = [c.fightHome.clone()]; c.fightHome = null; if (c.av) c.av.wrap.rotation.set(0, 0, 0); return false }
+  if (!c.fightHome) c.fightHome = c.g.position.clone();
+  const p = c.g.position, dx = tp.x - p.x, dz = tp.z - p.z, d = Math.hypot(dx, dz) || 1; c.g.rotation.y = Math.atan2(dx, dz);
+  if (d > .72 && !(g.stuck > 1.2 && d < 2.6)) { const sp = 1.8 * dt, nx = p.x + dx / d * sp, nz = p.z + dz / d * sp; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz; g.stuck = 0 } else if ((g.stuck = (g.stuck || 0) + dt) > 4) { g.t = 0; talk(c, pick(['Come out from behind there!', 'Hiding behind the counter, eh?', 'I’ll be back!']), 2) } c.walk = (c.walk || 0) + dt * 9; if (c.av) poseAvatar(c, Math.sin(c.walk) * 1.4); return true }
+  if (c.av) { DANCE.pose(c, 'punch', performance.now() / 180, 1, 0); if (d > .9) c.av.wrap.rotation.x = .35 }
+  if (g.cd <= 0) { g.cd = 1.1; g.hits--; const nx = dx / d, nz = dz / d;
+    if (g.who === 'player') { snd('smack', { at: camP, vol: .7 }); hitFlash(); if (A.xr()) { A.ctrls.forEach(st => A.buzz(st.h, 1, 120)); A.dolly.position.x += nx * .12; A.dolly.position.z += nz * .12 } else { A.dolly.position.x += nx * .4; A.dolly.position.z += nz * .4 }
+      talk(c, pick(['Have some of that!', 'Not so funny now, eh?', 'Push me again, I dare you!', 'And STAY back!']), 2); if (Math.random() < .5) A.toast(`${c.name} shoved you back!`) }
+    else { shove(g.who, nx * 3, nz * 3, 'strike', c); snd('smack', { obj: g.who.g, vol: .5 }); talk(c, pick(['Watch it, pal!', 'You started it!', 'Back off!']), 1.8);
+      people.filter(o => o !== c && o !== g.who && !o.grudge && !o.mosher && o.g.position.distanceTo(c.g.position) < 3.5).slice(0, 3).forEach((o, k) => { if (!o.say && Math.random() < .5) setTimeout(() => talk(o, pick(['FIGHT! FIGHT! FIGHT!', 'Ooooh!', 'Take it outside!', 'Get him!']), 1.6), k * 300) }) } }
+  return true;
+}
+function knockDown(c, hx = 0, hz = 0) {
+  if (hx || hz) c.g.rotation.y = Math.atan2(-hx, -hz); // face whoever hit them, so they go over backwards
+  c.injuries = (c.injuries || 0) + 1; injuryLook(c); if (GORE()) splat(c.g.position.x - Math.sin(c.g.rotation.y) * .7, c.g.position.z - Math.cos(c.g.rotation.y) * .7, .35 + Math.random() * .25);
+  c.fallen = 2.2 + Math.random() * 1.4; c.fallT = 0; dizzy(c); c.pushed = c.fallen; snd('thud', { obj: c.g, vol: .5 }); floatText(c, pick(['💥', 'OOF!', 'WHOA!', 'DOWN!']), '#ffb347');
   if (c.mosher && pitOn()) people.filter(o => o !== c && o.mosher && o.g.position.distanceTo(c.g.position) < 1.6).slice(0, 2).forEach(o => { o.helping = c; o.helpT = c.fallen; if (!o.say && Math.random() < .5) talk(o, pick(['You alright, mate?', 'Up you get!', 'Pit rules: pick ’em up!']), 2) });
   else if (!c.say) talk(c, pick(['Ow! My back!', 'Who did that?!', 'I’m alright… I’m alright…']), 2.2);
 }
+/* cartoon blood and bruises (Settings can turn them off): splats on the floor, dizzy stars, then plasters and a black eye */
+const GORE = () => !A.LS || A.LS.get('ss-gore', true);
+let SPLATS = [], splatTex = null, dropMesh = null, DROPS = [];
+function splatTexture() { return splatTex || (splatTex = A.canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#b3061a'; for (let i = 0; i < 9; i++) { x.beginPath(); x.arc(64 + (Math.random() - .5) * 50 * (i ? 1 : 0), 64 + (Math.random() - .5) * 50 * (i ? 1 : 0), i ? 4 + Math.random() * 9 : 26 + Math.random() * 8, 0, Math.PI * 2); x.fill() } x.fillStyle = 'rgba(255,90,90,.35)'; x.beginPath(); x.arc(56, 56, 10, 0, Math.PI * 2); x.fill() })) }
+function splat(x, z, size) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: splatTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.set(-Math.PI / 2, 0, Math.random() * 6.3); m.position.set(x, .004 + Math.random() * .002, z); A.scene.add(m); SPLATS.push({ m, t: 0 }); if (SPLATS.length > 45) { const o = SPLATS.shift(); A.scene.remove(o.m); o.m.material.dispose(); o.m.geometry.dispose() }
+}
+function gore(c, vx, vz, sp) { if (!GORE()) return; const h = ((c.av ? c.av.h : c.look.h) || 1.7) * .9, p = c.g.position;
+  if (!dropMesh) { dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.012, 6, 4), new THREE.MeshBasicMaterial({ color: 0xc0081c }), 80); dropMesh.frustumCulled = false; A.scene.add(dropMesh); for (let i = 0; i < 80; i++) DROPS.push({ p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), live: false }) }
+  const n = Math.min(14, Math.round(sp * 3)); let k = 0; for (const d of DROPS) { if (d.live) continue; d.live = true; d.p.set(p.x, h, p.z); d.v.set(vx * .35 + (Math.random() - .5) * 1.4, .6 + Math.random() * 1.6, vz * .35 + (Math.random() - .5) * 1.4); if (++k >= n) break }
+  c.hits = (c.hits || 0) + 1; if (c.hits === 3 || c.hits === 6) { c.injuries = (c.injuries || 0) + 1; injuryLook(c) } }
+function goreTick(dt) {
+  if (dropMesh) { const m4 = new THREE.Matrix4(); DROPS.forEach((d, i) => { if (d.live) { d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); if (d.p.y <= .005) { d.live = false; if (Math.random() < .35) splat(d.p.x, d.p.z, .06 + Math.random() * .08); d.p.y = -9 } } m4.makeTranslation(d.p.x, d.p.y, d.p.z); dropMesh.setMatrixAt(i, m4) }); dropMesh.instanceMatrix.needsUpdate = true }
+  for (let i = SPLATS.length - 1; i >= 0; i--) { const o = SPLATS[i]; o.t += dt; if (o.t > 50) { o.m.material.opacity = Math.max(0, 1 - (o.t - 50) / 8); if (o.t > 58) { A.scene.remove(o.m); o.m.material.dispose(); o.m.geometry.dispose(); SPLATS.splice(i, 1) } } }
+  people.forEach(c => { if (c.stars) { c.starsT -= dt; c.stars.rotation.y += dt * 5; if (c.starsT <= 0) { c.g.remove(c.stars); c.stars = null } } });
+}
+let starTex = null;
+function dizzy(c) { if (c.stars) { c.starsT = 3.5; return } starTex = starTex || A.canvasTex(64, 64, (x, w, h) => { x.fillStyle = '#ffd23f'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 30, a = i / 10 * Math.PI * 2 - Math.PI / 2; x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r) } x.fill() });
+  const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, depthTest: false })); sp.scale.setScalar(.11); const a = i / 4 * Math.PI * 2; sp.position.set(Math.cos(a) * .2, 0, Math.sin(a) * .2); g.add(sp) }
+  const hh = (c.av ? c.av.h : c.look.h) || 1.7; g.position.set(0, c.fallen ? .28 : hh + .12, c.fallen ? -hh * .88 : 0); c.g.add(g); c.stars = g; c.starsT = 3.5 }
+/* plasters and a shiner: stuck to the head after a few knocks */
+let plasterTex = null, eyeTex = null;
+function injuryLook(c) { if (!GORE() || !c.av || !c.av.rig.head) return; const hb = c.av.rig.head.b, ws = hb.getWorldScale(new THREE.Vector3()).x || 1, fw = c.av.f || -1;
+  plasterTex = plasterTex || A.canvasTex(96, 96, (x, w, h) => { x.translate(48, 48); [.7, -.7].forEach(r => { x.save(); x.rotate(r); x.fillStyle = '#e8c39a'; x.fillRect(-40, -11, 80, 22); x.fillStyle = '#d9a97a'; x.fillRect(-12, -9, 24, 18); x.fillStyle = 'rgba(120,70,40,.4)'; for (let i = -30; i < 34; i += 8) { x.fillRect(i, -8, 2, 2); x.fillRect(i, 6, 2, 2) } x.restore() }) });
+  eyeTex = eyeTex || A.canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(70,20,90,.95)'); g.addColorStop(.6, 'rgba(110,40,120,.6)'); g.addColorStop(1, 'rgba(110,40,120,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h) });
+  const add = (map, size, ox, oy) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: true })); sp.scale.setScalar(size / ws); const v = c.av.rig.head.b.worldToLocal(c.av.rig.head.b.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(ox, oy, .11 * fw * -1).applyQuaternion(c.g.quaternion))); sp.position.copy(v); hb.add(sp); return sp };
+  if (c.injuries === 1 && !c.shiner) c.shiner = add(eyeTex, .07, .035, .04); else if (c.injuries >= 2 && !c.plaster) c.plaster = add(plasterTex, .085, -.03, .09) }
 const STRIKERS = new Set(['windmill', 'spinKick', 'flyingKick', 'swatFlies', 'bikeFists', 'slamBarge']);
 function strike(c) { // a pit move landing on whoever's in front (including you)
   const p = c.g.position, fy = c.g.rotation.y + (c.av ? c.av.wrap.rotation.y : 0), fx = Math.sin(fy), fz = Math.cos(fy), kick = c._move === 'spinKick' || c._move === 'flyingKick';
   const reach = kick ? 1.0 : .8; let best = null, bd = reach;
   for (const o of people) { if (o === c || o.state === 'leaving' || o.fallen || o.djNPC) continue; const dx = o.g.position.x - p.x, dz = o.g.position.z - p.z, d = Math.hypot(dx, dz); if (d < bd && (kick || (dx * fx + dz * fz) / (d || 1) > .3)) { bd = d; best = o } }
-  if (best) { const dx = best.g.position.x - p.x, dz = best.g.position.z - p.z, d = Math.hypot(dx, dz) || 1, f = kick ? 3.2 : 2.3; shove(best, dx / d * f, dz / d * f, 'strike'); snd('smack', { obj: best.g, vol: .5 }); if (Math.random() < .5) floatText(best, pick(['POW!', 'THWACK!', 'OOF!', '💥']), '#ff5a63'); c.strikeCD = 1 + Math.random(); return }
+  if (best) { const dx = best.g.position.x - p.x, dz = best.g.position.z - p.z, d = Math.hypot(dx, dz) || 1, f = kick ? 3.2 : 2.3; shove(best, dx / d * f, dz / d * f, 'strike', c); snd('smack', { obj: best.g, vol: .5 }); if (Math.random() < .5) floatText(best, pick(['POW!', 'THWACK!', 'OOF!', '💥']), '#ff5a63'); c.strikeCD = 1 + Math.random(); return }
   const dx = camP.x - p.x, dz = camP.z - p.z, d = Math.hypot(dx, dz);
   if (d < reach && (kick || (dx * fx + dz * fz) / (d || 1) > .3)) { c.strikeCD = 1.6; snd('smack', { at: camP, vol: .7 });
-    if (A.xr()) A.ctrls.forEach(st => A.buzz(st.h, 1, 140)); else { A.dolly.position.x += dx / d * .22; A.dolly.position.z += dz / d * .22 }
+    if (A.xr()) A.ctrls.forEach(st => A.buzz(st.h, 1, 140)); else { A.dolly.position.x += dx / d * .22; A.dolly.position.z += dz / d * .22 } hitFlash();
     if (Math.random() < .35) A.toast(pick([`${c.name} caught you with a ${kick ? 'flying kick' : 'windmill'}!`, 'Ouch! Welcome to the pit.', 'You took one to the chest!'])) }
 }
 /* picking people up: grip someone in VR (from a distance too) and move them; let go mid-swing to throw them.
@@ -356,12 +412,25 @@ function dropPerson(c, throwV) {
   else if (c.state === 'wait' || c.state === 'upsell' || c.state === 'walkin') c.anchor = c.homeSpot; else c.anchor = null;
   if (v.length() > 2.5) talk(c, pick(['AAAAAAH!', 'Not again!', 'I can fly!', 'Worst. Shop. Ever!', 'Wheeeee!']), 1.8); A.ui();
 }
+/* pit calls: "Wall of death!", "Circle pit!", "Open the pit!" (from the console, the Work panel or the VR quick menu).
+   Works on any DJ night: it starts a pit for a while even if the music isn't heavy. */
+function callPit(mode) {
+  if (!DJ || !DJ.on) return A.toast('Pit calls are for DJ nights');
+  DJ.forcePit = performance.now() + (mode === 'wall' ? 45000 : 40000); pitModeT = 0;
+  if (!pitWas) { pitWas = true; people.forEach(c => { c.mosher = c.clubber && c.danceSpot && Math.random() < .85 }) }
+  const line = { wall: 'WALL OF DEATH! Split it down the middle!', circle: 'CIRCLE PIT! Run, run, RUN!', mosh: 'OPEN UP THE PIT!' }[mode];
+  pitMode = mode === 'mosh' ? 'mosh' : mode; pitModeT = mode === 'wall' ? 6 : mode === 'circle' ? 18 : 30;
+  A.SFX && A.SFX.shout && A.SFX.shout(HYPE_CLIP, { vol: 1, rate: mode === 'wall' ? .9 : 1 }); window.CLUB && window.CLUB.kick();
+  A.toast(`📣 “${line}”`); if (djFig && !djFig.ousted && !DJ.self) talk(djFig, line, 3);
+  crowd(5).forEach((c, k) => setTimeout(() => floatText(c, pick(['🤘', 'YEAAAH!', 'LET’S GO!', mode === 'wall' ? '⚔️' : '🌀']), '#ff7bd5'), 200 + k * 150));
+  if (DJ.self) DJ.energy = clamp01(DJ.energy + .05); drawConsole(); renderPanel();
+}
 function physics(c, dt, i) {
   const p = c.g.position;
   if (c.air) { c.vy -= 9.8 * dt; const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { c.vx *= -.4; c.vz *= -.4 } p.y += c.vy * dt; if (p.y > 2.6) { p.y = 2.6; c.vy = -Math.abs(c.vy) * .3 }
     if (c.av) c.av.wrap.rotation.x += dt * Math.hypot(c.vx, c.vz) * .9;
     if (p.y <= 0) { const imp = Math.abs(c.vy) + Math.hypot(c.vx, c.vz) * .5; p.y = 0; c.air = false; c.vy = 0; if (c.av) c.av.wrap.rotation.set(0, 0, 0); snd('thud', { obj: c.g, vol: Math.min(.8, .2 + imp * .1) });
-      if (imp > 3.2 && c.av) knockDown(c); else { c.pushed = Math.max(c.pushed || 0, .6); if (!c.anchor && !c.clubber) c.anchor = c.homeSpot || null } } return }
+      if (imp > 3.2 && c.av) knockDown(c, c.vx, c.vz); else if (imp > 2 && GORE()) splat(p.x, p.z, .2); else { c.pushed = Math.max(c.pushed || 0, .6); if (!c.anchor && !c.clubber) c.anchor = c.homeSpot || null } } return }
   if (c.vx || c.vz) {
     const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt;
     if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { c.vx *= -.35; c.vz *= -.35 }
@@ -384,7 +453,7 @@ function collide(dt) { // people bump each other; momentum passes on, so a shove
     for (let j = i + 1; j < people.length; j++) { const b = people[j]; if (b.state === 'leaving') continue; const pb = b.g.position, dx = pb.x - pa.x, dz = pb.z - pa.z, d = Math.hypot(dx, dz);
       if (d > .46 || d < 1e-4) continue; const vb = Math.hypot(b.vx || 0, b.vz || 0); if (va < .25 && vb < .25 && !(a.mosher && b.mosher)) continue;
       const nx = dx / d, nz = dz / d, push = (.46 - d) / 2; if (canStand(pa.x, pa.z, pa.x - nx * push, pa.z - nz * push)) { pa.x -= nx * push; pa.z -= nz * push } if (canStand(pb.x, pb.z, pb.x + nx * push, pb.z + nz * push)) { pb.x += nx * push; pb.z += nz * push }
-      const rel = ((a.vx || 0) - (b.vx || 0)) * nx + ((a.vz || 0) - (b.vz || 0)) * nz; if (rel > 0) { const imp = rel * .8; shove(b, nx * imp, nz * imp, 'bump'); a.vx -= nx * imp; a.vz -= nz * imp } } }
+      const rel = ((a.vx || 0) - (b.vx || 0)) * nx + ((a.vz || 0) - (b.vz || 0)) * nz; if (rel > 0) { const imp = rel * .8; shove(b, nx * imp, nz * imp, 'bump', a); a.vx -= nx * imp; a.vz -= nz * imp } } }
 }
 function playerPush(dt) {
   // your body: walking into someone moves them
@@ -526,7 +595,7 @@ function startShift(def0) {
   if (SH) return;
   if (C.shifts < def0.need) return A.toast(`Unlocks after ${def0.need} shifts`);
   const slot = def0.slot || nextSlot(def0), skipped = slot.day - C.cal.day; jumpTo(slot.day, slot.t);
-  const def = { ...def0, n: def0.self ? 0 : popN(def0) };
+  const def = { ...def0, n: def0.self ? 0 : popN(def0) }; const tillOpen = !def.dj;
   const plan = planShift(def), extras = [];
   for (let i = 0; i < def.browse; i++) extras.push(def.dj ? { kind: pick(KINDS), at: 2 + i * (def.len ? def.len * .6 / Math.max(1, def.browse) * (.5 + Math.random()) : 4 + Math.random() * 5), dance: true } : { kind: pick(KINDS), at: 8 + i * (20 + Math.random() * 25) });
   if (def.thief && Math.random() < def.thief) extras.push({ kind: KINDS.find(k => k.k === 'Goth') || KINDS[0], at: 25 + Math.random() * 60, thief: true });
@@ -534,14 +603,14 @@ function startShift(def0) {
   const goals = def.self ? [] : GOALS.filter(g => !g.needs || (g.needs === 'thief' ? extras.some(e => e.thief) : def.seller)).sort(() => Math.random() - .5).slice(0, 2).map(g => ({ ...g, n: 0, done: false }));
   const yr = def.throwback ? pickYear() : null, eras = def.era ? pickTwoYears() : null;
   C.orders.splice(0, 2).forEach(o => plan.splice(Math.min(plan.length, 1 + Math.floor(Math.random() * plan.length)), 0, { kind: KINDS.find(k => k.k === o.kind) || pick(KINDS), look: o.look, order: o })); save();
-  SH = { tStart: slot.t, door: 0, limit: def.len || (def.dj ? Math.max(240, plan.length * 30 + 60) : plan.length * 40 + 30), closing: false, warned60: false, wave: makeWave(plan.length + 4), arriving: null, year: yr && yr.y, yearPool: yr && yr.pool, era: eras, eraMap: eras ? new Map(eras.flatMap(e => e.pool.map(a => [a.key, e.y]))) : null, misT: 40, till: 0, def, rushAt: def.rush && Math.random() < def.rush ? def.n * 40 * (.3 + Math.random() * .3) : 1e9, cap: def.queue, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
+  SH = { serving: tillOpen, tStart: slot.t, door: 0, limit: def.len || (def.dj ? Math.max(240, plan.length * 30 + 60) : plan.length * 40 + 30), closing: false, warned60: false, wave: makeWave(plan.length + 4), arriving: null, year: yr && yr.y, yearPool: yr && yr.pool, era: eras, eraMap: eras ? new Map(eras.flatMap(e => e.pool.map(a => [a.key, e.y]))) : null, misT: 40, till: 0, def, rushAt: def.rush && Math.random() < def.rush ? def.n * 40 * (.3 + Math.random() * .3) : 1e9, cap: def.queue, t0: performance.now(), el: 0, spawned: 0, queue: [], extras, plan, log: [], tips: 0, comm: 0, streak: 0, next: 2, waited: 0, ended: false, goals, stolen: 0 };
   // preload: first three right away, the rest in the background
   [...plan.map(p => p.look.av), ...extras.map(e => e.look.av)].filter(Boolean).forEach((id, i) => setTimeout(() => fetchAvatar(id).catch(() => {}), i < 3 ? 0 : i * 700));
   if (def.rain) SH.rain = snd('rain', { at: new THREE.Vector3(0, 1.4, -.1), vol: .55, loop: true, ref: 3, roll: .6 });
   A.openPanel(null); if (def.self) A.teleport(-1.6, -8.55, Math.PI); else A.teleport(-4.6, -0.95, 0);
   jarReset(); SH.next = 3 + Math.random() * 6; if (def.dj) djStart(def);
   if (skipped > 0 && !def.dj) setTimeout(() => A.toast(`${skipped === 1 ? 'Next day' : skipped + ' days later'}: ${DAYL[weekday(C.cal.day)]} ${hhmm(C.cal.t)}. ${C.pop < 25 ? 'Quiet backstreet shop for now: serve people well and host DJ nights to bring the crowds in.' : ''}`), 2600);
-  A.toast(def.self ? `${def.name} with ${djName()}! You're behind the decks: tap a track in your crate, then MIX.` : def.dj ? `${def.name}! The DJ's on at 8pm. People pay £1.50 on the door, dance, and ask what's playing.` : SH.era ? `Era Wars: ${eras[0].y} vs ${eras[1].y}! Play one side's era and the other side moans.` : SH.year ? `Throwback Night: it's ${SH.year}! Everyone wants what you were playing back then.` : `Clocked in: ${def.name}. You're behind the counter; customers queue in front.`);
+  A.toast(def.self ? `${def.name} with ${djName()}! You're behind the decks: put a record on, then MIX.` : def.dj ? `${def.name}! The till’s shut so you can enjoy it: ring the bell on the counter to start serving.  The DJ's on at 8pm. People pay £1.50 on the door, dance, and ask what's playing.` : SH.era ? `Era Wars: ${eras[0].y} vs ${eras[1].y}! Play one side's era and the other side moans.` : SH.year ? `Throwback Night: it's ${SH.year}! Everyone wants what you were playing back then.` : `Clocked in: ${def.name}. You're behind the counter; customers queue in front.`);
   if (has('neon')) SH.plan.push(...planShift({ ...def, n: 1, celeb: 0, seller: 0 })); drawBoard(); A.ui(); hud();
 }
 function makeCustomer(look, kind, name, extra = {}) {
@@ -957,9 +1026,10 @@ function djTick(dt) {
       if ((!on && DJ.trackT > 4) || DJ.trackT > len) djPlayNext() }
     DJ.hypeT = (DJ.hypeT == null ? 25 + Math.random() * 35 : DJ.hypeT) - dt; if (DJ.hypeT <= 0 && djFig && !djFig.ousted && people.some(c => c.clubber)) { DJ.hypeT = 85 + Math.random() * 120; hypeFX(djFig) }
     if (window.CLUB) window.CLUB.energy = .6 + .35 * Math.min(1, people.filter(c => c.clubber).length / 10) }
-  if (booth) { const t = performance.now() / 1000, B = window.CLUB ? window.CLUB.beat : 0; const cols = window.CLUB && window.CLUB.cols; booth.userData.lights.forEach((l, i) => { l.position.x = -1.5 + i * 1.5 + Math.sin(t * 1.3 + i) * 1.2; l.intensity = 1.4 + B * 2.6; if (cols && cols[i]) l.color.setHex(cols[i]) }); [-.4, .4].forEach(dx => { const p = booth.userData['p' + dx]; if (p) p.rotation.y -= dt * 3.5 }) }
+  if (booth) { const t = performance.now() / 1000, B = window.CLUB ? window.CLUB.beat : 0; const cols = window.CLUB && window.CLUB.cols; booth.userData.lights.forEach((l, i) => { l.position.x = -1.5 + i * 1.5 + Math.sin(t * 1.3 + i) * 1.2; l.intensity = (1.4 + B * 2.6) * (1 + 2.2 * (window.CLUB ? window.CLUB.k : 0)); if (cols && cols[i]) l.color.setHex(cols[i]) }); [-.4, .4].forEach(dx => { const p = booth.userData['p' + dx]; if (p) p.rotation.y -= dt * 3.5 }) }
 }
 function djFinish(done) {
+  if (A.playing && boothP(A.playing.platter)) A.stop(); stopGigAudio();
   const d = DJ || { cost: 0 }; const heads = SH ? SH.plan.length + SH.extras.length : 0;
   let gain = Math.min(14, 3 + heads * .35 + (SH && SH.plan.length ? done / SH.plan.length * 4 : 0)), self = null;
   if (d.self) { const avg = d.eN ? d.eSum / d.eN : 0; gain = Math.max(0, Math.min(18, 1 + avg * 11 + heads * .3 + d.promo)); if (avg < .25) gain = Math.max(0, gain - 4);
@@ -1209,7 +1279,8 @@ function drawConsole() {
       T(tr.fit ? DJ.night.name : tr.g, 892, y + 27, 18, tr.fit ? '#5bd17a' : '#ff8a7a', 'right', 230, 600); conCells.push([24, y, 904, y + 37, () => gigLoad(tr)]) });
     btn(916, 290, 84, 118, '▲', '#9fd8c4', () => { DJ.page--; drawConsole() }, pages > 1); btn(916, 414, 84, 116, '▼', '#9fd8c4', () => { DJ.page++; drawConsole() }, pages > 1) }
   // requests, message and buttons
-  if (DJ.msg) T(DJ.msg.text, 24, 586, 22, DJ.msg.col, 'left', 600); else if (DJ.reqs.length) T(`Requests: ${DJ.reqs.map(r => `${r.artist} (${r.c.name})`).join(' · ')}`, 24, 586, 22, '#ffd23f', 'left', 600);
+  if (DJ.msg) T(DJ.msg.text, 24, 586, 20, DJ.msg.col, 'left', 392); else if (DJ.reqs.length) T(`Requests: ${DJ.reqs.map(r => `${r.artist} (${r.c.name})`).join(' · ')}`, 24, 586, 20, '#ffd23f', 'left', 392);
+  btn(424, 566, 100, 62, '⚔️ Wall', '#ff9a3d', () => callPit('wall')); btn(530, 566, 100, 62, '🌀 Circle', '#ffd23f', () => callPit('circle'));
   btn(640, 566, 170, 62, DJ.hypeCD > 0 ? `📣 ${Math.ceil(DJ.hypeCD)}s` : '📣 Hype', '#ff7bd5', gigHype, DJ.hypeCD <= 0);
   btn(824, 566, 176, 62, 'End night', '#ff9a9a', () => endShift(true));
   if (booth && booth.userData.console) booth.userData.console.userData.tex.needsUpdate = true;
@@ -1229,7 +1300,7 @@ function drawLightsDesk(x, T, btn, X0, Y0, W0) {
 }
 function lightsPanelHTML() {
   const CL = window.CLUB; if (!CL || !CL.L || !DJ || !DJ.on) return ''; const L = CL.L, P = CL.PRESETS;
-  return `<h3>💡 Lights for ${A.esc(DJ.night.name)}</h3><p class="hint">Saved for this genre. Strobe flashes quickly: leave it off if flashing lights bother you.</p><div class="row" style="flex-wrap:wrap">${Object.keys(P).map(id => `<button class="b${L.preset === id ? ' y' : ''}" data-w="lt:${id}">${A.esc(P[id].name)}</button>`).join('')}</div>
+  return `<h3>📣 Pit calls</h3><div class="row"><button class="b y" data-w="pit:wall">⚔️ Wall of death</button><button class="b" data-w="pit:circle">🌀 Circle pit</button><button class="b" data-w="pit:mosh">🤘 Open the pit</button></div>`+`<h3>💡 Lights for ${A.esc(DJ.night.name)}</h3><p class="hint">Saved for this genre. Strobe flashes quickly: leave it off if flashing lights bother you.</p><div class="row" style="flex-wrap:wrap">${Object.keys(P).map(id => `<button class="b${L.preset === id ? ' y' : ''}" data-w="lt:${id}">${A.esc(P[id].name)}</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap">${CL.PALNAMES.map(p => `<button class="b${L.palette === p ? ' y' : ''}" data-w="lp:${p}">${p}</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap">${[['ball', 'Mirror ball'], ['heads', 'Beams'], ['lasers', 'Lasers'], ['floor', 'LED floor'], ['strobe', 'Strobe ⚠']].map(([k, l]) => `<button class="b${L[k] ? ' y' : ''}" data-w="lf:${k}">${L[k] ? '●' : '○'} ${l}</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap">${[['speed', 'Speed', .2], ['bright', 'Brightness', .15], ['house', 'Darkness', .2]].map(([k, l, st]) => `<button class="b" data-w="lk:${k}:-${st}">${l} −</button><button class="b" data-w="lk:${k}:${st}">+ (${Math.round(L[k] * 100)}%)</button>`).join('')}</div>`;
@@ -1444,8 +1515,12 @@ function buildUpgradeProps() {
   if (has('neon') && !props.neon) { const t = A.canvasTex(1024, 256, (x, w2, h2) => { x.font = '120px "Permanent Marker",cursive'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ff3d7f'; x.shadowBlur = 40; x.fillStyle = '#ff3d7f'; for (let k = 0; k < 3; k++)x.fillText('OPEN · VINYL', w2 / 2, h2 / 2); x.shadowBlur = 8; x.fillStyle = '#ffe6f0'; x.fillText('OPEN · VINYL', w2 / 2, h2 / 2) });
     const n = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); n.position.set(0, 2.15, -.06); n.rotation.y = Math.PI; A.scene.add(n); props.neon = n }
 }
+/* the counter bell opens and closes the till: closed, nobody new queues and the queue's patience holds (handy on busy DJ nights) */
 function ringBell() { snd('ding', { obj: bellObj, vol: .8 }); if (bellObj) { bellObj.scale.y = .8; setTimeout(() => bellObj.scale.y = 1, 120) }
-  if (!SH) return A.toast('Clock in at the chalkboard first'); if (SH.spawned >= SH.plan.length) return A.toast('That’s everyone for this shift'); if (SH.queue.length >= SH.cap) return A.toast('The queue’s full: serve someone first'); SH.next = 0; A.toast('Next customer, please!') }
+  if (!SH) return A.toast('Clock in at the chalkboard first'); if (SH.def.self) return A.toast('You’re on the decks tonight: the till stays shut');
+  SH.serving = !SH.serving; if (SH.serving) { SH.next = 0; A.toast(SH.spawned >= SH.plan.length && !SH.queue.length ? 'Till’s open (but that’s everyone for this shift)' : 'Ding! Till’s open: next customer, please!') }
+  else A.toast('Ding ding! Till closed: nobody new will queue, and whoever’s waiting will hang on. Ring again to open.');
+  hud(); A.ui(); drawBoard() }
 function buy(h) {
   if (!h.held) return A.toast('Bring a record here to buy it for your bedroom (staff discount!)');
   const al = h.held.al, pr = priceOf(al);
@@ -1511,7 +1586,7 @@ function optionsFor(c) {
 }
 function drawBubble(c) {
   const x = c.bc.getContext('2d'), W = 640, H = 400; x.clearRect(0, 0, W, H); c.bRows = [];
-  if ((c.state === 'leaving' || c.state === 'browse') && !c.say) { c.bubble.visible = false; c.bt.needsUpdate = true; return } c.bubble.visible = true;
+  if ((c.state === 'leaving' || c.state === 'browse' || c.djNPC) && !c.say) { c.bubble.visible = false; c.bt.needsUpdate = true; return } c.bubble.visible = true;
   const queued = c.slot > 0 && !c.say && !c.browser, opts = c.say ? [] : optionsFor(c), bh = H - 70;
   c.bubble.scale.setScalar(queued ? .55 : c.slot === 0 ? 1.1 : 1);
   if (queued) { // compact pill until they reach the front
@@ -1542,6 +1617,7 @@ function hud() {
   if (SH.def.self && DJ) { hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · 👥 ${people.filter(c => c.clubber && c.state !== 'leaving').length} on the floor · energy ${Math.round(DJ.energy * 100)}%<br><span>${DJ.cur ? '▶ ' + A.esc(DJ.cur.title) : 'Nothing playing!'}</span>`; return }
   hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${SH.closing ? '#ff5a63' : leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
     (c ? `<br><span><b>${A.esc(c.name)}${c.era ? ' (' + c.era + ')' : ''}:</b> ${A.esc(c.state === 'upsell' ? 'Anything else you’d recommend?' : reqText(c))}</span>` : SH.next < 5 && SH.spawned < SH.plan.length && SH.queue.length < SH.cap ? '<br><span>👀 Someone’s heading for the door…</span>' : '<br><span>Waiting for customers…</span>');
+  if (SH && !SH.def.self) hudEl.innerHTML = hudEl.innerHTML.replace(/^(<b>[^<]*<\/b>)/, `$1 · ${SH.serving ? '🔔 till open' : '🔕 till closed (ring the bell)'}`);
 }
 function drawTicket() {
   if (!ticket) return; const c = front(), k = SH ? (c ? c.name + c.req.short + (c.req.shown || 0) + c.state + Math.round(c.p * 10) : 'wait') + clockOf() + Math.floor(leftOf()) + SH.goals.map(g => g.n).join() : '';
@@ -1611,7 +1687,7 @@ function tick(dt) {
     if (!SH.queue.length && SH.spawned < SH.plan.length) { SH.idleT = (SH.idleT || 0) + dt; if (SH.idleT > 7 && SH.next > 7) SH.next = 3 + Math.random() * 4 } else SH.idleT = 0; // no dead air with an empty shop
     // spawn the next planned customer once their avatar is ready (or we've waited 8s)
     if (SH.el > SH.rushAt) { SH.rushAt = 1e9; SH.cap = Math.min(5, SH.def.queue + 2); for (let k = 0; k < 3; k++) { const kind = pick(KINDS); SH.plan.splice(SH.spawned + k, 0, { kind, look: newLook(kind), rush: true }) } SH.next = 0; snd('cheer', { at: new THREE.Vector3(0, 1.5, -.5), vol: .6 }); A.toast('Coach party! Three quick customers, double tips. Go go go!') }
-    if (!SH.closing && SH.spawned < SH.plan.length && SH.queue.length < SH.cap && SH.next <= 0) { const p = SH.plan[SH.spawned];
+    if (SH.serving && !SH.closing && SH.spawned < SH.plan.length && SH.queue.length < SH.cap && SH.next <= 0) { const p = SH.plan[SH.spawned];
       if (avReady(p.look.av) || SH.waited > 8) { spawn(p); SH.next = p.rush ? 2 : nextGap(); SH.waited = 0; SH.arriving = null } else { SH.waited += dt; if (p.look.av) fetchAvatar(p.look.av).catch(() => { SH && (SH.waited = 99) }) } }
     SH.extras.forEach(e => { if (!e.done && SH.el > e.at && (avReady(e.look.av) || SH.el > e.at + 8)) { e.done = true; spawnExtra(e) } });
     if (SH.closing) people.forEach(c => { if (c.clubber && c.state === 'browse') { c.browseT = 0 } });
@@ -1628,7 +1704,7 @@ function tick(dt) {
         if (hs >= .75) { c.hooked = np.al; talk(c, pick(['Ooh, what’s this playing? That’s exactly what I’m after!', 'Wait, this record! Can I buy this one?', 'This is it! Is the one on the turntable for sale?']), 3.2); floatText(c, '♪ Hooked!', '#5bd17a'); drawBubble(c); A.ui() } }
       if (liked && !c.mood && (c.slot === 0 || has('spk1'))) { c.mood = true; floatText(c, '♪ loving this', '#9fd8c4'); talk(c, pick(['Ooh, I love this one!', 'Great choice of music, by the way.', 'Is this what’s playing? Brilliant.']), 2.6) }
       if (!liked) c.mood = false;
-      const drain = (c.slot === 0 ? 1 : has('coffee') ? .12 : .45) / c.patMax * (c.mood ? .5 : 1) * (hated ? 1.6 : 1); const before = c.p; c.p -= drain * dt;
+      const drain = (c.slot === 0 ? 1 : has('coffee') ? .12 : .45) / c.patMax * (c.mood ? .5 : 1) * (hated ? 1.6 : 1); const before = c.p; c.p -= (SH.serving ? 1 : .15) * drain * dt;
       if (Math.floor(before * 10) !== Math.floor(c.p * 10)) drawBubble(c);
       if (c.p <= .25 && before > .25) talk(c, pick(['Is anyone serving?', 'I haven’t got all day…', '*taps foot*', 'Hellooo?']), 2.2);
       if (c.p <= 0) { talk(c, 'I’m off. Rubbish service.', 2); SH.streak = 0; snd('huff', { obj: c.g, y: 1.4 }); finishCustomer(c, 0, 0); leave(c) } });
@@ -1650,7 +1726,7 @@ function tick(dt) {
   A.camera.getWorldPosition(camP);
   const pit = pitOn();
   if (pit) { pitModeT -= dt; if (pitModeT <= 0) { const E = window.CLUB ? window.CLUB.energy : .6, roll = Math.random();
-      if (pitMode === 'wall') { pitMode = 'charge'; pitModeT = 2.2; snd('cheer', { at: new THREE.Vector3(PIT[0], 1.4, PIT[1]), vol: .8 }); const m = people.find(c => c.mosher); if (m) talk(m, 'GOOOOO!', 1.5) }
+      if (pitMode === 'wall') { pitMode = 'charge'; pitModeT = 2.4; snd('cheer', { at: new THREE.Vector3(PIT[0], 1.4, PIT[1]), vol: .9 }); window.CLUB && window.CLUB.hype && window.CLUB.hype(); const m = people.find(c => c.mosher); if (m) talk(m, 'GOOOOO!', 1.5) }
       else if (pitMode === 'charge' || pitMode === 'circle') { pitMode = 'mosh'; pitModeT = 25 + Math.random() * 20 }
       else if (E > .7 && roll < .5) { pitMode = 'circle'; pitModeT = 14 + Math.random() * 8; A.toast('🌀 Circle pit!'); const m = people.find(c => c.mosher); if (m) talk(m, 'CIRCLE PIT! ☝️🌀', 2.5) }
       else if (E > .75 && roll < .75 && people.filter(c => c.mosher).length >= 6) { pitMode = 'wall'; pitModeT = 6; A.toast('⚔️ Wall of death! The pit splits in two…'); const m = people.find(c => c.mosher); if (m) talk(m, 'Open it up! WALL OF DEATH!', 3) }
@@ -1658,7 +1734,7 @@ function tick(dt) {
   else { pitMode = 'mosh'; pitModeT = 20 }
   if (pit !== pitWas) { pitWas = pit; people.forEach(c => { c.mosher = pit && c.clubber && c.danceSpot && Math.hypot(c.danceSpot[0] - PIT[0], c.danceSpot[1] - PIT[1]) < PIT[2] && Math.random() < .8 }); if (pit) { A.toast('🤘 The middle of the floor has turned into a mosh pit!'); snd('cheer', { at: new THREE.Vector3(PIT[0], 1.4, PIT[1]), vol: .6 }) } }
   else if (pit) people.forEach(c => { if (c.mosher === undefined && c.clubber && c.danceSpot) c.mosher = Math.hypot(c.danceSpot[0] - PIT[0], c.danceSpot[1] - PIT[1]) < PIT[2] && Math.random() < .8 });
-  playerPush(dt); collide(dt);
+  playerPush(dt); collide(dt); goreTick(dt);
   for (let i = people.length - 1; i >= 0; i--) { const c = people[i];
     if (c.sayT > 0) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; drawBubble(c) } }
     if (c.carried) { const wp = c.g.getWorldPosition(new THREE.Vector3()); c.cv.copy(wp).sub(c.cPrev).divideScalar(Math.max(dt, 1e-3)); c.cPrev.copy(wp); if (c.av) DANCE.pose(c, 'stagger', performance.now() / 120, 1, 0); if (c.carried === 'screen') { c.bubble.visible = false; c._bh = true } else c.bubble.lookAt(camP); continue }
@@ -1667,6 +1743,7 @@ function tick(dt) {
     if (c.pushed > 0) { c.pushed -= dt; stagger(c, dt);
       if (c.pushed <= 0) { if (c.av) c.av.wrap.rotation.set(0, 0, 0); if (c.anchor && !c.mosher && c.state !== 'leaving' && c.g.position.distanceTo(c.anchor) > .25) c.path = [c.anchor.clone()]; c.anchor = null }
       c.bubble.lookAt(camP); continue }
+    if (c.grudge && fightTick(c, dt)) { c.bubble.lookAt(camP); continue }
     const tgt = c.path[0];
     if (tgt) { const d = tgt.clone().sub(c.g.position); d.y = 0; const L = d.length(), sp = (c.thief && c.state === 'leaving' ? 1.4 : 1) * dt;
       if (L <= sp) { c.g.position.copy(tgt); c.path.shift() } else { d.multiplyScalar(sp / L); c.g.position.add(d); c.g.rotation.y = Math.atan2(d.x, d.z) }
@@ -1771,7 +1848,7 @@ export function init(api) {
       if (held && c.req.type !== 'sell') acts.unshift([c.state === 'upsell' ? `Recommend to ${c.name}` : `Give to ${c.name}`, 'y', () => give(A.screenHand, c)]);
       optionsFor(c).forEach(([t, f]) => acts.push([t, '', f]));
     }
-    if (SH && area !== 'home') { if (!c && SH.spawned < SH.plan.length) acts.unshift(['🔔 Next customer', 'y', ringBell]); acts.push(['Shop shuffle', '', () => A.shopShuffle()]) }
+    if (SH && area !== 'home') { if (!SH.def.self) acts.unshift([SH.serving ? '🔔 Close the till' : '🔔 Open the till', SH.serving ? '' : 'y', ringBell]); acts.push(['Shop shuffle', '', () => A.shopShuffle()]) }
     if (!SH) NPCS.filter(c => c.npcNear).forEach(c => { acts.push([`💬 ${c.name}: ${c.npc.spec === 'gem' ? 'hidden gem' : c.npc.spec === 'rec' ? 'recommend' : 'old flame'}`, '', () => npcSay(c, c.npc.spec)], [`💬 ${c.name}: deep cut`, '', () => npcSay(c, 'deep')]); if (c.npc.last) acts.push([`📍 Show me (${c.name})`, 'y', () => A.pointAt(c.npc.last, false)]) });
     if (held && DUSTY.has(held.al.key)) acts.unshift(['🧽 Wipe off the dust', 'y', () => cleanHeld(A.screenHand)]);
     if (held && area === 'shop' && held.kind === 'sleeve' && SH && !STAMPED.has(held.al.key)) acts.push(['🔖 Stamp it', '', () => stampHeld(A.screenHand)]);
@@ -1782,6 +1859,7 @@ export function init(api) {
   document.getElementById('wbody').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; const w = b.dataset.w;
     if (w.startsWith('u:')) return buyUpgrade(w.slice(2));
     if (w.startsWith('dj:')) { const n = nightList()[+w.slice(3)]; if (n && n.spotify) { A.openPanel(null); boardMode = 'playlists'; djLists = null; drawBoard(); return A.toast('Pick a playlist on the chalkboard') } A.openPanel(null); return hostNight(n) }
+    if (w.startsWith('pit:')) { A.openPanel(null); return callPit(w.slice(4)) }
     if (w === 'djnext') return cycleDJ(1); if (w === 'djprev') return cycleDJ(-1);
     if (w.startsWith('lt:') && window.CLUB) { window.CLUB.preset(w.slice(3)); drawConsole(); return renderPanel() }
     if (w.startsWith('lp:') && window.CLUB) { window.CLUB.palette(w.slice(3)); drawConsole(); return renderPanel() }
@@ -1815,5 +1893,5 @@ export function init(api) {
   A.EXT.deckPlace = (h, P) => boothPlace(h, P); A.EXT.freeDeck = P => boothP(P) && !!DJ && DJ.on;
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }

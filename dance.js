@@ -19,7 +19,9 @@ function poser(c) {
     spine(bow = 0, yaw = 0, lean = 0) { set('spine', bow * f, yaw, -lean * f) },
     hips(yaw = 0, lean = 0) { set('hips', 0, yaw, -lean * f) },
     head(nod = 0, yaw = 0, tilt = 0) { set('head', nod * f, yaw, -tilt * f) },
-    body(y = 0, x = 0, spin = 0, lean = 0) { const w = av.wrap; w.position.set(x, y, 0); w.rotation.set(0, spin, lean) },
+    body(y = 0, x = 0, spin = 0, lean = 0, z = 0) { const w = av.wrap; w.rotation.order = 'XYZ'; w.position.set(x, y, z); w.rotation.set(0, spin, lean) },
+    // whole-body moves (on your back, upside down…): rotate round a point up the body (frac of height) and set it at `lift` above the floor
+    pivot(x, y, z, frac, lift, dx = 0, dz = 0) { const w = av.wrap; w.rotation.order = 'YXZ'; w.rotation.set(x, y, z); const v = new THREE.Vector3(0, frac * (av.h || 1.7), 0).applyEuler(w.rotation); w.position.set(dx - v.x, lift - v.y, dz - v.z) },
   };
 }
 const M = (name, moods, fn) => { MOVES[name] = { moods, fn } };
@@ -69,6 +71,20 @@ M('flat', 'x', (P, b, a) => { P.arm('l', .2, 1.45, .3); P.arm('r', .2, 1.45, .3)
 const STRIKE = { windmill: [1, .2, .6], spinKick: [4, 2.7, 3.4], flyingKick: [4, 1.3, 1.8], swatFlies: [1, .1, .35], bikeFists: [.5, .1, .3], slamBarge: [2, .2, .5] };
 export function striking(c) { const st = STRIKE[c._move]; if (!st || c._mStart == null) return false; const ph = ((c._beat || 0) - c._mStart) % st[0]; return ph >= st[1] && ph < st[2] }
 export const isPitMove = n => !!STRIKE[n];
+// --- breaking: toprock, footwork, power moves and freezes ---
+const PI = Math.PI;
+M('toprock', 'breakin hiphop party', (P, b, a) => { const w = S(b), l = pos(w), r = pos(-w); P.leg('l', .3 * l, -.25 * l + .05, .4 * l); P.leg('r', .3 * r, -.25 * r + .05, .4 * r); P.arm('l', .6, .3 + .8 * r, .8); P.arm('r', .6, .3 + .8 * l, .8); P.spine(.1, .3 * w); P.body(.02 * ab(w)) });
+M('sixStep', 'breakin hiphop', (P, b, a, ph) => { const w = b / 2, k = step(ph, 6); P.leg('l', 1.4 - (k === 1 || k === 2 ? 1.1 : 0), (k === 1 ? .9 : .15), k === 1 || k === 2 ? .3 : 2.1); P.leg('r', 1.4 - (k === 4 || k === 5 ? 1.1 : 0), (k === 4 ? .9 : .15), k === 4 || k === 5 ? .3 : 2.1); P.arm('l', .5, .35, .2); P.arm('r', .5, .35, .2); P.spine(.6); P.body(-.62, 0, ph / 6 * TAU * .25) });
+M('backspin', 'breakin hiphop electro party', (P, b, a, ph) => { P.pivot(-PI / 2, ph * TAU * .55, 0, .5, .14); P.leg('l', 1.5, .1, 2.0); P.leg('r', 1.5, .1, 2.0); P.arm('l', 1.1, .1, 1.6); P.arm('r', 1.1, .1, 1.6); P.head(.4) });
+M('headspin', 'breakin hiphop electro party', (P, b, a, ph) => { P.pivot(PI, ph * TAU * .8, 0, .97, .03); P.leg('l', 0, .65 + .15 * S(b), .05); P.leg('r', 0, .65 - .15 * S(b), .05); P.arm('l', 2.9, .5, 1.5); P.arm('r', 2.9, .5, 1.5) });
+M('bboyMill', 'breakin hiphop electro', (P, b, a, ph) => { P.pivot(-PI / 2, ph * TAU * .45, S(b) * .9, .5, .16); P.leg('l', .3 + .5 * S(b), .9, .1); P.leg('r', .3 - .5 * S(b), .9, .1); P.arm('l', 1.2, .6, 1.2); P.arm('r', 1.2, .6, 1.2) });
+M('flare', 'breakin hiphop electro', (P, b, a, ph) => { P.pivot(-.85, ph * TAU * .5, 0, .5, .58); P.leg('l', .6 + .7 * S(b), 1.2 + .3 * C(b), .05); P.leg('r', .6 - .7 * S(b), 1.2 - .3 * C(b), .05); P.arm('l', .3, .15, 0); P.arm('r', .3, .15, 0); P.spine(-.2) });
+M('worm', 'breakin party', (P, b, a, ph) => { const w = S(b); P.pivot(PI / 2, 0, 0, .5, .12 + .1 * pos(w), 0, ((ph % 8) / 8) * .6); P.spine(-.4 * w * a); P.head(-.5 * pos(w)); P.leg('l', -.3 * pos(-w), 0, .8 * pos(-w)); P.leg('r', -.3 * pos(-w), 0, .8 * pos(-w)); P.arm('l', 1.2, .4, 1.3); P.arm('r', 1.2, .4, 1.3) });
+M('airFreeze', 'breakin hiphop electro', (P, b, a, ph) => { const k = step(ph, 8), hold = k < 6; P.pivot(hold ? 2.25 : 0, hold ? 0 : 0, hold ? .45 : 0, hold ? .78 : 0, hold ? .55 : 0); P.arm('r', 2.9, .2, .05); P.arm('l', 2.2, .8, 1.6); P.leg('l', 1.4, .3, 1.8); P.leg('r', .6, .4, .3); if (!hold) P.body(.05 * ab(S(b))) });
+M('kipUp', 'breakin hiphop party', (P, b, a, ph) => { const k = ph % 4, up = k < 2.5 ? 0 : Math.min(1, (k - 2.5) / .5); P.pivot(-PI / 2 * (1 - up), 0, 0, .5, .14 + .5 * S(up * PI) * (up < 1 ? 1 : 0) + .72 * up); P.leg('l', 1.6 * (1 - up), .1, 1.5 * (1 - up)); P.leg('r', 1.6 * (1 - up), .1, 1.5 * (1 - up)); P.arm('l', 2.6 * (1 - up), .4, 1.2 * (1 - up)); P.arm('r', 2.6 * (1 - up), .4, 1.2 * (1 - up)) });
+M('turtle', 'breakin hiphop', (P, b, a, ph) => { P.pivot(PI / 2 - .25, ph * TAU * .35, 0, .6, .46); P.arm('l', 1.7, .3, 1.6); P.arm('r', 1.7, .3, 1.6); P.leg('l', -.4, .2, 1.5); P.leg('r', -.4, .2, 1.5); P.head(-.6) });
+M('moonwalk', 'breakin party disco', (P, b, a, ph) => { const w = S(b), l = pos(w), r = pos(-w), slide = -((ph % 8) / 8) * .9; P.leg('l', -.1 * r, 0, .7 * l); P.leg('r', -.1 * l, 0, .7 * r); P.arm('l', .2 * w, .1, .5); P.arm('r', -.2 * w, .1, .5); P.head(.05, .4); P.body(.02 * ab(w), 0, 0, 0, slide) });
+M('punch', 'x', (P, b, a) => { const s = S(b), jab = pos(s); P.arm('r', 1.45, .05 + .1 * (1 - jab), 1.9 - 1.8 * jab); P.arm('l', 1.2, .25, 2.1); P.spine(.15, -.35 * jab); P.leg('l', .3, .15, .3); P.leg('r', -.2, .15, .1); P.head(.1) });
 // not picked for dancing: used directly
 M('stagger', 'x', (P, b, a) => { const w = S(b * 3); P.arm('l', .8 + .4 * w, 1.1, .4); P.arm('r', .8 - .4 * w, 1.1, .4); P.spine(-.15 * a, 0, .1 * w); P.head(-.25 * a, 0, .2 * w); P.leg('l', .25, .15, .3); P.leg('r', -.2, .15, .1) });
 M('djing', 'x', (P, b, a, ph) => { const s = S(b), k = step(ph, 16); P.arm('l', 1.7, .95, 2.45); P.head(.18 * ab(s), 0, .25); P.arm('r', k < 12 ? 1.05 : 2.6, k < 12 ? .15 : .3, k < 12 ? 1.25 + .15 * s : .2); P.spine(.2); P.leg('l', 0, .08, .25 * ab(s)); P.leg('r', 0, .08, .25 * ab(s)); P.body(-.02 * ab(s)) });
@@ -86,6 +102,6 @@ export function dance(c, b, mood, amt = 1) {
   if (!c._move || c._mood !== mood || beat - c._mStart >= c._mLen || beat < c._mStart) { c._mood = mood; c._move = choose(c, mood); c._mStart = Math.floor(beat); c._mLen = [8, 8, 16, 16, 32][Math.floor(Math.random() * 5)] }
   c._beat = beat; MOVES[c._move].fn(poser(c), b, amt, beat - c._mStart);
 }
-function rest(c) { const R = c.av.rig; for (const k in R) R[k].b.quaternion.copy(R[k].rest); c.av.wrap.position.set(0, 0, 0); c.av.wrap.rotation.set(0, 0, 0) }
+function rest(c) { const R = c.av.rig; for (const k in R) R[k].b.quaternion.copy(R[k].rest); c.av.wrap.position.set(0, 0, 0); c.av.wrap.rotation.order = 'XYZ'; c.av.wrap.rotation.set(0, 0, 0) }
 export function pose(c, name, b, amt = 1, ph = 0) { if (c.av && MOVES[name]) { rest(c); MOVES[name].fn(poser(c), b, amt, ph) } }
 export function forceMove(c, name) { if (MOVES[name]) { c._move = name; c._mStart = -1e9; c._mLen = 1e12 } }

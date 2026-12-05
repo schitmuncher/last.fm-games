@@ -172,6 +172,17 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Dark club lighting, pit calls, fights and cartoon gore (v36)
+- **Ending a DJ set stops the music.**
+- **Events are dark now.** When the club lights come on, the room lights fade right down and haze fills the room, so the lighting rig does the work. New fixtures: wall washes, two audience blinders that flash on drops, and an LED pixel bar on the front of the booth. New presets: **Metal** (deep red and white, blinders and strobe on the hits) and **Concert** (warm side washes, slow moving heads). The normal shop lighting comes back when the night ends.
+- **The bell opens and closes the till.** On DJ nights the till starts closed, so customers only come to the counter after you ring the bell. Ring it again to stop serving. The HUD shows whether the till is open.
+- **The DJ's speech bubble only shows while the DJ is talking.**
+- **Some people push back.** About 1 in 3 customers (half of the goths, crate diggers and dads) will come after you if you shove them. If you're behind the counter they lean over it to get you. If they shove you, the screen edge flashes red, or your controllers buzz in VR. NPCs fight each other too, and people standing nearby chant "FIGHT! FIGHT!".
+- **New breakdancing moves:** toprock, six-step, backspin, headspin, windmill, flare, worm, air freeze, kip-up, turtle and moonwalk.
+- **Pit calls.** You can call a pit on any DJ night from the console (⚔️ Wall / 🌀 Circle buttons), the Work panel or the VR quick menu: "Wall of death!", "Circle pit!" or "Open the pit!". The crowd splits and then charges, with the hype shout, fog and confetti.
+- **Heavier pit physics.** Bigger people are harder to move. Hard hits can lift people off their feet, and people knocked down fall backwards away from whoever hit them.
+- **Cartoon blood and bruises.** Hard hits throw blood drops that leave splats on the floor (the splats fade after about a minute). Anyone knocked down sees dizzy stars, and after a few knocks they get a black eye and then a plaster on their head. To turn this off, untick **Cartoon blood and bruises** in Settings.
+
 ### Every DJ track through the record player; pick people up (v35)
 - All DJ music now goes through the same record player as the listening room (so if a record plays in full there, it plays in full at the booth): records you put on the decks, the console's quick picks, and the resident DJ, who now puts real records on the decks: your own albums that fit the night (starting on your most-played song) plus the night's classics.
 - Pick people up: grip someone in VR (from up to 6 m away) and move them; let go mid-swing to throw them. On a phone, “Pick up” carries them in front of you, then “Put down” or “Throw”. Thrown people fly, land, and may end up flat on their back. Dancers dance where you put them; queueing customers walk back to the counter. Grabbing the resident DJ hands you the decks.
