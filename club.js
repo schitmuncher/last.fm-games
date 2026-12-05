@@ -79,12 +79,36 @@ function build() {
   const woofers = []; [-2.62, -.58].forEach(x => { const g = add(new THREE.Group()); g.position.set(x, 0, -7.3);
     const c = new THREE.Mesh(new THREE.BoxGeometry(.42, 1.15, .4), cab); c.position.y = .575; g.add(c);
     [.35, .82].forEach((y, k2) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(k2 ? .1 : .15, k2 ? .1 : .15, .03, 24), cone); w.rotation.x = Math.PI / 2; w.position.set(0, y, .2); g.add(w); woofers.push(w) }) });
-  rig.userData = { ball, ballM, pin, dirs, spots, heads, lasers, laserRoot, tiles: tiles2, woofers };
+  // fog cannons (on the speaker stacks) and confetti cannons, fired when someone hypes the crowd
+  const NF = 220, fog = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glow(softTex('rgba(255,255,255,.9)'), .5), NF)); fog.frustumCulled = false;
+  fog.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NF * 3), 3); const fp = []; for (let i = 0; i < NF; i++) fp.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), age: 9, life: 1, s: 0 });
+  const NC = 420, conf = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(.035, .022), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), NC)); conf.frustumCulled = false;
+  conf.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NC * 3), 3); const cp = []; for (let i = 0; i < NC; i++) cp.push({ p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), age: 99, col: 0 });
+  rig.userData = { ball, ballM, pin, dirs, spots, heads, lasers, laserRoot, tiles: tiles2, woofers, fog, fp, conf, cp, fx: 0 };
 }
 function col(i) { if (L.palette === 'rainbow') { const c = new THREE.Color().setHSL(((i * .17 + t * .08) % 1 + 1) % 1, 1, .55); return c.getHex() } const P = L.palette ? PALS[L.palette] || pal : pal; return P[((i % P.length) + P.length) % P.length] }
 function setRGB(attr, i, hex, s) { attr.array[i * 3] = ((hex >> 16) & 255) / 255 * s; attr.array[i * 3 + 1] = ((hex >> 8) & 255) / 255 * s; attr.array[i * 3 + 2] = (hex & 255) / 255 * s }
 
+function fire() { // fog jets + confetti burst
+  if (!rig) build(); const U = rig.userData, P = PALS[L.palette] || pal || PALS.party;
+  let fi = 0; [-2.62, -.58].forEach(x => { for (let k = 0; k < U.fp.length / 2; k++) { const f = U.fp[fi++]; f.p.set(x, 1.2, -7.25); f.v.set((Math.random() - .5) * .9 + (x < -1.6 ? .35 : -.35), 4.2 + Math.random() * 2.4, .9 + Math.random() * 1.4); f.age = -k * .006; f.life = 1.6 + Math.random() * 1.2; f.s = .25 } });
+  U.cp.forEach((c, i) => { const left = i % 2 === 0; c.p.set(left ? -2.62 : -.58, 1.25, -7.15); c.v.set((Math.random() - .5) * 2.2 + (left ? .7 : -.7), 5.5 + Math.random() * 3, 1.2 + Math.random() * 2.6); c.w.set(Math.random() * 12, Math.random() * 12, Math.random() * 12); c.age = -Math.random() * .25; c.col = P[i % P.length];
+    const t = new THREE.Color(c.col).offsetHSL(Math.random() * .1 - .05, 0, Math.random() * .2 - .05); setRGB(U.conf.instanceColor, i, t.getHex(), 1) });
+  U.conf.instanceColor.needsUpdate = true; U.fx = 1; pulse = 1;
+}
+function fxTick(dt) {
+  const U = rig.userData; if (!U.fx) return; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), cam = A.camera.getWorldQuaternion(new THREE.Quaternion()), P = PALS[L.palette] || pal || PALS.party; let alive = 0;
+  U.fp.forEach((f, i) => { f.age += dt; if (f.age < 0 || f.age > f.life) { sc.set(0, 0, 0); m4.compose(f.p, cam, sc); U.fog.setMatrixAt(i, m4); return } alive++;
+    f.v.y -= 2.2 * dt; f.v.multiplyScalar(Math.exp(-1.6 * dt)); f.p.addScaledVector(f.v, dt); if (f.p.y > 3.05) { f.p.y = 3.05; f.v.y = 0 } const k = f.age / f.life, s = .3 + k * 1.6;
+    sc.set(s, s, s); m4.compose(f.p, cam, sc); U.fog.setMatrixAt(i, m4); const c = new THREE.Color(P[i % P.length]).lerp(new THREE.Color(0xffffff), .55); setRGB(U.fog.instanceColor, i, c.getHex(), (1 - k) * .3) });
+  U.fog.instanceMatrix.needsUpdate = true; U.fog.instanceColor.needsUpdate = true;
+  U.cp.forEach((c, i) => { c.age += dt; if (c.age < 0) { sc.set(0, 0, 0); m4.compose(c.p, q, sc); U.conf.setMatrixAt(i, m4); alive++; return } if (c.age > 14) { sc.set(0, 0, 0); m4.compose(c.p, q, sc); U.conf.setMatrixAt(i, m4); return } alive++;
+    if (c.p.y > .006) { c.v.y -= 9.8 * dt; c.v.multiplyScalar(Math.exp(-(c.v.y < 0 ? 3.2 : .4) * dt)); if (c.v.y < -.9) c.v.y = -.9; c.p.addScaledVector(c.v, dt); c.p.x += Math.sin(c.age * 7 + i) * .25 * dt; c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; c.r.z += c.w.z * dt; if (c.p.y > 3.15) { c.p.y = 3.15; c.v.y = -.2 } if (c.p.y <= .006) { c.p.y = .004; c.r.set(-Math.PI / 2, 0, c.r.z) } }
+    q.setFromEuler(c.r); sc.set(1, 1, 1); m4.compose(c.p, q, sc); U.conf.setMatrixAt(i, m4) });
+  U.conf.instanceMatrix.needsUpdate = true; if (!alive) U.fx = 0;
+}
 function frame(dt) {
+  fxTick(dt);
   const sdt = dt * L.speed; t += sdt; const U = rig.userData, strobe = L.strobe && Math.floor(phase * 4) % 2 === 0, e = k * (.35 + .65 * energy) * L.bright * (L.strobe ? (strobe ? 1.6 : .05) : 1), chill = mood === 'chill' && !L.palette;
   // beat: measured bass if we have it, else the tempo clock (always ticking so the phase stays useful)
   const lv = A.SFX && A.SFX.level ? A.SFX.level() : -1, eff = bpm > 140 ? bpm / 2 : bpm;
@@ -156,6 +180,7 @@ export function init(api) {
     get energy() { return energy }, set energy(v) { energy = Math.max(0, Math.min(1, v)) },
     get phase() { return phase }, get beat() { return pulse }, get bpm() { return bpm > 140 ? bpm / 2 : bpm },
     kick() { pulse = 1 },
+    hype() { fire() },
   };
   A.EXT.tick.push(dt => {
     if (!rig) return; const want = on ? 1 : 0; if (k === want && !on) return;

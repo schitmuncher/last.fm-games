@@ -26,6 +26,9 @@ function makeAll() {
   BUF.huff = buf(.6, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * env(t, .08, 6) } lowpass(d, .08) });
   BUF.needle = buf(1.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.sin(TAU * 60 * t) * env(t, .005, 18) * .8 + (Math.random() < .002 ? (Math.random() * 2 - 1) : 0) + (Math.random() * 2 - 1) * .04 * Math.exp(-t * 2) } });
   BUF.sleeve = buf(.5, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, t / .45)) * .7 } lowpass(d, .15) });
+  BUF.whoosh = buf(.45, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, t / .45)) * .6 } lowpass(d, .25) });
+  BUF.thud = buf(.25, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.sin(TAU * (70 - t * 120) * t) + (Math.random() * 2 - 1) * .3) * env(t, .002, 22) } lowpass(d, .2) });
+  BUF.smack = buf(.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = ((Math.random() * 2 - 1) * .9 + Math.sin(TAU * 140 * t) * .5) * env(t, .001, 35) } lowpass(d, .45) });
   BUF.flip = buf(.18, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * env(t, .004, 30) } lowpass(d, .35) });
   BUF.step = buf(.12, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = ((Math.random() * 2 - 1) * .6 + Math.sin(TAU * 90 * t)) * env(t, .003, 45) } lowpass(d, .2) });
   BUF.blip = buf(.12, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = Math.sign(Math.sin(TAU * 660 * t)) * env(t, .003, 25) * .4 } });
@@ -90,3 +93,19 @@ export function init(three, camera, sc) {
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, unlock, { passive: true }));
 }
 export const ready = () => !!ctx;
+
+/* the hype shout ("OK LET'S GO!"): a recorded clip, loud, through a big hall reverb. Plays flat (it's the PA). */
+let SHOUT = null, IR = null;
+export async function shout(url, o = {}) {
+  if (!ctx || !S.sfx) return; unlock();
+  try {
+    if (!SHOUT) SHOUT = fetch(url).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
+    const buf = await SHOUT;
+    if (!IR) { const len = Math.floor(ctx.sampleRate * 2.6); IR = ctx.createBuffer(2, len, ctx.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = IR.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4) * (i < ctx.sampleRate * .012 ? i / (ctx.sampleRate * .012) : 1) } }
+    const out = listener ? listener.getInput() : ctx.destination, v = (o.vol == null ? 1 : o.vol) * (S.vol / .8);
+    const src = ctx.createBufferSource(), dry = ctx.createGain(), wet = ctx.createGain(), conv = ctx.createConvolver(), pre = ctx.createDelay(.2);
+    src.buffer = buf; src.playbackRate.value = o.rate || 1; conv.buffer = IR; pre.delayTime.value = .035; dry.gain.value = 1.1 * v; wet.gain.value = .85 * v;
+    src.connect(dry).connect(out); src.connect(pre).connect(conv).connect(wet).connect(out); src.start();
+    setTimeout(() => { try { src.disconnect(); conv.disconnect(); wet.disconnect(); dry.disconnect(); pre.disconnect() } catch (e) { } }, 6500);
+  } catch (e) { }
+}

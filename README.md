@@ -172,6 +172,16 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Real decks, Freestyle Night, pit chaos, throwing records, bargain bin (v34)
+- **The DJ decks are real turntables:** take any record off any shelf, take the vinyl out and put it on a deck (VR), or hold it and tap “Put on deck A/B” (phone). It plays through the same record player as the listening room, in full on DJ nights (Spotify/YouTube when set up, previews otherwise). With a record already playing, the next one is cued on the other deck: pick the exact track on the console, then MIX. Tap a deck on the console to choose any track off the live record too. Fixes nights stuck on 30-second previews (Spotify's player is now woken up at the moment you tap or let go, and one failed track no longer turns full songs off for the night).
+- **Freestyle Night:** play anything; well-loved records get the biggest cheer.
+- **Mosh pit:** pit moves from real hardcore dancing (windmills, spin kicks, flying kicks, picking up change, swatting flies, bike fists, shoulder barges, the hardcore two-step) that actually land on whoever's in front, you included. People get knocked flat on their back and their neighbours stop to help them up. Circle pits and walls of death break out when the energy's high.
+- **Throw records:** fling a record in VR (or tap Throw it): it spins through the air, can knock people over, then finds its way back to its shelf.
+- **Hype:** “OK LET'S GO!” through the PA, loud with reverb, plus fog cannons and a confetti burst. The resident DJ does it now and then too.
+- **Just hands:** no instruction panels or controller models in VR; messages still pop up briefly when needed.
+- **Bargain bin:** your least-played albums in a crate by the front window, £2.99 each.
+- **Pick your resident DJ** from every avatar in the shop (chalkboard DJ board, or the Work panel).
+
 ### Better genre racks (v33)
 - About 40 specific genres in 11 families (Shoegaze & Dream Pop, Britpop & Madchester, Post-Punk & New Wave, Indie Pop & Twee, Psych & Prog, House & Techno, Soul & Motown, Grime & UK Rap…).
 - Every tag is scored with whole-word matching and the most specific keyword winning ("indie pop" beats "pop"); tags that aren't genres ("seen live", "female vocalists", "british", decades) are ignored. The old loose matching put "female vocalists" under Jazz and "modern" under Mod.

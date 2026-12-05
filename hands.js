@@ -65,7 +65,7 @@ export function init(api) {
     st.c.addEventListener('connected', e => {
       const side = e.data.handedness; if (e.data.hand) return; if (hands[i] && hands[i].side === side) { hands[i].mount.visible = true; return }
       if (hands[i]) { st.grip.remove(hands[i].mount); hands[i] = null }
-      loader.load(side === 'left' ? 'left.glb' : 'right.glb', gltf => { if (want() !== side) return; const H = rig(gltf.scene, side); mount(H, st.grip); hands[i] = H; st.handModel = H; if (st.body) st.body.visible = false; bend(H, curls[i]) }, undefined, () => { });
+      loader.load(side === 'left' ? 'left.glb' : 'right.glb', gltf => { if (want() !== side) return; const H = rig(gltf.scene, side); mount(H, st.grip); hands[i] = H; st.handModel = H; if (st.body) st.body.visible = false; if (st.cm) st.cm.visible = false; if (st.reach) st.reach.visible = false; bend(H, curls[i]) }, undefined, () => { });
     });
     st.c.addEventListener('disconnected', () => { if (hands[i]) hands[i].mount.visible = false });
   });
