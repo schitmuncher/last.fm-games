@@ -338,8 +338,30 @@ function strike(c) { // a pit move landing on whoever's in front (including you)
     if (A.xr()) A.ctrls.forEach(st => A.buzz(st.h, 1, 140)); else { A.dolly.position.x += dx / d * .22; A.dolly.position.z += dz / d * .22 }
     if (Math.random() < .35) A.toast(pick([`${c.name} caught you with a ${kick ? 'flying kick' : 'windmill'}!`, 'Ouch! Welcome to the pit.', 'You took one to the chest!'])) }
 }
+/* picking people up: grip someone in VR (from a distance too) and move them; let go mid-swing to throw them.
+   On a phone, "Pick up" carries them in front of you, then put them down or throw them. */
+function grabPerson(c, by) {
+  if (!c || c.carried || c.state === 'leaving') return false;
+  if (c.djNPC && DJ && DJ.on && !DJ.self && !c.ousted) takeover();
+  c.carried = by; c.homeSpot = c.g.position.clone(); c.path = []; c.vx = c.vz = c.vy = 0; c.air = false; c.pushed = 0; c.fallen = 0; if (c.av) c.av.wrap.rotation.set(0, 0, 0);
+  if (by === 'screen') { A.camera.add(c.g); c.g.position.set(0, -1.15, -1.25); c.g.rotation.set(0, Math.PI, 0) } else by.c.attach(c.g);
+  c.cPrev = c.g.getWorldPosition(new THREE.Vector3()); c.cv = new THREE.Vector3();
+  talk(c, pick(['Whoa! Put me down!', 'AAAH!', 'Hey! I’m not a record!', 'Wheee!', 'Oi oi oi!']), 2.2); snd('huff', { obj: c.g, vol: .4 }); A.ui(); return true;
+}
+function dropPerson(c, throwV) {
+  if (!c || !c.carried) return; const by = c.carried; c.carried = null; if (by !== 'screen') by.grabbed = null;
+  A.scene.attach(c.g); const e = new THREE.Euler().setFromQuaternion(c.g.quaternion, 'YXZ'); c.g.rotation.set(0, e.y, 0);
+  const v = throwV || c.cv || new THREE.Vector3(); c.vx = v.x; c.vz = v.z; c.vy = v.y; c.air = c.g.position.y > .05 || v.length() > 1.2; if (c.g.position.y < 0) c.g.position.y = 0;
+  if (c.clubber && c.danceSpot) c.danceSpot = [c.g.position.x, c.g.position.z]; // happy to dance where you put them
+  else if (c.state === 'wait' || c.state === 'upsell' || c.state === 'walkin') c.anchor = c.homeSpot; else c.anchor = null;
+  if (v.length() > 2.5) talk(c, pick(['AAAAAAH!', 'Not again!', 'I can fly!', 'Worst. Shop. Ever!', 'Wheeeee!']), 1.8); A.ui();
+}
 function physics(c, dt, i) {
   const p = c.g.position;
+  if (c.air) { c.vy -= 9.8 * dt; const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { c.vx *= -.4; c.vz *= -.4 } p.y += c.vy * dt; if (p.y > 2.6) { p.y = 2.6; c.vy = -Math.abs(c.vy) * .3 }
+    if (c.av) c.av.wrap.rotation.x += dt * Math.hypot(c.vx, c.vz) * .9;
+    if (p.y <= 0) { const imp = Math.abs(c.vy) + Math.hypot(c.vx, c.vz) * .5; p.y = 0; c.air = false; c.vy = 0; if (c.av) c.av.wrap.rotation.set(0, 0, 0); snd('thud', { obj: c.g, vol: Math.min(.8, .2 + imp * .1) });
+      if (imp > 3.2 && c.av) knockDown(c); else { c.pushed = Math.max(c.pushed || 0, .6); if (!c.anchor && !c.clubber) c.anchor = c.homeSpot || null } } return }
   if (c.vx || c.vz) {
     const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt;
     if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { c.vx *= -.35; c.vz *= -.35 }
@@ -825,7 +847,7 @@ function boothPlace(h, P) {
   if (!DJ.self) { A.toast(`${djFig ? djFig.name : 'The DJ'} is on the decks. Push them off first!`); return true }
   const d = booth.userData.pl.indexOf(P), live = liveDeck(), H = h.held;
   if (live >= 0 && live !== d) {
-    if (DJ.cue[d]) A.returnHome(DJ.cue[d].obj, DJ.cue[d].home, DJ.cue[d].homeQ);
+    if (DJ.cue[d]) { if (DJ.cue[d].virtual) { if (DJ.cue[d].obj.parent) DJ.cue[d].obj.parent.remove(DJ.cue[d].obj) } else A.returnHome(DJ.cue[d].obj, DJ.cue[d].home, DJ.cue[d].homeQ) }
     h.held = null; const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), wp = P.localToWorld(new THREE.Vector3(0, .017, 0)), wq = P.getWorldQuaternion(new THREE.Quaternion()).multiply(flat);
     A.fly(H.obj, () => [P.localToWorld(new THREE.Vector3(0, .017, 0)), P.getWorldQuaternion(new THREE.Quaternion()).multiply(flat)], .5, () => P.attach(H.obj)); snd('needle', { obj: P, vol: .4 });
     const cue = DJ.cue[d] = { al: H.al, obj: H.obj, home: h.home || H.home, homeQ: h.homeQ || H.homeQ, song: H.song || null, tracks: null }; DJ.view = d; DJ.tab = 'crate'; DJ.vpage = 0;
@@ -835,7 +857,8 @@ function boothPlace(h, P) {
 }
 function boothMix() { // drop the cued record in
   const live = liveDeck(), d = [0, 1].find(k => k !== live && DJ.cue[k]); if (d == null) return false;
-  A.SP && A.SP.activate && A.SP.activate(); stopGigAudio(); const cue = DJ.cue[d]; DJ.cue[d] = null; DJ.mode = 'shop'; DJ.mixFlag = true; DJ.view = null; A.playDisc(booth.userData.pl[d], cue); drawConsole(); return true;
+  A.SP && A.SP.activate && A.SP.activate(); stopGigAudio(); const cue = DJ.cue[d]; DJ.cue[d] = null; DJ.mode = 'shop'; DJ.mixFlag = true; DJ.view = null;
+  if (cue.virtual) { if (cue.obj.parent) cue.obj.parent.remove(cue.obj); A.playVirtual(booth.userData.pl[d], cue.al, cue.song) } else A.playDisc(booth.userData.pl[d], cue); drawConsole(); return true;
 }
 function boothTick() { // follow what the shop's record player is doing on the booth decks
   const live = liveDeck(), P = A.playing;
@@ -852,7 +875,10 @@ async function djStart(def) {
   DJ.on = true; snd('cheer', { vol: .5 });
   if (n.spotify && DJ.playlist && A.SP) { try { await A.SP.playContext({ uri: DJ.playlist.uri, device: spDev() }); DJ.sp = true; talk(djFig, `Playing your playlist “${DJ.playlist.name}”, shuffled, full songs!`, 5) } catch (e) { A.toast(e.message); DJ.sp = false } return }
   if (n.ytpl) { try { await A.YT.playList(A.YT.listId(A.YT.playlistUrl()), null, true); A.YT.setVolume(A.QS ? A.QS.vol : .85); DJ.yt = true; talk(djFig, 'Playing your YouTube playlist, shuffled, music videos on the big screen!', 5) } catch (e) { A.toast(e.message) } return }
-  talk(djFig, `Evening, Nantwich! Tonight it's ${n.name}!`, 4); DJ.set = await buildSet(n, null, DJ.full ? 6 : 10); if (!DJ || !DJ.on) return;
+  talk(djFig, `Evening, Nantwich! Tonight it's ${n.name}!`, 4);
+  DJ.queue = await djRecords(n, 14); if (!DJ || !DJ.on) return; DJ.set = DJ.queue.map(q => ({ title: q.song || q.al.t, artist: q.al.a, al: q.al, fit: true }));
+  if (DJ.queue.length) { DJ.i = -1; djPlayNext(); return }
+  DJ.set = await buildSet(n, null, DJ.full ? 6 : 10); if (!DJ || !DJ.on) return;
   if (!DJ.set.length) { A.toast('The DJ couldn’t reach the music (no connection?). The crowd dances to the crackle anyway.'); return }
   if (DJ.full) { try { if (DJ.src === 'yt') await djYouTubeSet(); else await djSpotifySet(); return } catch (e) { A.toast(`${e.message} The DJ is mixing 30-second previews instead.`); DJ.full = false; DJ.sp = false; if (SH) SH.limit = Math.max(SH.el + 240, 240) } }
   djNext();
@@ -887,6 +913,19 @@ function askDJ() {
   const t = DJ.cur; talk(djFig, t ? pick([`This? “${t.title}” by ${t.artist}${t.al && t.al.t ? `, off ${t.al.t}` : ''}. Tune, eh?`, `It’s ${t.artist}, “${t.title}”. Proper banger.`, `“${t.title}”, ${t.artist}. You’re welcome.`]) : pick(['Just warming the decks up!', 'Hang on, finding the next one…']), 4.5);
   snd('blip', { obj: djFig.g, y: 1.8, vol: .4 });
 }
+/* the resident DJ's records: your own albums that fit the night (your most-played song off each), plus the night's classics */
+function guestAlbum(a, t) { const key = 'dj\u0001' + a + '\u0001' + t; let al = A.byKey.get(key); if (!al) { al = { i: -1, a, t, n: 0, mb: '', songs: [[t, 0]], key, single: true, guest: true }; A.byKey.set(key, al) } return al }
+const alFor = t => t.al || guestAlbum(t.artist, t.title);
+async function djRecords(n, count) {
+  const own = shuffle(DJ.own).slice(0, Math.round(count * (n.fav || n.free ? 1 : .6))).map(al => ({ al, song: al.single ? al.t : al.songs && al.songs.length ? pick(al.songs.slice(0, 3))[0] : null }));
+  const seeds = await Promise.all(shuffle(n.seeds || []).slice(0, Math.max(0, count - own.length)).map(async a => { const t = await itunesTrack(a, a); return t ? { al: guestAlbum(a, t.title), song: t.title } : null }));
+  return shuffle([...own, ...seeds.filter(Boolean)]);
+}
+function djPlayNext() {
+  if (!DJ || !DJ.on || DJ.self || !booth || !booth.userData.pl || !DJ.queue || !DJ.queue.length) return;
+  DJ.i = (DJ.i + 1) % DJ.queue.length; const it = DJ.queue[DJ.i], P = booth.userData.pl[DJ.i % 2];
+  A.playVirtual(P, it.al, it.song); DJ.cur = { title: it.song || it.al.t, artist: it.al.a, al: it.al }; DJ.trackT = 0; DJ.songLen = 150 + Math.random() * 70; djAnnounce();
+}
 function djAnnounce() {
   const t = DJ && DJ.cur; if (!t) return; window.CLUB && window.CLUB.kick();
   if (djFig && !djFig.ousted && Math.random() < .5) { djFig.req.text = pick(DJHYPE); drawBubble(djFig) }
@@ -914,6 +953,8 @@ function djTick(dt) {
   if (DJ.sp) djPoll(dt); if (DJ.yt) ytPoll(dt);
   if (DJ.self) { if (booth && booth.userData.pl) boothTick(); gigTick(dt) }
   else { if (djAudio && djAudio.duration && !djAudio._xf && djAudio.currentTime > djAudio.duration - 2.5) { djAudio._xf = true; djNext() }
+    if (DJ.queue && DJ.queue.length) { DJ.trackT = (DJ.trackT || 0) + dt; const P = A.playing, on = P && boothP(P.platter), full = on && (P.sp || P.yt), len = full ? DJ.songLen : 29.5;
+      if ((!on && DJ.trackT > 4) || DJ.trackT > len) djPlayNext() }
     DJ.hypeT = (DJ.hypeT == null ? 25 + Math.random() * 35 : DJ.hypeT) - dt; if (DJ.hypeT <= 0 && djFig && !djFig.ousted && people.some(c => c.clubber)) { DJ.hypeT = 85 + Math.random() * 120; hypeFX(djFig) }
     if (window.CLUB) window.CLUB.energy = .6 + .35 * Math.min(1, people.filter(c => c.clubber).length / 10) }
   if (booth) { const t = performance.now() / 1000, B = window.CLUB ? window.CLUB.beat : 0; const cols = window.CLUB && window.CLUB.cols; booth.userData.lights.forEach((l, i) => { l.position.x = -1.5 + i * 1.5 + Math.sin(t * 1.3 + i) * 1.2; l.intensity = 1.4 + B * 2.6; if (cols && cols[i]) l.color.setHex(cols[i]) }); [-.4, .4].forEach(dx => { const p = booth.userData['p' + dx]; if (p) p.rotation.y -= dt * 3.5 }) }
@@ -926,7 +967,7 @@ function djFinish(done) {
   popAdd(gain); C.buzz = C.cal.day + 3; C.nights++; (C.nightLog = C.nightLog || []).push({ day: C.cal.day, name: d.night ? d.night.name : 'DJ night' }); if (C.nightLog.length > 60) C.nightLog.shift(); save();
   if (djAudio) { djAudio.pause(); djAudio = null } if (d.sp && A.SP) A.SP.pause(); if (d.yt && A.YT) A.YT.pause(); window.CLUB && window.CLUB.off();
   if (booth) { booth.visible = false; const k = A.EXT.block.indexOf(booth.userData.block); if (k >= 0) A.EXT.block.splice(k, 1); booth.userData.block = null; if (booth.userData.console) { const m = booth.userData.console.userData.screen; const pi = A.pickables.indexOf(m); if (pi >= 0) A.pickables.splice(pi, 1); booth.remove(booth.userData.console) } booth = null }
-  deckDisc(0, null); deckDisc(1, null); if (d.cue) d.cue.forEach(c => c && A.returnHome(c.obj, c.home, c.homeQ)); if (liveDeck() >= 0) A.stop(); if (booth && booth.userData.pl) booth.userData.pl.forEach(P => { const k = A.EXT.decks.indexOf(P); if (k >= 0) A.EXT.decks.splice(k, 1) }); if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain, self, name: d.night && d.night.name }; DJ = null; drawCal(); drawGigPosters(); return out;
+  deckDisc(0, null); deckDisc(1, null); if (d.cue) d.cue.forEach(c => { if (!c) return; if (c.virtual) { if (c.obj.parent) c.obj.parent.remove(c.obj) } else A.returnHome(c.obj, c.home, c.homeQ) }); if (liveDeck() >= 0) A.stop(); if (booth && booth.userData.pl) booth.userData.pl.forEach(P => { const k = A.EXT.decks.indexOf(P); if (k >= 0) A.EXT.decks.splice(k, 1) }); if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain, self, name: d.night && d.night.name }; DJ = null; drawCal(); drawGigPosters(); return out;
 }
 
 /* ---------------------------------------------------------------
@@ -940,8 +981,8 @@ function djFinish(done) {
 /* push the NPC DJ off the decks and they're yours: the music keeps going, the set becomes your crate */
 function takeover() {
   if (!DJ || DJ.self || !DJ.on) return; const n = DJ.night, f = djFig;
-  Object.assign(DJ, { self: true, cue: [null, null], mode: 'gig', taken: true, energy: .62, eSum: 0, eN: 0, lvl: 2, played: DJ.cur ? [{ title: DJ.cur.title, artist: DJ.cur.artist, fit: true, d: 0 }] : [], reqs: [], hypeCD: 0, page: 0, tips: 0, mixes: 0, reqT: 22, tipT: 20, promo: 0, recs: [null, null], view: null, tab: 'crate',
-    decks: [DJ.cur || null, null], live: DJ.cur ? 0 : -1, crate: (DJ.set || []).map(t => ({ ...t, fit: true, g: n.name })), goAt: performance.now(), loading: false, msg: { text: 'They’re your decks now! Drop a record on a deck (or tap one in the crate), pick a track, then MIX.', col: '#ff7bd5', t: 7 } });
+  Object.assign(DJ, { self: true, cue: [null, null], taken: true, energy: .62, eSum: 0, eN: 0, lvl: 2, played: DJ.cur ? [{ title: DJ.cur.title, artist: DJ.cur.artist, fit: true, d: 0 }] : [], reqs: [], hypeCD: 0, page: 0, tips: 0, mixes: 0, reqT: 22, tipT: 20, promo: 0, recs: [null, null], view: null, tab: 'crate',
+    decks: [DJ.cur || null, null], live: DJ.cur ? 0 : -1, crate: (DJ.set || []).map(t => ({ ...t, fit: true, g: n.name })), lastKey: null, mode: liveDeck() >= 0 ? 'shop' : 'gig', goAt: performance.now(), loading: false, msg: { text: 'They’re your decks now! Drop a record on a deck (or tap one in the crate), pick a track, then MIX.', col: '#ff7bd5', t: 7 } });
   if (djAudio) djAudio._xf = false; addWildcards();
   if (SH) { SH.def.self = true; SH.spawned = SH.plan.length; people.filter(c => !c.clubber && !c.npc && !c.djNPC && (c.state === 'wait' || c.state === 'walkin' || c.state === 'upsell')).forEach(c => { talk(c, pick(['Guess the till’s shut, then!', 'Fine, I’ll come back tomorrow.']), 2.5); c.state = 'leaving'; c.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])] }) }
   if (f) { f.ousted = true; f.req.text = 'Ex-DJ'; drawBubble(f); talk(f, pick(['OI! Fine, they’re your decks then!', 'Whoa! Alright, alright, show us what you’ve got!', 'Rude! Go on then, hotshot.']), 4); f.path = [new THREE.Vector3(-3.3, 0, -7.6)]; f.state = 'npc'; f.npc = { ...f.npc, vibe: 2 } }
@@ -1019,7 +1060,13 @@ async function gigStart() {
 }
 const gigReq = t => DJ.reqs.find(r => sameArtist(r.artist, t.artist));
 function gigLoad(t) {
-  if (!DJ || !DJ.self || !t) return; A.SP && A.SP.activate && A.SP.activate(); const d = DJ.live === 0 ? 1 : 0;
+  if (!DJ || !DJ.self || !t) return; A.SP && A.SP.activate && A.SP.activate();
+  if (booth && booth.userData.pl) { const al = alFor(t), live = liveDeck(), d = live === 0 ? 1 : 0, P = booth.userData.pl[live < 0 ? 0 : d];
+    if (live < 0) { stopGigAudio(); DJ.mode = 'shop'; DJ.mixFlag = false; A.playVirtual(P, al, t.title); return drawConsole() }
+    if (DJ.cue[d]) { if (DJ.cue[d].virtual) { if (DJ.cue[d].obj.parent) DJ.cue[d].obj.parent.remove(DJ.cue[d].obj) } else A.returnHome(DJ.cue[d].obj, DJ.cue[d].home, DJ.cue[d].homeQ) }
+    const obj = A.vinylFor(al); P.add(obj); obj.position.set(0, .012, 0); DJ.cue[d] = { al, song: t.title, virtual: true, obj, tracks: null };
+    A.albumOrder(al).then(tr => { if (DJ && DJ.cue[d] && DJ.cue[d].al === al) { DJ.cue[d].tracks = tr.length ? tr.map(x => x.trackName) : [t.title]; drawConsole() } });
+    snd('needle', { obj: P, vol: .4 }); DJ.msg = { text: `Cued “${t.title}” on deck ${'AB'[d]}: hit MIX when you’re ready`, col: '#9fd8c4', t: 4 }; return drawConsole() } const d = DJ.live === 0 ? 1 : 0;
   if (DJ.live >= 0 && DJ.decks[DJ.live] === t) return A.toast('That one’s already playing');
   DJ.decks[d] = t; snd('needle', { vol: .45, at: new THREE.Vector3(-1.6, 1, -7.3) });
   if (DJ.live < 0 || !DJ.cur) return gigGo(d, false);
@@ -1146,7 +1193,7 @@ function drawConsole() {
       T(`${DJ.vpage * per + i + 1}. ${name}`, 36, y + 27, 22, chosen ? '#5bd17a' : '#f2efe6', 'left', 700); T(cue ? (chosen ? 'cued ✓' : 'cue ›') : (chosen ? 'playing' : 'play now ›'), 892, y + 27, 20, '#5bd17a', 'right');
       conCells.push([24, y, 904, y + 37, () => { if (cue) { cue.song = name; DJ.msg = { text: `Cued “${name}”: hit MIX`, col: '#9fd8c4', t: 4 } } else { A.SP && A.SP.activate && A.SP.activate(); A.playSong(name) } drawConsole() }]) });
     btn(916, 290, 84, 118, '▲', '#9fd8c4', () => { DJ.vpage--; drawConsole() }, pages > 1); btn(916, 414, 84, 116, '▼', '#9fd8c4', () => { DJ.vpage++; drawConsole() }, pages > 1);
-    if (cue) btn(24, 532, 200, 30, '⏏ Eject', '#ff9a9a', () => { A.returnHome(cue.obj, cue.home, cue.homeQ); DJ.cue[d] = null; DJ.view = null; drawConsole() }) }
+    if (cue) btn(24, 532, 200, 30, '⏏ Eject', '#ff9a9a', () => { if (cue.virtual) { if (cue.obj.parent) cue.obj.parent.remove(cue.obj) } else A.returnHome(cue.obj, cue.home, cue.homeQ); DJ.cue[d] = null; DJ.view = null; drawConsole() }) }
   else if (DJ.view != null && DJ.recs && DJ.recs[DJ.view]) { const d = DJ.view, rec = DJ.recs[d], list = rec.tracks || [], per = 6, pages = Math.max(1, Math.ceil(list.length / per)); DJ.vpage = ((DJ.vpage || 0) % pages + pages) % pages;
     T(`💿 ${'AB'[d]}: “${rec.al.t}” ${recFits(rec.al) ? '✓' : '✗'}`, 444, 270, 18, recFits(rec.al) ? '#5bd17a' : '#ffb3a8', 'left', 306, 800);
     if (!rec.tracks) T('Reading the track list…', 36, 330, 24, '#9fd8c4');
@@ -1614,6 +1661,8 @@ function tick(dt) {
   playerPush(dt); collide(dt);
   for (let i = people.length - 1; i >= 0; i--) { const c = people[i];
     if (c.sayT > 0) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; drawBubble(c) } }
+    if (c.carried) { const wp = c.g.getWorldPosition(new THREE.Vector3()); c.cv.copy(wp).sub(c.cPrev).divideScalar(Math.max(dt, 1e-3)); c.cPrev.copy(wp); if (c.av) DANCE.pose(c, 'stagger', performance.now() / 120, 1, 0); if (c.carried === 'screen') { c.bubble.visible = false; c._bh = true } else c.bubble.lookAt(camP); continue }
+    if (c._bh) { c._bh = false; drawBubble(c) }
     physics(c, dt, i);
     if (c.pushed > 0) { c.pushed -= dt; stagger(c, dt);
       if (c.pushed <= 0) { if (c.av) c.av.wrap.rotation.set(0, 0, 0); if (c.anchor && !c.mosher && c.state !== 'leaving' && c.g.position.distanceTo(c.anchor) > .25) c.path = [c.anchor.clone()]; c.anchor = null }
@@ -1749,7 +1798,9 @@ export function init(api) {
     if (H && DJ && DJ.on && booth && Math.hypot(me.x + 1.6, me.z + 7.4) < 3.2) { if (DJ.self) { [0, 1].forEach(d => { if (!(d === DJ.live && DJ.cur)) acts.unshift([`💿 Put on deck ${'AB'[d]}`, 'y', () => deckRecord(H.al, d)]) }) } }
     if (djFig && DJ && DJ.on && !DJ.self && djFig.g.position.distanceTo(me) < 3.5) { acts.push(['🎧 Ask the DJ what’s playing', '', askDJ]); if (djFig.g.position.distanceTo(me) < 2.6) acts.push(['🤚 Push the DJ off the decks', '', () => { const d = djFig.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(djFig, d.x * 2.2, d.z * 2.2) }]) }
     let best = null, bd = 1.5; for (const c of people) { if (c === djFig || c.state === 'leaving') continue; const d = c.g.position.clone().sub(me); d.y = 0; const L = d.length(); if (L < bd && d.normalize().dot(fwd) > .55) { bd = L; best = c } }
-    if (best) acts.push([`🤚 Push ${best.name}`, '', () => { const d = best.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(best, d.x * 2.4, d.z * 2.4) }]);
+    const held = people.find(c => c.carried === 'screen');
+    if (held) { acts.unshift([`⬇️ Put ${held.name} down`, '', () => dropPerson(held, new THREE.Vector3(0, -1, 0))]); acts.unshift([`🤾 Throw ${held.name}`, 'y', () => dropPerson(held, fwd.clone().multiplyScalar(6).add(new THREE.Vector3(0, 3.5, 0)))]) }
+    else if (best) { acts.push([`🤚 Push ${best.name}`, '', () => { const d = best.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(best, d.x * 2.4, d.z * 2.4) }]); acts.push([`✋ Pick up ${best.name}`, '', () => grabPerson(best, 'screen')]) }
   });
   A.EXT.projectile = (pos, v, hit) => { const sp = Math.hypot(v.x, v.y, v.z); if (sp < 2) return false;
     for (const c of people) { if (hit.has(c) || c.state === 'leaving') continue; const p = c.g.position, h = (c.av ? c.av.h : c.look.h) || 1.7; if (Math.hypot(pos.x - p.x, pos.z - p.z) > .32 || pos.y < .15 || pos.y > h + .12) continue;
@@ -1759,8 +1810,10 @@ export function init(api) {
       return true } return false };
   A.EXT.release.push(h => { if (!booth || !DJ || !DJ.on || !h.held || h.id === 'screen') return false; const hp = h.anchor.getWorldPosition(new THREE.Vector3());
     if (h.held.kind !== 'sleeve' || !booth.userData.pl) return false; for (const P of booth.userData.pl) { if (hp.distanceTo(P.getWorldPosition(new THREE.Vector3())) < .3) { if (!DJ.self) { A.toast(`${djFig ? djFig.name : 'The DJ'} is on the decks. Push them off first!`); return false } A.playOnDeck(h, P); A.buzz(h, .5, 50); return true } } return false });
+  A.EXT.grab = (st, hit) => { const c = hit.object.userData.cust; if (!c || hit.distance > 6) return false; if (grabPerson(c, st)) { st.grabbed = c; A.buzz(st.h, .5, 60); return true } return false };
+  A.EXT.ungrab = st => { const c = st.grabbed; st.grabbed = null; if (c) dropPerson(c, c.cv ? c.cv.clone().multiplyScalar(1.1) : null) };
   A.EXT.deckPlace = (h, P) => boothPlace(h, P); A.EXT.freeDeck = P => boothP(P) && !!DJ && DJ.on;
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }

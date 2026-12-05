@@ -1106,6 +1106,11 @@ tasks.push(dt=>{for(let i=PROJ.length-1;i>=0;i--){const P=PROJ[i],o=P.obj;P.t+=d
     if(o.position.y<.02){o.position.y=.02;if(Math.abs(P.v.y)>2){P.v.y*=-.3;P.v.x*=.6;P.v.z*=.6;SFX.play('thud',{obj:o,vol:.3})}else{P.landed=P.t;o.rotation.set(-Math.PI/2,0,Math.random()*6)}}
     if(P.t>4)P.landed=P.t}
   else if(P.t-P.landed>2.2){PROJ.splice(i,1);returnHome(o,P.home,P.homeQ)}}return false});
+/* the DJ's records (and quick picks): a vinyl appears on the deck and plays through the same player as the listening room */
+function vinylFor(al){const g=new THREE.Group(),v=new THREE.Mesh(new THREE.CylinderGeometry(.135,.135,.004,40),new THREE.MeshStandardMaterial({color:0x0a0a0a,roughness:.35,metalness:.2}));
+  const lab=new THREE.Mesh(new THREE.CircleGeometry(.048,28),new THREE.MeshBasicMaterial({map:tex(al)}));lab.rotation.x=-Math.PI/2;lab.position.y=.0025;g.add(v,lab);wantCover(al);g.userData={album:al,virtual:true};return g}
+function playVirtual(P,al,song,opts={}){SP.activate();if(playing&&!opts.keep)stop(true);const obj=vinylFor(al);P.add(obj);obj.position.set(0,.012,0);
+  playing={al,obj,home:null,homeQ:null,song:song||null,platter:P,preview:false,virtual:true};SFX.play('needle',{obj:P,vol:.6});startMusic(al,song||null);drawNowPlaying(al,'Dropping the needle…');ui();return playing}
 function playDisc(P,rec){SP.activate();if(playing)stop(true);const full=QS.free||!EXT.canPlay||EXT.canPlay(rec.al)||!!(EXT.freeDeck&&EXT.freeDeck(P));
   playing={al:rec.al,obj:rec.obj,home:rec.home,homeQ:rec.homeQ,song:rec.song||null,platter:P,preview:!full};addRecent(rec.al);SFX.play('needle',{obj:P,vol:.8});startMusic(rec.al,rec.song||null);drawNowPlaying(rec.al,'Dropping the needle…');ui()}
 /* pick a record up off the shelf and put it on a deck: takes the vinyl out first if it's still in its sleeve */
@@ -1115,7 +1120,7 @@ async function needleDrop(P,point){if(!playing)return;if(!point||playing.platter
   if(r>.16||r<.05)return stop();if(playing.sp&&!playing.yt){toast('Needle drops work on previews; Spotify plays the whole album');return}
   const tr=playing.tracks||await albumOrder(playing.al);if(!playing)return;playing.tracks=tr;const ok=tr.filter(x=>x.previewUrl);if(!ok.length)return toast('No track list for this one');
   const k=Math.min(ok.length-1,Math.floor((.16-r)/.11*ok.length));SFX.play('needle',{obj:P,vol:.7});hands.forEach(h=>buzz(h,.3,30));toast(`Needle drop: track ${k+1}, “${ok[k].trackName}”`);playSong(ok[k].trackName)}
-function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();if(p.yt)YT.pause();returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
+function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();if(p.yt)YT.pause();if(p.virtual){if(p.obj.parent)p.obj.parent.remove(p.obj)}else returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
 let armTarget=0;
 /* the needle-drop crackle: just the first few seconds, then it fades away under the music */
 function crackleFade(cr){if(!cr||!cr.a)return;try{const g=cr.a.gain.gain,t=cr.a.context.currentTime;g.setValueAtTime(g.value,t+2.5);g.linearRampToValueAtTime(0,t+4)}catch(e){}setTimeout(()=>cr.stop(),4200)}
@@ -1397,6 +1402,7 @@ function onTrigger(st){
 }
 function onGripDown(st){
   const h=st.h,o=other(st);
+  if(!h.held&&EXT.grab){const hit=ctrlHit(st);if(hit&&EXT.grab(st,hit))return}
   if(!h.held){const hit=ctrlHit(st),R=hit&&hit.object.userData.dragRoot;if(R){st.dragObj=R;st.dragPar=R.parent;st.c.attach(R);buzz(h,.3,30);say(st,'Moving the screen: let go of grip to drop it');return}}
   if(!h.held&&lkWin.visible){const hit=ctrlHit(st);if(hit&&hit.object===lkWin){st.dragWin=true;st.c.attach(lkWin);buzz(h,.3,30);say(st,'Moving the window: let go of grip to drop it');return}}
   if(h.held){if(h.held.sticky)putBack(h);return}
@@ -1409,7 +1415,7 @@ function onGripDown(st){
   if(u.type==='record'&&hit.object.visible)return grab(h,hit.object,{sticky:false});
   if(u.type==='crate')return flip(u.crate,-1);
 }
-function onGripUp(st){const h=st.h;if(h.held&&!h.held.sticky&&st.vel&&st.vel.length()>2.1&&renderer.xr.isPresenting){throwHeld(h,st.vel.clone().multiplyScalar(1.15));return}if(st.dragObj){const R=st.dragObj;st.dragPar.attach(R);st.dragObj=null;buzz(h,.3,30);if(R.userData.onDrop)R.userData.onDrop();return}if(st.dragWin){st.dragWin=false;scene.attach(lkWin);camera.getWorldPosition(_hd);lkWin.lookAt(_hd);buzz(h,.3,30);return}if(st.scratch){st.scratch=null;if(audio)audio.playbackRate=1;return}if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
+function onGripUp(st){const h=st.h;if(st.grabbed&&EXT.ungrab){EXT.ungrab(st);return}if(h.held&&!h.held.sticky&&st.vel&&st.vel.length()>2.1&&renderer.xr.isPresenting){throwHeld(h,st.vel.clone().multiplyScalar(1.15));return}if(st.dragObj){const R=st.dragObj;st.dragPar.attach(R);st.dragObj=null;buzz(h,.3,30);if(R.userData.onDrop)R.userData.onDrop();return}if(st.dragWin){st.dragWin=false;scene.attach(lkWin);camera.getWorldPosition(_hd);lkWin.lookAt(_hd);buzz(h,.3,30);return}if(st.scratch){st.scratch=null;if(audio)audio.playbackRate=1;return}if(!h.held||h.held.sticky)return;if(EXT.release.some(f=>f(h)))return;if(h.held.kind==='disc'&&nearDeck(h))return place(h);putBack(h)}
 function hintFor(st){if(mrLock()&&EXT.mrHint&&!st.h.held)return EXT.mrHint(st);
   if(st.sayT>performance.now())return [st.sayText];
   if(!st.h.held&&st.flashT>performance.now())return ['Trigger ✓'];
@@ -1849,7 +1855,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
     isOut:k=>OUT.has(k),setDaylight,setClub,duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
-    goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,playDisc,playOnDeck,returnHome,fly,playSong:s=>playSong(s),throwHeld:(h,v)=>throwHeld(h,v),isBargain:al=>BARGAIN.has(al.key),get BARGAIN(){return BARGAIN},albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
+    goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,playDisc,playVirtual,vinylFor,playOnDeck,returnHome,fly,playSong:s=>playSong(s),throwHeld:(h,v)=>throwHeld(h,v),isBargain:al=>BARGAIN.has(al.key),get BARGAIN(){return BARGAIN},albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
   WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));

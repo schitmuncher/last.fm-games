@@ -172,6 +172,10 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Every DJ track through the record player; pick people up (v35)
+- All DJ music now goes through the same record player as the listening room (so if a record plays in full there, it plays in full at the booth): records you put on the decks, the console's quick picks, and the resident DJ, who now puts real records on the decks: your own albums that fit the night (starting on your most-played song) plus the night's classics.
+- Pick people up: grip someone in VR (from up to 6 m away) and move them; let go mid-swing to throw them. On a phone, “Pick up” carries them in front of you, then “Put down” or “Throw”. Thrown people fly, land, and may end up flat on their back. Dancers dance where you put them; queueing customers walk back to the counter. Grabbing the resident DJ hands you the decks.
+
 ### Real decks, Freestyle Night, pit chaos, throwing records, bargain bin (v34)
 - **The DJ decks are real turntables:** take any record off any shelf, take the vinyl out and put it on a deck (VR), or hold it and tap “Put on deck A/B” (phone). It plays through the same record player as the listening room, in full on DJ nights (Spotify/YouTube when set up, previews otherwise). With a record already playing, the next one is cued on the other deck: pick the exact track on the console, then MIX. Tap a deck on the console to choose any track off the live record too. Fixes nights stuck on 30-second previews (Spotify's player is now woken up at the moment you tap or let go, and one failed track no longer turns full songs off for the night).
 - **Freestyle Night:** play anything; well-loved records get the biggest cheer.
