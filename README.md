@@ -172,6 +172,13 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Polish for the bar, the mop and browsing (v40)
+- **On DJ nights the HUD has a bar line.** It shows the bar takings, how many people are waiting to be served (and that you can tap them), and the number of scuffles. Serve, water and refuse buttons appear the moment someone reaches the bar. A drink icon pops up over each waiting customer so you can see what they want.
+- **Drinking pace.** Clubbers get their first drink sooner, then space out the rest, so the crowd gets merrier over the night instead of drunk straight away. If someone gets barged away from the bar while waiting, they walk back to their spot.
+- **The mop on the phone.** You can now see the mop in your hands at the bottom of the screen; it swings while you scrub. Walking over a mess cleans it faster, and soap bubbles fly up as you scrub. The HUD and the staff rota board both tell you how many messes are left, and the HUD also reminds you on the day of your own DJ night.
+- **Browsers look at what they're browsing.** People in The Stacks face the crates, and people in the listening room face the record player, rather than staring at you (unless you walk right up to them).
+- **Fixed overlaps.** The ♪ FULL ALBUM / PREVIEW badge now sits below the HUD instead of covering it. The BAR neon sign hangs over the bar instead of in front of the posters.
+
 ### The bar, staff, the morning after and smarter customers (v39)
 - **A bar on DJ nights.** A pop-up bar opens at the back right of the shop. Clubbers get thirsty and queue at it, asking for pints, ciders, cocktails, shots or water. Tap someone at the bar (or use the buttons) to serve them, give them water, or refuse them. Drinks money goes in the night's takings.
 - **Drunks.** Every drink makes people louder and wobblier: they slur, sway, fall over, and sometimes throw up (cartoon style). Past a point some of them start on someone, or on you if you refuse them.

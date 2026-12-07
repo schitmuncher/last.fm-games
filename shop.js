@@ -1548,6 +1548,8 @@ function drawPv(left){const x=pvC.getContext('2d'),pv=playing.preview,al=playing
   x.font='700 28px Archivo,sans-serif';x.fillStyle='#fff6f2';x.fillText(pv?'Not yours yet: 30 seconds only.':playing.shuffle&&!ownedAl(al)?'Shop shuffle: plays in full at work.':ownedAl(al)?'In your collection: the whole record.':'Free play is on.',30,124,580);
   x.font='600 24px Archivo,sans-serif';x.fillStyle=pv?'#ffb3b8':'#b8f5cc';x.fillText(pv?`Buy it from the staff box${EXT.price?' ('+EXT.price(al)+')':''} to hear all of it.`:al.t,30,166,580);pvT.needsUpdate=true;
   pvB.hidden=false;pvB.style.background=pv?'#d0141b':'#1d8a45';pvB.style.color='#fff';pvB.textContent=pv?`PREVIEW ${left==null?'':'0:'+String(Math.ceil(left)).padStart(2,'0')} · not yours yet: buy it to hear the whole record`:`♪ FULL ALBUM · ${playing.shuffle&&!ownedAl(al)?'shop shuffle':ownedAl(al)?'in your collection':'free play'}`}
+let pvPosT=0;
+tasks.push(()=>{if(!pvB.hidden&&performance.now()>pvPosT){pvPosT=performance.now()+400;const w=document.getElementById('whud');pvB.style.top=w&&!w.hidden?(w.getBoundingClientRect().bottom+6)+'px':(innerWidth<=700?182:132)+'px'}return false});
 tasks.push(()=>{if(!playing){if(pvSign.visible||!pvB.hidden){pvSign.visible=false;pvB.hidden=true;pvKey=''}return false}
   playing.platter.getWorldPosition(_dp);pvSign.position.set(_dp.x,_dp.y+.42,_dp.z);camera.getWorldPosition(_hd);pvSign.lookAt(_hd.x,pvSign.position.y,_hd.z);pvSign.visible=true;
   const left=playing.preview&&playing.pvStart?Math.max(0,30-(performance.now()-playing.pvStart)/1000):null,key=playing.preview?'p'+(left==null?'x':Math.ceil(left)):'f'+playing.al.key;if(key!==pvKey){pvKey=key;drawPv(left)}return false});

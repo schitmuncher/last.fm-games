@@ -1663,6 +1663,7 @@ function drawBoard() {
     chalk('STAFF ROTA', W / 2, 62, 52, '#ffd23f', 'center');
     chalk(`${calStr()} · ${hhmm(C.cal.t)}  ·  popularity ${Math.round(C.pop)}% (${REPS[repTier()][1]})  ·  wallet ${money(C.cash)}  ·  ${'★'.repeat(Math.round(stars()))}${'☆'.repeat(5 - Math.round(stars()))}`, W / 2, 104, 24, '#9fd8c4', 'center');
     if (C.gig) { chalk(`🎤 Your night: ${C.gig.name}, ${gigWhen(C.gig)} 8pm · ~${gigCrowd(C.gig)} expected${C.gig.day === C.cal.day ? ' · START ›' : ''}`, W / 2, 138, 24, '#ff7bd5', 'center'); boardRows.push([114, 148, () => C.gig.day === C.cal.day ? startGig() : (boardMode = 'dj', drawBoard())]) }
+    if (messN() && !C.gig) chalk(`🧹 ${messN()} mess${messN() === 1 ? '' : 'es'} on the floor from the DJ night: mop up before you open (mop by the left wall)`, W / 2, 138, 22, '#ffb347', 'center');
     const rh = Math.min(98, (C.gig ? 390 : 400) / SHIFTS.length), sm = rh < 90;
     rotaOrder().forEach(({ s }, i) => { const y = (C.gig ? 152 : 150) + i * rh, locked = C.shifts < s.need, bl = !locked && shiftBlock(s), dim = locked || bl;
       x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 3; x.strokeRect(40, y + 4, W - 80, rh - 6);
@@ -1732,12 +1733,13 @@ function drawBubble(c) {
 let hudEl = null, ticket = null, ticketC = null, ticketKey = '';
 function hud() {
   if (!hudEl) return; const c = front();
-  if (!SH) { hudEl.hidden = false; hudEl.innerHTML = `📅 Day ${C.cal.day + 1} · ${calStr()} · <b>${hhmm(C.cal.t)}</b> · popularity ${Math.round(C.pop)}%${buzzX() > 1 ? ' · 🔥 busy week' : ''}`; return } hudEl.hidden = false;
+  if (!SH) { hudEl.hidden = false; hudEl.innerHTML = `📅 Day ${C.cal.day + 1} · ${calStr()} · <b>${hhmm(C.cal.t)}</b> · popularity ${Math.round(C.pop)}%${buzzX() > 1 ? ' · 🔥 busy week' : ''}${messN() ? ` · 🧹 ${messN()} mess${messN() === 1 ? '' : 'es'} to mop` : ''}${C.gig && C.gig.day === C.cal.day ? ` · 🎤 ${A.esc(C.gig.name)} tonight 8pm` : ''}`; return } hudEl.hidden = false;
   const served = SH.log.filter(l => l.score > 0).length;
   if (SH.def.self && DJ) { hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · 👥 ${people.filter(c => c.clubber && c.state !== 'leaving').length} on the floor · energy ${Math.round(DJ.energy * 100)}%<br><span>${DJ.cur ? '▶ ' + A.esc(DJ.cur.title) : 'Nothing playing!'}</span>`; return }
   hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${SH.closing ? '#ff5a63' : leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
     (c ? `<br><span><b>${A.esc(c.name)}${c.era ? ' (' + c.era + ')' : ''}:</b> ${A.esc(c.state === 'upsell' ? 'Anything else you’d recommend?' : reqText(c))}</span>` : SH.next < 5 && SH.spawned < SH.plan.length && SH.queue.length < SH.cap ? '<br><span>👀 Someone’s heading for the door…</span>' : '<br><span>Waiting for customers…</span>');
   if (SH && !SH.def.self) hudEl.innerHTML = hudEl.innerHTML.replace(/^(<b>[^<]*<\/b>)/, `$1 · ${SH.serving ? '🔔 till open' : '🔕 till closed (ring the bell)'}`);
+  if (BAR.on) { const w = BAR.taken.filter(x => x && x.bar && x.bar.st === 'wait').length; hudEl.innerHTML += `<br><span>🍺 Bar ${money(BAR.take || 0)}${w ? ` · <b style="color:#ffd27a">${w} waiting${staffOn('bar') ? '' : ': tap them to serve'}</b>` : ''}${BAR.fights ? ` · 😡 ${BAR.fights} scuffle${BAR.fights === 1 ? '' : 's'}` : ''}</span>` }
 }
 function drawTicket() {
   if (!ticket) return; const c = front(), k = SH ? (c ? c.name + c.req.short + (c.req.shown || 0) + c.state + Math.round(c.p * 10) : 'wait') + clockOf() + Math.floor(leftOf()) + SH.goals.map(g => g.n).join() : '';
@@ -1881,7 +1883,7 @@ function tick(dt) {
       if (c.state === 'browse') { c.browseT -= dt; const look = Math.sin(performance.now() / (c.thief ? 300 : 900) + i) * (c.thief ? .8 : .3); if (lvl) groove(c, lvl, performance.now() / 1000, i); else { if (c.av) { poseAvatar(c, 0, look); c.av.wrap.position.y = 0; c.av.wrap.rotation.y = 0 } else c.head.rotation.y = look }
         if (c.browseT <= 0 && browseNext(c)) { }
         else if (c.browseT <= 0) { if (!c.thief && !c.bored) { if (has('bargain') && SH) { addCash(1.5); SH.comm += 1.5; snd('till', { at: TILLP(), vol: .5 }); talk(c, 'Grabbed one from the bargain bin! +£1.50', 2) } else talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); if (Math.random() < .5) addReturn() } c.state = 'leaving'; c.path = areaAt(c.g.position.x) !== 'shop' ? [...route(c.g.position, new THREE.Vector3(-1.2, 0, -1.6)), ...exitPath(c).slice(1)] : exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
-      else { const want = Math.atan2(camP.x - c.g.position.x, camP.z - c.g.position.z); let df = want - c.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); c.g.rotation.y += df * Math.min(1, dt * 3);
+      else { const fa = c.state === 'browse' && c.faceAt && camP.distanceTo(c.g.position) > 2.2 ? c.faceAt : camP, want = Math.atan2(fa.x - c.g.position.x, fa.z - c.g.position.z); let df = want - c.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); c.g.rotation.y += df * Math.min(1, dt * 3);
         if (c.av && c.walk) { poseAvatar(c, 0); c.walk = 0 } c.head.position.y = c.look.h * .87 + Math.sin(performance.now() / 600 + i) * .004;
         if (lvl) { groove(c, lvl, performance.now() / 1000, i); c.grooving = true } else if (c.grooving) { c.grooving = false; groove(c, 0, 0, i); if (c.av) poseAvatar(c, 0) } }
       if (c.drunk) drunkFX(c, i);
@@ -1900,7 +1902,7 @@ const areaAt = x => x < -6 ? 'hall' : x > 6 ? 'room' : 'shop';
 function route(from, to) { const V = (x, z) => new THREE.Vector3(x, 0, z), a = areaAt(from.x), b = areaAt(to.x), pts = [];
   if (a !== b) { if (a === 'hall') pts.push(V(-6.7, -5), V(-5.2, -5)); if (a === 'room') pts.push(V(6.8, -4.5), V(5.2, -4.5)); if (b === 'hall') pts.push(V(-5.2, -5), V(-6.7, -5)); if (b === 'room') pts.push(V(5.2, -4.5), V(6.8, -4.5)) }
   pts.push(to.clone ? to.clone() : V(to[0], to[1])); return pts }
-function stacksSpot() { const cs = (A.crates || []).filter(c => c.g && c.list && c.list.length); if (!cs.length || !A.HALL || !A.HALL.ok) return null; for (let k = 0; k < 12; k++) { const c = pick(cs), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(c.g.getWorldQuaternion(new THREE.Quaternion())), p = c.g.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, .85); p.y = 0; if (p.x < -6.6 && (!A.walkable || A.walkable(p.x, p.z))) return p } return null }
+function stacksSpot() { const cs = (A.crates || []).filter(c => c.g && c.list && c.list.length); if (!cs.length || !A.HALL || !A.HALL.ok) return null; for (let k = 0; k < 12; k++) { const c = pick(cs), cp = c.g.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(c.g.getWorldQuaternion(new THREE.Quaternion())), p = cp.clone().addScaledVector(fwd, .85); p.y = 0; if (p.x < -6.6 && (!A.walkable || A.walkable(p.x, p.z))) { p.look = cp; return p } } return null }
 function roomSpot() { const P = A.platter, base = P ? P.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(9, 0, -4.5), c = new THREE.Vector3(8.5, 0, -4.5), d = c.clone().sub(base.setY(0)); d.y = 0; if (d.length() < .01) d.set(-1, 0, 0); const p = base.clone().add(d.normalize().multiplyScalar(.75)); p.y = 0; return p }
 function browsePlan() { const n = 1 + Math.floor(Math.random() * 3), out = [];
   for (let i = 0; i < n; i++) { const w = wpick({ shop: 3, stacks: A.HALL && A.HALL.ok ? 2.2 : 0, room: 1.2, bargain: .7 }); const p = w === 'stacks' ? stacksSpot() : w === 'room' ? roomSpot().add(new THREE.Vector3((Math.random() - .5) * .8, 0, (Math.random() - .5) * 1.2)) : w === 'bargain' ? new THREE.Vector3(3.6, 0, -1.9) : (() => { const s = pick(BROWSE_SPOTS); return new THREE.Vector3(s[0], 0, s[1]) })(); if (p) out.push({ p, w }) }
@@ -1908,6 +1910,7 @@ function browsePlan() { const n = 1 + Math.floor(Math.random() * 3), out = [];
 function browseNext(c) { // called when a browser finishes looking at one spot. true = it's handled
   if (c.thief || c.clubber || !SH || SH.def.dj) return false;
   if (c.stops && c.stops.length) { const s = c.stops.shift(); c.path = route(c.g.position, s.p); c.browseT = 10 + Math.random() * 14; c.lastArea = s.w;
+    c.faceAt = s.w === 'room' ? (A.platter ? A.platter.getWorldPosition(new THREE.Vector3()) : null) : s.w === 'stacks' ? s.p.look || null : null;
     if (s.w === 'stacks' && Math.random() < .3) setTimeout(() => talk(c, pick(['Ooh, The Stacks!', 'Time for a proper dig.', 'Let’s see what’s back here…']), 2), 600); return true }
   if (c.decided) return false; c.decided = true;
   const r = Math.random(), boothOK = !A.playing && !(DJ && DJ.on) && SH.serving;
@@ -1974,7 +1977,7 @@ function buildBar() {
   for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, .26, 10), new THREE.MeshStandardMaterial({ color: bcol[i % bcol.length], roughness: .15, metalness: .1, transparent: true, opacity: .85 })); b.position.set(.35 + (i % 3) * .2, 1.2 + Math.floor(i / 3) * 0, -.12 + Math.floor(i / 3) * .08); g.add(b) }
   // neon sign above, with a warm light
   const neon = A.canvasTex(512, 160, (x, w, h) => { x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '96px "Permanent Marker",cursive'; x.shadowColor = '#ff3d7f'; x.shadowBlur = 24; x.fillStyle = '#ff7bd5'; x.fillText('BAR ★', w / 2, h / 2) });
-  const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.0, .31), new THREE.MeshBasicMaterial({ map: neon, transparent: true, toneMapped: false, depthWrite: false })); nm.position.set(0, 2.45, -.6); g.add(nm);
+  const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.0, .31), new THREE.MeshBasicMaterial({ map: neon, transparent: true, toneMapped: false, depthWrite: false })); nm.position.set(0, 2.2, -.1); g.add(nm);
   const pl = new THREE.PointLight(0xffb36b, 3, 4.5, 1.6); pl.position.set(0, 2.1, .4); g.add(pl); BAR.light = pl;
   const hit = new THREE.Mesh(new THREE.BoxGeometry(2, 1.1, .6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .55; hit.userData = { type: 'bar' }; g.add(hit); A.pickables.push(hit);
   A.EXT.block.push(BAR.block = [2.9, 4.9, -7.72, -7.18]);
@@ -2012,8 +2015,8 @@ function goBar(c) {
   const [sx, sz] = BAR.spots[k]; c.path = [barWay(), new THREE.Vector3(sx, 0, sz)];
   if (Math.random() < .4) talk(c, pick(['Drink!', 'Bar run!', 'Anyone want anything?', 'My round!']), 1.6);
 }
-function leaveBar(c) { if (!c.bar) return; BAR.taken[c.bar.spot] = null; c.bar = null; c.thirst = 45 + Math.random() * 70 + (c.drunk || 0) * 6;
-  const ds = c.danceSpot; c.path = [barWay(), ds ? new THREE.Vector3(ds[0], 0, ds[1]) : new THREE.Vector3(-1.2 + (Math.random() - .5) * 3, 0, -5)] }
+function leaveBar(c) { if (!c.bar) return; BAR.taken[c.bar.spot] = null; c.bar = null; c.thirst = 70 + Math.random() * 90 + (c.drunk || 0) * 8;
+  const ds = c.danceSpot; c.path = [barWay(), ds ? new THREE.Vector3(ds[0], 0, ds[1]) : new THREE.Vector3(-1.2 + (Math.random() - .5) * 3, 0, -5)]; hud(); A.ui() }
 function serveDrink(c, kind, by) {
   if (!c.bar || c.bar.st !== 'wait') return; kind = kind || c.bar.want; const D = DRINKS[kind];
   if (kind !== 'water' && (c.drunk || 0) >= 6.5 && by !== 'force') { // over the limit: refuse
@@ -2048,10 +2051,11 @@ function barTick(c, dt, i) {
   if (lvl && !c.grudge) { c.slurT = (c.slurT == null ? 8 + Math.random() * 20 : c.slurT) - dt; if (c.slurT <= 0) { c.slurT = 14 + Math.random() * 26; if (!c.say) talk(c, pick(SLUR), 2) }
     if (lvl >= 2) { c.aggT = (c.aggT == null ? 6 : c.aggT) - dt; if (c.aggT <= 0) { c.aggT = 5 + Math.random() * 4; if (Math.random() < (c.drunk - 3) * .045 * (c.pushed > 0 ? 2 : 1)) startDrunkFight(c) } }
     if (lvl >= 3 && !c.fallen && !c.bar && Math.random() < dt * .012) { if (Math.random() < .5) { knockDown(c); talk(c, 'Whoopsh…', 1.6) } else { talk(c, '🤢', 1.6); (BAR.spills = BAR.spills || []).push([c.g.position.x + .3, c.g.position.z + .3, 'puke']) } } }
-  if (!c.bar) { if (c.grudge || c.fallen > 0 || c.path.length || c.state !== 'browse' || c.drinkT > 0 || (c.mosher && pitOn())) return false; c.thirst = (c.thirst == null ? 15 + Math.random() * 60 : c.thirst) - dt; if (c.thirst <= 0) goBar(c); return false }
+  if (!c.bar) { if (c.grudge || c.fallen > 0 || c.path.length || c.state !== 'browse' || c.drinkT > 0 || (c.mosher && pitOn())) return false; c.thirst = (c.thirst == null ? 12 + Math.random() * 45 : c.thirst) - dt; if (c.thirst <= 0) goBar(c); return false }
   if (c.grudge) { BAR.taken[c.bar.spot] = null; c.bar = null; return false }
-  if (c.bar.st === 'to') { if (!c.path.length) { c.bar.st = 'wait'; c.bar.t = 0; talk(c, pick(ORDER_LINES[c.bar.want]), 3); drawBubble(c) } return false }
-  if (c.bar.st === 'wait') { c.bar.t += dt; c.g.rotation.y = Math.PI; if (c.av) poseAvatar(c, 0, Math.sin(performance.now() / 700 + i) * .3); c.legL.rotation.x = c.legR.rotation.x = 0;
+  if (c.bar.st === 'to') { if (!c.path.length) { c.bar.st = 'wait'; c.bar.t = 0; talk(c, pick(ORDER_LINES[c.bar.want]), 3); floatText(c, DRINKS[c.bar.want].n.split(' ')[0] + '?', '#ffd27a'); drawBubble(c); hud(); A.ui() } return false }
+  if (c.bar.st === 'wait') { const [bx, bz] = BAR.spots[c.bar.spot]; if (Math.hypot(c.g.position.x - bx, c.g.position.z - bz) > .35) { c.path = [new THREE.Vector3(bx, 0, bz)]; return false }
+    c.bar.t += dt; c.g.rotation.y = Math.PI; if (c.av) poseAvatar(c, 0, Math.sin(performance.now() / 700 + i) * .3); c.legL.rotation.x = c.legR.rotation.x = 0;
     if (c.bar.t > 12 && !c.bar.moaned) { c.bar.moaned = true; talk(c, pick(['Any chance of a drink?!', 'HELLO? Bar staff?', 'I’ve been waiting AGES', `${ORDER_LINES[c.bar.want][0]} Please!`]), 2.6) }
     if (c.bar.t > 45) { talk(c, 'Forget it. I’ll go thirsty.', 2); if (DJ && DJ.self) DJ.energy = clamp01(DJ.energy - .01); leaveBar(c) }
     return true }
@@ -2097,7 +2101,7 @@ function makeMess(heads) {
   SPLATS.forEach(o => { if (o.m.geometry.parameters.width > .15) spots.push({ x: o.m.position.x, z: o.m.position.z, k: 'blood' }) });
   const n = Math.min(26, 5 + Math.round(heads * .45)); for (let i = 0; i < n; i++) { const p = danceSpot(); spots.push({ x: p[0] + (Math.random() - .5) * .5, z: p[1] + (Math.random() - .5) * .5, k: wpick({ beer: 4, cup: 3, confetti: 2, glass: .6 }) }) }
   for (let i = 0; i < 3; i++) spots.push({ x: 3.1 + Math.random() * 1.7, z: -6.95 + Math.random() * .5, k: wpick({ beer: 3, cup: 2, glass: 1 }) });
-  C.mess = { spots: spots.filter(s => Math.abs(s.x) < 5.4 && s.z > -8.3 && s.z < -.6).slice(0, 40).map(s => ({ ...s, x: +s.x.toFixed(2), z: +s.z.toFixed(2), r: +(Math.random() * 6.3).toFixed(2), s: s.k === 'confetti' ? .7 : s.k === 'cup' ? .32 : .45 + Math.random() * .25 })), day: C.cal.day }; save(); drawMess()
+  setTimeout(hud, 1500); C.mess = { spots: spots.filter(s => Math.abs(s.x) < 5.4 && s.z > -8.3 && s.z < -.6).slice(0, 40).map(s => ({ ...s, x: +s.x.toFixed(2), z: +s.z.toFixed(2), r: +(Math.random() * 6.3).toFixed(2), s: s.k === 'confetti' ? .7 : s.k === 'cup' ? .32 : .45 + Math.random() * .25 })), day: C.cal.day }; save(); drawMess()
 }
 function drawMess() {
   if (MESSG) { A.scene.remove(MESSG); MESSG.children.forEach(m => { const k = A.pickables.indexOf(m); if (k >= 0) A.pickables.splice(k, 1); m.material.dispose(); m.geometry.dispose() }) } MESSG = null;
@@ -2118,22 +2122,26 @@ function buildMop() {
   A.EXT.block.push([-5.95, -5.3, -3.6, -2.9]); drawMess()
 }
 function toggleMop(h) {
-  if (MOP.held) { MOP.held = false; mopG.add(MOP.mesh); MOP.mesh.position.set(-.08, 0, -.05); MOP.mesh.rotation.set(0, 0, .12); MOP.hand = null; A.toast('Mop back by the bucket'); return }
-  MOP.held = true; MOP.hand = h && h.id !== 'screen' ? A.ctrls.find(st => st.h === h) : null; A.scene.add(MOP.mesh); snd('whoosh', { vol: .3 });
+  if (MOP.held) { MOP.held = false; mopG.add(MOP.mesh); MOP.mesh.scale.setScalar(1); MOP.mesh.position.set(-.08, 0, -.05); MOP.mesh.rotation.set(0, 0, .12); MOP.hand = null; A.toast('Mop back by the bucket'); A.ui(); hud(); return }
+  MOP.held = true; MOP.hand = h && h.id !== 'screen' ? A.ctrls.find(st => st.h === h) : null; MOP.mesh.scale.setScalar(1); A.scene.add(MOP.mesh); snd('whoosh', { vol: .3 }); A.ui(); hud();
   A.toast(C.mess && C.mess.spots && C.mess.spots.length ? `🧹 Mop up! ${C.mess.spots.length} mess${C.mess.spots.length === 1 ? '' : 'es'} on the floor. ${A.xr() ? 'Sweep the mop over them.' : 'Tap each mess (or walk over it) to scrub it.'}` : '🧹 Got the mop. The floor’s clean though!') }
 let _mh2 = null, _mf = null;
 function mopTick(dt) {
   if (!MOP.held || !MOP.mesh) return; if (!_mh2) { _mh2 = new THREE.Vector3(); _mf = new THREE.Vector3() } let hx, hz, moving = 0;
   if (MOP.hand && A.xr()) { const st = MOP.hand; st.grip.getWorldPosition(_mh2); _mf.set(0, 0, -1).applyQuaternion(st.grip.getWorldQuaternion(new THREE.Quaternion())); _mf.y = 0; _mf.normalize(); hx = _mh2.x + _mf.x * .45; hz = _mh2.z + _mf.z * .45;
     MOP.mesh.position.set(hx, 0, hz); MOP.mesh.lookAt(_mh2.x, _mh2.y + .3, _mh2.z); MOP.mesh.rotateX(Math.PI / 2); const pv = MOP.prev; moving = pv ? Math.hypot(hx - pv[0], hz - pv[1]) / Math.max(dt, 1e-3) : 0; MOP.prev = [hx, hz] }
-  else { A.camera.getWorldPosition(_mh2); A.camera.getWorldDirection(_mf); _mf.y = 0; _mf.normalize(); const sw = Math.sin(performance.now() / 160) * (MOP.scrubT > 0 ? .25 : .04); hx = _mh2.x + _mf.x * .85 - _mf.z * sw; hz = _mh2.z + _mf.z * .85 + _mf.x * sw;
-    MOP.mesh.position.set(hx, 0, hz); MOP.mesh.rotation.set(0, 0, 0); MOP.mesh.lookAt(_mh2.x + _mf.z * .25, 1.35, _mh2.z - _mf.x * .25); MOP.mesh.rotateX(Math.PI / 2); const pv = MOP.prev; moving = MOP.scrubT > 0 ? 2 : pv ? Math.hypot(_mh2.x - pv[0], _mh2.z - pv[1]) / Math.max(dt, 1e-3) : 0; MOP.prev = [_mh2.x, _mh2.z] }
+  else { A.camera.getWorldPosition(_mh2); A.camera.getWorldDirection(_mf); _mf.y = 0; _mf.normalize(); const scr = MOP.scrubT > 0, sw = Math.sin(performance.now() / (scr ? 110 : 400)) * (scr ? .14 : .02); hx = _mh2.x + _mf.x * .95; hz = _mh2.z + _mf.z * .95;
+    // on a phone the mop is held in view: head at the bottom of the screen, handle running off to the bottom right
+    if (MOP.mesh.parent !== A.camera) { A.camera.add(MOP.mesh); MOP.mesh.scale.setScalar(.55); MOP.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(.5, -.3, .8).normalize()) }
+    MOP.mesh.position.set(.08 + sw, -.4 + Math.abs(sw) * .3, -.92); const pv = MOP.prev; moving = MOP.scrubT > 0 ? 2 : pv ? Math.hypot(_mh2.x - pv[0], _mh2.z - pv[1]) / Math.max(dt, 1e-3) : 0; MOP.prev = [_mh2.x, _mh2.z] }
   if (MOP.scrubT > 0) MOP.scrubT -= dt;
   if (MOP.target && MOP.target.dirt !== 0 && A.camera.getWorldPosition(_mh2).distanceTo(new THREE.Vector3(MOP.target.x, _mh2.y, MOP.target.z)) < 1.3) { MOP.scrubT = Math.max(MOP.scrubT, .3); scrub(MOP.target, dt * 1.1); }
   if (!C.mess || !C.mess.spots) return;
-  if (moving > .25) C.mess.spots.forEach(s => { if (Math.hypot(s.x - hx, s.z - hz) < s.s * .5 + .14) scrub(s, dt * Math.min(1.6, .5 + moving * .5)) });
+  if (moving > .25) C.mess.spots.forEach(s => { if (Math.hypot(s.x - hx, s.z - hz) < s.s * .5 + (MOP.hand ? .14 : .3)) scrub(s, dt * Math.min(MOP.hand ? 1.6 : 3, .5 + moving * (MOP.hand ? .5 : 1))) });
 }
-function scrub(s, amt) { s.dirt = (s.dirt == null ? 1 : s.dirt) - amt; MOP.squeakT = (MOP.squeakT || 0) - amt; if (MOP.squeakT <= 0) { MOP.squeakT = .35; snd('step', { at: new THREE.Vector3(s.x, .1, s.z), vol: .35, rate: 1.6 }); if (MOP.hand) A.buzz(MOP.hand.h, .2, 20) }
+function suds(x, z) { const g = new THREE.Group(); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.02 + Math.random() * .03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75 })); b.position.set((Math.random() - .5) * .3, .02, (Math.random() - .5) * .3); g.add(b) } g.position.set(x, 0, z); A.scene.add(g); let t = 0;
+  KICK.fx = (KICK.fx || []).concat([dt => { t += dt; g.children.forEach((b, i) => { b.position.y += dt * (.25 + i * .05); b.material.opacity = Math.max(0, .75 - t) }); if (t > .8) { A.scene.remove(g); g.children.forEach(b => { b.geometry.dispose(); b.material.dispose() }); return true } return false }]) }
+function scrub(s, amt) { s.dirt = (s.dirt == null ? 1 : s.dirt) - amt; if (Math.random() < amt * 6) suds(s.x, s.z); MOP.squeakT = (MOP.squeakT || 0) - amt; if (MOP.squeakT <= 0) { MOP.squeakT = .35; snd('step', { at: new THREE.Vector3(s.x, .1, s.z), vol: .35, rate: 1.6 }); if (MOP.hand) A.buzz(MOP.hand.h, .2, 20) }
   if (s.m) s.m.material.opacity = Math.max(0, s.dirt);
   if (s.dirt <= 0) { const i = C.mess.spots.indexOf(s); if (i >= 0) C.mess.spots.splice(i, 1); if (s.m) { const k = A.pickables.indexOf(s.m); if (k >= 0) A.pickables.splice(k, 1); s.m.parent && s.m.parent.remove(s.m) } if (MOP.target === s) MOP.target = null;
     snd('blip', { vol: .3, rate: 1.5 }); if (!C.mess.spots.length) { C.mess = null; popAdd(.8); snd('fanfare', { vol: .45 }); A.toast('✨ Spotless! The shop’s ready for customers. Popularity +0.8') } save() } }
@@ -2277,5 +2285,5 @@ export function init(api) {
   A.EXT.deckPlace = (h, P) => boothPlace(h, P); A.EXT.freeDeck = P => boothP(P) && !!DJ && DJ.on;
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, wallGo, joinQueue, ringUp, allowBooth, people_: () => people, playerHit, get KICK() { return KICK }, get pitMode() { return pitMode }, BAR, get MOP() { return MOP }, serveDrink, toggleMop, startDrunkFight, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, wallGo, joinQueue, ringUp, allowBooth, drawMess, people_: () => people, playerHit, get KICK() { return KICK }, get pitMode() { return pitMode }, BAR, get MOP() { return MOP }, serveDrink, toggleMop, startDrunkFight, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }
