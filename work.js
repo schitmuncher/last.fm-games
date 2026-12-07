@@ -63,10 +63,15 @@ function nextSlot(def) {
     return { day: d, t: def.from * 60 } }
   return { day: C.cal.day + 1, t: def.from * 60 };
 }
+/* your own booked night always comes first: a shift that would happen after it (or run into its 8pm start) can't be clocked into,
+   so you can never skip past your gig by accident */
+function shiftBlock(def) { if (!C.gig || def.dj || def.self) return ''; const sl = def.slot || nextSlot(def);
+  if (sl.day > C.gig.day || (sl.day === C.gig.day && def.to > 20)) return `after your night (${gigWhen(C.gig)} 8pm)`; return '' }
+const rotaOrder = () => SHIFTS.map((s, i) => ({ s, i, sl: nextSlot(s), lock: C.shifts < s.need })).sort((a, b) => (a.lock - b.lock) || (a.sl.day - b.sl.day) || (a.sl.t - b.sl.t));
 function slotLabel(def) { const s = nextSlot(def), k = s.day - C.cal.day; return s.now ? 'open now' : k === 0 ? `today ${hhmm(s.t)}` : k === 1 ? `tomorrow ${hhmm(s.t)}` : `${calStr(s.day)} ${hhmm(s.t)}` }
 const popN = def => def.dj ? def.n : Math.max(3, Math.min(def.n + 4, Math.round(def.n * (.45 + C.pop / 100 * .85) * buzzX())));
-export function sleep() { if (SH) return A.toast('Finish your shift first'); const late = C.cal.t > 6 * 60; jumpTo(C.cal.day + (late ? 1 : 0), 8 * 60); C.cal.t = 8 * 60; save(); drawCal(); hud(); drawBoard();
-  A.toast(`Morning! It's ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, day ${C.cal.day + 1}. Popularity ${Math.round(C.pop)}%.`) }
+export function sleep() { if (SH) return A.toast('Finish your shift first'); if (C.gig && C.gig.day === C.cal.day && C.cal.t < 23 * 60) return A.toast(`Not yet! Your 🎤 ${C.gig.name} is tonight at 8pm. Start it from the board in the shop (or cancel it).`); const late = C.cal.t > 6 * 60; jumpTo(C.cal.day + (late ? 1 : 0), 8 * 60); C.cal.t = 8 * 60; save(); drawCal(); hud(); drawBoard();
+  A.toast(`Morning! It's ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, day ${C.cal.day + 1}. Popularity ${Math.round(C.pop)}%.${C.gig && C.gig.day === C.cal.day ? ` 🎤 Tonight: your ${C.gig.name} at 8pm!` : C.gig && C.gig.day === C.cal.day + 1 ? ` 🎤 Tomorrow: your ${C.gig.name}.` : ''}${C.mess && C.mess.spots && C.mess.spots.length ? ' 🧹 The floor is still a mess from last night: grab the mop!' : ''}`) }
 let calC = null, calT = null, calKey = '';
 function drawCal() { if (!calC) return; const d0 = dateOf(C.cal.day), key = C.cal.day + ':' + Math.floor(C.cal.t / 60) + ':' + C.nights; if (key === calKey) return; calKey = key;
   const x = calC.getContext('2d'), W = 512, H = 640; x.fillStyle = '#fbf7ef'; x.fillRect(0, 0, W, H); x.fillStyle = '#d0141b'; x.fillRect(0, 0, W, 96);
@@ -123,6 +128,10 @@ const KINDS = [
   { k: 'DJ', pat: .8, tip: 1.4, style: { shirt: 0x6f93c0, inner: 0x1c1c1c, legs: 0x6d6a4f, headphones: true, beard: true } },
   { k: 'Student', pat: 1, tip: .7, style: { shirt: 0x5f8a4e, legs: 0x2f4058, glasses: true, tote: true, hood: 0x5f8a4e } },
   { k: 'Gift shopper', pat: .85, tip: 1.2, style: { shirt: 0xc2272d, legs: 0x1d2a44, scarf: 0x8e2a2a, gift: true, hair: 0xd9d4c8 } },
+  { k: 'Raver', pat: .9, tip: 1.1, style: { shirt: 0x19e5d5, inner: 0xff3d7f, legs: 0x2a2a3a, glasses: true, hair: 0xff7bd5 } },
+  { k: 'Metalhead', pat: 1, tip: 1.1, style: { shirt: 0x111111, legs: 0x2b3440, hair: 0x1a1a1a, long: true, beard: true } },
+  { k: 'Punk', pat: .8, tip: .9, style: { shirt: 0x2a2a2a, inner: 0xd0141b, legs: 0x5a2a6a, hair: 0x2ee86a } },
+  { k: 'Pensioner', pat: 1.4, tip: 1.3, style: { shirt: 0x7a6a5a, cardigan: true, legs: 0x5a5a5a, glasses: true, hair: 0xe8e0d0 } },
 ];
 const SKIN = [0xf1c9a5, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac, 0x6b4226];
 const HAIR = [0x1a1a1a, 0x4a2c17, 0x8a5a2b, 0xd9b26a, 0xb5401f, 0x777777, 0x2d1b4e, 0xe8e0d0];
@@ -254,7 +263,8 @@ const snd = (n, o) => A.SFX && A.SFX.play(n, o);
    cached on the device, and a customer only walks in once their avatar is ready (or after 8s).
    --------------------------------------------------------------- */
 const AVBUF = new Map(), AVREADY = new Set(), AVCACHE = 'ss-avatars-v1';
-function avatarFor(kind) { const pool = Math.random() < .12 ? AVATARS.wild : (AVATARS[kind.k] || AVATARS['Regular browser']); return pool && pool.length ? pick(pool)[1] : null }
+function avatarFor(kind) { const m = new Date().getMonth(), season = m === 11 ? AVATARS.xmas : m === 9 ? AVATARS.halloween : null, s0 = season ? .15 : 0, r = Math.random();
+  const pool = r < s0 ? season : r < s0 + .1 ? AVATARS.wild : r < s0 + .25 && AVATARS.crowd ? AVATARS.crowd : (AVATARS[kind.k] || AVATARS['Regular browser']); return pool && pool.length ? pick(pool)[1] : null }
 function fetchAvatar(id) {
   const url = AV_BASE + id;
   if (!AVBUF.has(url)) AVBUF.set(url, (async () => {
@@ -326,6 +336,29 @@ function shove(c, vx, vz, by = 'you', src = null) {
 }
 /* flat on their back: down for a couple of seconds, then up again (pit etiquette: the people nearby stop and help) */
 /* about a third of people are feisty: shove, throw at or hit them and they square up, shove back, then go back to what they were doing */
+/* getting hit: you're knocked back (smoothly, never through walls), the view shakes, a POW pops up, you might drop what you're
+   holding, and three quick hits put you on the floor seeing stars for a couple of seconds */
+let KICK = { vx: 0, vz: 0, shake: 0, hits: [], dazed: 0 };
+function playerHit(c, nx, nz, k = 1) {
+  const xr = A.xr(), f = (xr ? 1.6 : 3.4) * k; KICK.vx += nx * f; KICK.vz += nz * f; KICK.shake = .35; snd('smack', { at: camP, vol: .9 }); snd('huff', { at: camP, vol: .6, rate: .8 }); hitFlash();
+  if (xr) A.ctrls.forEach(st => A.buzz(st.h, 1, 220)); pow(camP.clone().add(new THREE.Vector3(-nx * .5, -.1, -nz * .5)));
+  const held = A.ctrls.map(st => st.h).concat(A.screenHand ? [A.screenHand] : []).find(h => h && h.held); if (held && Math.random() < .35) { A.putBack(held); A.toast(`💥 ${c.name} knocked the record out of your hand!`) }
+  const now = performance.now(); KICK.hits = KICK.hits.filter(t => now - t < 6000); KICK.hits.push(now);
+  if (KICK.hits.length >= 3) { KICK.hits = []; KICK.dazed = 2.6; A.toast(`💫 ${c.name} floored you! Seeing stars…`); snd('thud', { at: camP, vol: .9 }); if (xr) A.ctrls.forEach(st => A.buzz(st.h, 1, 600)); dazeFX(true) }
+}
+let powTex = null;
+function pow(at) { powTex = powTex || A.canvasTex(256, 160, (x, w, h) => { x.translate(w / 2, h / 2); x.fillStyle = '#ffd23f'; x.beginPath(); for (let i = 0; i < 18; i++) { const r = i % 2 ? 46 : 76, a = i / 18 * Math.PI * 2; x.lineTo(Math.cos(a) * r * 1.5, Math.sin(a) * r) } x.fill(); x.strokeStyle = '#170707'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#d0141b'; x.font = '900 64px Archivo,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.rotate(-.12); x.fillText('POW!', 0, 4) });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: powTex, depthTest: false, transparent: true })); sp.position.copy(at); sp.scale.set(.42, .26, 1); sp.renderOrder = 30; A.scene.add(sp); let t = 0;
+  const f = dt => { t += dt; sp.scale.set(.42 * (1 + t * 1.5), .26 * (1 + t * 1.5), 1); sp.material.opacity = Math.max(0, 1 - t * 2.2); if (t > .45) { A.scene.remove(sp); sp.material.dispose(); return true } return false }; KICK.fx = (KICK.fx || []).concat([f]) }
+function dazeFX(on) { let el = document.getElementById('dazed'); if (!el) { el = document.createElement('div'); el.id = 'dazed'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:41;display:flex;align-items:center;justify-content:center;font-size:64px;letter-spacing:18px;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 30%,rgba(40,0,60,.55) 100%)'; el.textContent = '💫⭐💫'; document.body.appendChild(el) } el.style.opacity = on ? '1' : '0'; el.style.animation = on ? 'spinStars 1s linear infinite' : '';
+  if (!document.getElementById('dazedcss')) { const st = document.createElement('style'); st.id = 'dazedcss'; st.textContent = '@keyframes spinStars{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}'; document.head.appendChild(st) } }
+function kickTick(dt) {
+  if (KICK.fx) KICK.fx = KICK.fx.filter(f => !f(dt));
+  const sp = Math.hypot(KICK.vx, KICK.vz); if (sp > .02) { const d = A.dolly.position, nx = d.x + KICK.vx * dt, nz = d.z + KICK.vz * dt; if (!A.walkable || A.walkable(nx, nz)) { d.x = nx; d.z = nz } else { KICK.vx *= -.3; KICK.vz *= -.3; snd('thud', { at: camP, vol: .5 }) } const k = Math.exp(-7 * dt); KICK.vx *= k; KICK.vz *= k } else KICK.vx = KICK.vz = 0;
+  if (KICK.shake > 0) { KICK.shake -= dt; const a = KICK.shake * .06; A.dolly.position.x += (Math.random() - .5) * a; A.dolly.position.z += (Math.random() - .5) * a }
+  if (KICK.dazed > 0) { KICK.dazed -= dt; A.dolly.rotation.z = Math.sin(performance.now() / 260) * .05 * Math.min(1, KICK.dazed); if (KICK.dazed <= 0) { A.dolly.rotation.z = 0; dazeFX(false) } }
+}
+const dazed = () => KICK.dazed > 0;
 function hitFlash() { let el = document.getElementById('hitflash'); if (!el) { el = document.createElement('div'); el.id = 'hitflash'; el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 40%,rgba(200,0,0,.55) 100%);opacity:0;transition:opacity .35s'; document.body.appendChild(el) } el.style.transition = 'none'; el.style.opacity = '1'; requestAnimationFrame(() => { el.style.transition = 'opacity .5s'; el.style.opacity = '0' }) }
 function maybeFight(c, by, src) {
   if (!src || c.grudge || c.djNPC || c.carried || (c.mosher && pitOn() && src !== 'player')) return;
@@ -340,11 +373,12 @@ function fightTick(c, dt) {
   if (!c.fightHome) c.fightHome = c.g.position.clone();
   const p = c.g.position, dx = tp.x - p.x, dz = tp.z - p.z, d = Math.hypot(dx, dz) || 1; c.g.rotation.y = Math.atan2(dx, dz);
   if (d > .72 && !(g.stuck > 1.2 && d < 2.6)) { const sp = 1.8 * dt, nx = p.x + dx / d * sp, nz = p.z + dz / d * sp; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz; g.stuck = 0 } else if ((g.stuck = (g.stuck || 0) + dt) > 4) { g.t = 0; talk(c, pick(['Come out from behind there!', 'Hiding behind the counter, eh?', 'I’ll be back!']), 2) } c.walk = (c.walk || 0) + dt * 9; if (c.av) poseAvatar(c, Math.sin(c.walk) * 1.4); return true }
-  if (c.av) { DANCE.pose(c, 'punch', performance.now() / 180, 1, 0); if (d > .9) c.av.wrap.rotation.x = .35 }
+  if (c.av) { DANCE.pose(c, 'punch', performance.now() / 180, 1, 0); c.av.wrap.rotation.x = g.cd < .35 ? .45 : g.cd < .6 ? -.25 : (d > .9 ? .35 : 0) }
+  if (g.cd < .3 && g.cd > 0 && d > .5) { p.x += dx / d * dt * 2.4; p.z += dz / d * dt * 2.4 } // the lunge
   if (g.cd <= 0) { g.cd = 1.1; g.hits--; const nx = dx / d, nz = dz / d;
-    if (g.who === 'player') { snd('smack', { at: camP, vol: .7 }); hitFlash(); if (A.xr()) { A.ctrls.forEach(st => A.buzz(st.h, 1, 120)); A.dolly.position.x += nx * .12; A.dolly.position.z += nz * .12 } else { A.dolly.position.x += nx * .4; A.dolly.position.z += nz * .4 }
+    if (g.who === 'player') { playerHit(c, nx, nz, (c.drunk || 0) > 3 ? 1.3 : 1);
       talk(c, pick(['Have some of that!', 'Not so funny now, eh?', 'Push me again, I dare you!', 'And STAY back!']), 2); if (Math.random() < .5) A.toast(`${c.name} shoved you back!`) }
-    else { shove(g.who, nx * 3, nz * 3, 'strike', c); snd('smack', { obj: g.who.g, vol: .5 }); talk(c, pick(['Watch it, pal!', 'You started it!', 'Back off!']), 1.8);
+    else { shove(g.who, nx * 4.4, nz * 4.4, 'strike', c); pow(g.who.g.position.clone().add(new THREE.Vector3(0, (g.who.look.h || 1.7) * .8, 0))); snd('smack', { obj: g.who.g, vol: .5 }); talk(c, pick(['Watch it, pal!', 'You started it!', 'Back off!']), 1.8);
       people.filter(o => o !== c && o !== g.who && !o.grudge && !o.mosher && o.g.position.distanceTo(c.g.position) < 3.5).slice(0, 3).forEach((o, k) => { if (!o.say && Math.random() < .5) setTimeout(() => talk(o, pick(['FIGHT! FIGHT! FIGHT!', 'Ooooh!', 'Take it outside!', 'Get him!']), 1.6), k * 300) }) } }
   return true;
 }
@@ -404,8 +438,18 @@ function grabPerson(c, by) {
   c.cPrev = c.g.getWorldPosition(new THREE.Vector3()); c.cv = new THREE.Vector3();
   talk(c, pick(['Whoa! Put me down!', 'AAAH!', 'Hey! I’m not a record!', 'Wheee!', 'Oi oi oi!']), 2.2); snd('huff', { obj: c.g, vol: .4 }); A.ui(); return true;
 }
+/* a carried person can't pass through walls, racks or the counter: if your hand goes somewhere they can't be, they stay at
+   the last place they fit (and bump into it). They swing with your movement, and knock over anyone they're swung into */
+function carryCollide(c, wp, dt) {
+  const last = c.cOk || (c.cOk = c.cPrev.clone()); let blocked = !canStand(last.x, last.z, wp.x, wp.z) || wp.y < -.02;
+  if (blocked) { const tgt = new THREE.Vector3(canStand(last.x, last.z, wp.x, last.z) ? wp.x : last.x, Math.max(0, wp.y), canStand(last.x, last.z, last.x, wp.z) ? wp.z : last.z);
+    c.g.parent.worldToLocal(c.g.position.copy(tgt)); wp.copy(tgt); const sp = c.cv ? c.cv.length() : 0; if (sp > 2.2 && !(c.bumpT > 0)) { c.bumpT = .5; snd('thud', { obj: c.g, vol: Math.min(.9, .3 + sp * .1) }); talk(c, pick(['OW!', 'My head!', 'Watch the wall!', 'OOF!']), 1.4); if (sp > 3.5 && GORE()) splat(wp.x, wp.z, .25) } }
+  c.cOk.copy(wp); if (c.bumpT > 0) c.bumpT -= dt;
+  if (c.av && c.cv) { const w = c.av.wrap, lx = THREE.MathUtils.clamp(-c.cv.z * .18, -.8, .8), lz = THREE.MathUtils.clamp(c.cv.x * .18, -.8, .8); w.rotation.x += (lx - w.rotation.x) * Math.min(1, dt * 6); w.rotation.z += (lz - w.rotation.z) * Math.min(1, dt * 6) }
+  const sp = c.cv ? Math.hypot(c.cv.x, c.cv.z) : 0; if (sp > 1.8) people.forEach(o => { if (o === c || o.carried || o.state === 'leaving' || o.fallen > 0) return; const op = o.g.position; if (Math.hypot(op.x - wp.x, op.z - wp.z) < .5 && Math.abs(wp.y - .8) < 1.2) { shove(o, c.cv.x * .9, c.cv.z * .9, 'thrown', c); talk(c, 'SORRY!', 1); snd('smack', { obj: o.g, vol: .5 }) } });
+}
 function dropPerson(c, throwV) {
-  if (!c || !c.carried) return; const by = c.carried; c.carried = null; if (by !== 'screen') by.grabbed = null;
+  if (!c || !c.carried) return; const by = c.carried; c.carried = null; c.cOk = null; if (by !== 'screen') by.grabbed = null;
   A.scene.attach(c.g); const e = new THREE.Euler().setFromQuaternion(c.g.quaternion, 'YXZ'); c.g.rotation.set(0, e.y, 0);
   const v = throwV || c.cv || new THREE.Vector3(); c.vx = v.x; c.vz = v.z; c.vy = v.y; c.air = c.g.position.y > .05 || v.length() > 1.2; if (c.g.position.y < 0) c.g.position.y = 0;
   if (c.clubber && c.danceSpot) c.danceSpot = [c.g.position.x, c.g.position.z]; // happy to dance where you put them
@@ -414,12 +458,18 @@ function dropPerson(c, throwV) {
 }
 /* pit calls: "Wall of death!", "Circle pit!", "Open the pit!" (from the console, the Work panel or the VR quick menu).
    Works on any DJ night: it starts a pit for a while even if the music isn't heavy. */
+/* wall of death: the crowd splits and waits; GO sends both sides charging into each other */
+function wallGo() { if (!DJ || !DJ.on || pitMode !== 'wall') return A.toast('Call a wall of death first'); DJ.wallHold = false; pitModeT = 0;
+  DJ.forcePit = Math.max(DJ.forcePit || 0, performance.now() + 30000); A.SFX && A.SFX.shout && A.SFX.shout(HYPE_CLIP, { vol: 1 }); window.CLUB && window.CLUB.kick();
+  if (djFig && !djFig.ousted && !DJ.self) talk(djFig, '3… 2… 1… GOOOOO!', 2); A.toast('💥 GO! GO! GO!'); drawConsole(); renderPanel() }
+const wallReady = () => !!(DJ && DJ.on && pitMode === 'wall');
 function callPit(mode) {
   if (!DJ || !DJ.on) return A.toast('Pit calls are for DJ nights');
-  DJ.forcePit = performance.now() + (mode === 'wall' ? 45000 : 40000); pitModeT = 0;
+  DJ.forcePit = performance.now() + (mode === 'wall' ? 90000 : 40000); pitModeT = 0;
   if (!pitWas) { pitWas = true; people.forEach(c => { c.mosher = c.clubber && c.danceSpot && Math.random() < .85 }) }
-  const line = { wall: 'WALL OF DEATH! Split it down the middle!', circle: 'CIRCLE PIT! Run, run, RUN!', mosh: 'OPEN UP THE PIT!' }[mode];
-  pitMode = mode === 'mosh' ? 'mosh' : mode; pitModeT = mode === 'wall' ? 6 : mode === 'circle' ? 18 : 30;
+  const line = { wall: 'WALL OF DEATH! Split it down the middle… and WAIT for it!', circle: 'CIRCLE PIT! Run, run, RUN!', mosh: 'OPEN UP THE PIT!' }[mode];
+  pitMode = mode === 'mosh' ? 'mosh' : mode; pitModeT = mode === 'wall' ? 75 : mode === 'circle' ? 18 : 30; DJ.wallHold = mode === 'wall';
+  if (mode === 'wall') setTimeout(() => A.toast('⚔️ The pit is splitting. Hit 💥 GO! when you want them to charge.'), 1400);
   A.SFX && A.SFX.shout && A.SFX.shout(HYPE_CLIP, { vol: 1, rate: mode === 'wall' ? .9 : 1 }); window.CLUB && window.CLUB.kick();
   A.toast(`📣 “${line}”`); if (djFig && !djFig.ousted && !DJ.self) talk(djFig, line, 3);
   crowd(5).forEach((c, k) => setTimeout(() => floatText(c, pick(['🤘', 'YEAAAH!', 'LET’S GO!', mode === 'wall' ? '⚔️' : '🌀']), '#ff7bd5'), 200 + k * 150));
@@ -427,10 +477,11 @@ function callPit(mode) {
 }
 function physics(c, dt, i) {
   const p = c.g.position;
-  if (c.air) { c.vy -= 9.8 * dt; const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { c.vx *= -.4; c.vz *= -.4 } p.y += c.vy * dt; if (p.y > 2.6) { p.y = 2.6; c.vy = -Math.abs(c.vy) * .3 }
+  if (c.air) { c.vy -= 9.8 * dt; const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { const sp = Math.hypot(c.vx, c.vz); if (sp > 2.5) { snd('thud', { obj: c.g, vol: Math.min(.9, .3 + sp * .1) }); talk(c, pick(['OOF!', 'OW!', 'The WALL!']), 1.2); if (GORE() && sp > 4) splat(p.x, p.z, .25) } c.vx *= -.4; c.vz *= -.4 } p.y += c.vy * dt; if (p.y > 2.6) { p.y = 2.6; c.vy = -Math.abs(c.vy) * .3 }
     if (c.av) c.av.wrap.rotation.x += dt * Math.hypot(c.vx, c.vz) * .9;
     if (p.y <= 0) { const imp = Math.abs(c.vy) + Math.hypot(c.vx, c.vz) * .5; p.y = 0; c.air = false; c.vy = 0; if (c.av) c.av.wrap.rotation.set(0, 0, 0); snd('thud', { obj: c.g, vol: Math.min(.8, .2 + imp * .1) });
-      if (imp > 3.2 && c.av) knockDown(c, c.vx, c.vz); else if (imp > 2 && GORE()) splat(p.x, p.z, .2); else { c.pushed = Math.max(c.pushed || 0, .6); if (!c.anchor && !c.clubber) c.anchor = c.homeSpot || null } } return }
+      if (imp > 4.5 && !c.bounced) { c.bounced = true; c.air = true; c.vy = imp * .22; c.vx *= .5; c.vz *= .5; return } c.bounced = false;
+      if (imp > 2.4 && c.av) { knockDown(c, c.vx, c.vz); if (imp > 4 && GORE()) splat(p.x, p.z, .3) } else if (imp > 2 && GORE()) splat(p.x, p.z, .2); else { c.pushed = Math.max(c.pushed || 0, .6); if (!c.anchor && !c.clubber) c.anchor = c.homeSpot || null } } return }
   if (c.vx || c.vz) {
     const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt;
     if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { c.vx *= -.35; c.vz *= -.35 }
@@ -594,10 +645,13 @@ const eraOf = al => SH && SH.eraMap ? SH.eraMap.get(al.key) || null : null;
 function startShift(def0) {
   if (SH) return;
   if (C.shifts < def0.need) return A.toast(`Unlocks after ${def0.need} shifts`);
+  { const bl = shiftBlock(def0); if (bl) return A.toast(`That shift is ${bl}. Play your 🎤 ${C.gig.name} first, or cancel it on the DJ board.`) }
   const slot = def0.slot || nextSlot(def0), skipped = slot.day - C.cal.day; jumpTo(slot.day, slot.t);
   const def = { ...def0, n: def0.self ? 0 : popN(def0) }; const tillOpen = !def.dj;
+  if (messN() && !def.dj) { def.patience *= .82; popAdd(-1.5); setTimeout(() => A.toast(`🤢 ${messN()} mess${messN() === 1 ? '' : 'es'} still on the floor from the DJ night. Customers are tutting: less patience, popularity −1.5. Grab the mop!`), 3200) }
   const plan = planShift(def), extras = [];
-  for (let i = 0; i < def.browse; i++) extras.push(def.dj ? { kind: pick(KINDS), at: 2 + i * (def.len ? def.len * .6 / Math.max(1, def.browse) * (.5 + Math.random()) : 4 + Math.random() * 5), dance: true } : { kind: pick(KINDS), at: 8 + i * (20 + Math.random() * 25) });
+  const nightKinds = def.dj && DJ && DJ.night ? (DANCE.moodFor(DJ.night) === 'hard' ? ['Metalhead', 'Punk', 'Goth', 'Metalhead'] : ['Raver', 'Indie kid', 'Student', 'Raver']) : null, kindFor = () => nightKinds && Math.random() < .6 ? (KINDS.find(k => k.k === pick(nightKinds)) || pick(KINDS)) : pick(KINDS);
+  for (let i = 0; i < def.browse; i++) extras.push(def.dj ? { kind: kindFor(), at: 2 + i * (def.len ? def.len * .6 / Math.max(1, def.browse) * (.5 + Math.random()) : 4 + Math.random() * 5), dance: true } : { kind: pick(KINDS), at: 8 + i * (20 + Math.random() * 25) });
   if (def.thief && Math.random() < def.thief) extras.push({ kind: KINDS.find(k => k.k === 'Goth') || KINDS[0], at: 25 + Math.random() * 60, thief: true });
   extras.forEach(e => { e.look = newLook(e.kind); if (e.thief) e.look.hood = 0x161616 });
   const goals = def.self ? [] : GOALS.filter(g => !g.needs || (g.needs === 'thief' ? extras.some(e => e.thief) : def.seller)).sort(() => Math.random() - .5).slice(0, 2).map(g => ({ ...g, n: 0, done: false }));
@@ -653,6 +707,7 @@ function danceSpot() {
 function spawnExtra(e) {
   const c = makeCustomer(e.look, e.kind, pick(NAMES.filter(n => !people.some(x => x.name === n))), { browser: true, thief: !!e.thief, state: 'browse', req: { type: 'browse', short: 'Just browsing', text: '' } });
   const spot = e.dance ? danceSpot() : pick(BROWSE_SPOTS); if (e.dance) c.danceSpot = spot; c.path = [new THREE.Vector3(-1.2, 0, -1.6), new THREE.Vector3(spot[0], 0, spot[1])];
+  if (!e.dance && !e.thief && SH && !SH.def.dj) { c.stops = browsePlan(); const f = c.stops.shift(); if (f) { c.path = [new THREE.Vector3(-1.2, 0, -1.6), ...route(new THREE.Vector3(-1.2, 0, -1.6), f.p)]; c.lastArea = f.w } }
   c.browseT = e.dance ? 9999 : 14 + Math.random() * 14; if (e.dance) { c.dancer = true; c.clubber = true; doorFee(c) } snd('bell', { at: DOORP(), vol: .6 });
 }
 function exitPath(c) { const back = [...PATH_IN].reverse().map(([x, z]) => new THREE.Vector3(x, 0, z)); back.push(new THREE.Vector3(0, 0, .6)); return c.browser ? [new THREE.Vector3(-1.2, 0, -1.6), new THREE.Vector3(0, 0, -.25), new THREE.Vector3(0, 0, .6)] : back }
@@ -693,6 +748,8 @@ function give(h, c) {
   if (c.browser) return confront(c);
   if (c.state !== 'wait' && c.state !== 'upsell') return;
   if (c.slot !== 0) return talk(c, `I'm in the queue! Serve ${front() ? front().name : 'them'} first.`, 2.2);
+  if (c.req.type === 'buy') { if (h.held) A.putBack(h); return ringUp(c) }
+  if (c.req.type === 'booth') { const al = h.held && h.held.al; if (h.held) A.putBack(h); return allowBooth(c, al) }
   if (!h.held) { if (c.state === 'upsell') return talk(c, 'Go on then, what else would you recommend?', 2.5); return talk(c, reqText(c), 4) }
   const al = h.held.al;
   if (c.req.type === 'sell') return talk(c, 'I’m selling, not buying! Make me an offer.', 2.5);
@@ -802,7 +859,7 @@ function endShift(early) {
   const opening = C.shifts === 0 && !early ? 5 : 0; if (!C.week) C.week = { earned: C.earned, served: C.served, owned: C.owned.length, vips: C.vips, signed: C.signed.length };
   addCash(wage + goalBonus + opening); const counted = !SH.def.dj && (!early || done >= SH.plan.length / 2); if (counted) C.shifts++;
   advance(Math.max(0, SH.def.to * 60 - C.cal.t)); const dj = SH.def.dj ? djFinish(done) : null;
-  const total = SH.tips + SH.comm + wage + goalBonus + opening + (SH.door || 0) - SH.stolen - (dj ? dj.cost : 0); C.best = Math.max(C.best, total); save();
+  const total = SH.tips + SH.comm + wage + goalBonus + opening + (SH.door || 0) + (SH.bar || 0) - (dj && dj.bar ? dj.bar.staff : 0) - SH.stolen - (dj ? dj.cost : 0); C.best = Math.max(C.best, total); save();
   const avg = SH.log.length ? SH.log.reduce((a, l) => a + l.stars, 0) / SH.log.length : 0;
   const unlocked = SHIFTS.find(s => s.need === C.shifts && s.need > 0);
   let week = null; if (counted && C.shifts % 7 === 0) { const w = C.week; week = { earned: C.earned - w.earned, served: C.served - w.served, owned: C.owned.length - w.owned, vips: C.regulars.filter(r => r.stage >= 2).map(r => r.name), newVips: C.vips - w.vips, signed: C.signed.length - w.signed, rep: REPS[repTier()][1] }; C.week = null; save() }
@@ -846,7 +903,7 @@ const NIGHTS = [
 ];
 let DJ = null, booth = null, djAudio = null, djFig = null;
 /* who the resident DJ is: pick from every avatar in the shop (or leave it random) */
-const DJCHOICES = (() => { const seen = new Set(), out = []; ['DJ', 'wild', 'Goth', 'Indie kid', 'Crate digger', 'Student', 'Regular browser', 'Dad on a mission', 'Gift shopper'].forEach(k => (AVATARS[k] || []).forEach(([nm, id]) => { if (!seen.has(id)) { seen.add(id); out.push({ name: 'DJ ' + nm, id }) } })); return out })();
+const DJCHOICES = (() => { const seen = new Set(), out = []; ['DJ', 'Raver', 'Metalhead', 'Punk', 'wild', 'Goth', 'Indie kid', 'Crate digger', 'Student', 'Regular browser', 'Dad on a mission', 'Gift shopper', 'Pensioner', 'crowd'].forEach(k => (AVATARS[k] || []).forEach(([nm, id]) => { if (!seen.has(id)) { seen.add(id); out.push({ name: 'DJ ' + nm, id }) } })); return out })();
 const djChoice = () => C.djLook != null && DJCHOICES[C.djLook] ? DJCHOICES[C.djLook] : null;
 function cycleDJ(dir = 1) { const n = DJCHOICES.length; C.djLook = C.djLook == null ? (dir > 0 ? 0 : n - 1) : C.djLook + dir; if (C.djLook >= n || C.djLook < 0) C.djLook = null; save();
   const ch = djChoice(); if (djFig && !djFig.ousted) { disposeAvatar(djFig); if (djFig.av) { djFig.g.remove(djFig.av.wrap); djFig.av = null } djFig.g.children.forEach(o => { if (o !== djFig.bubble && o !== djFig.hit) o.visible = true }); djFig.look.av = ch ? ch.id : djFig.look.av; djFig.name = ch ? ch.name : djFig.name; attachAvatar(djFig); talk(djFig, `${djFig.name} in the house!`, 2.5) }
@@ -875,9 +932,9 @@ const spDev = () => A.LS ? A.LS.get('ss-sp-dev', '') : '';
 const djName = () => 'DJ ' + ((A.D && A.D.user) || 'You');
 const clamp01 = v => Math.max(0, Math.min(1, v));
 function hostNight(n, playlist) {
-  if (SH) return A.toast('Finish your shift first'); A.SP && A.SP.activate && A.SP.activate(); const cost = nightCost(); if (C.cash < cost) return A.toast(`A DJ costs ${money(cost)} tonight. You've got ${money(C.cash)}.`);
+  if (SH) return A.toast('Finish your shift first'); if (C.gig && C.gig.day === C.cal.day) return A.toast(`You're DJing ${C.gig.name} tonight! Start it from the board.`); A.SP && A.SP.activate && A.SP.activate(); const cost = nightCost() + (A.QS && A.QS.free ? 0 : djHire().fee); if (C.cash < cost + staffCost()) return A.toast(`${djHire().name}${staffCost() ? ' and your staff' : ''} cost ${money(cost + staffCost())} tonight. You've got ${money(C.cash)}.`);
   if (n.spotify && !playlist) { boardMode = 'playlists'; drawBoard(); return }
-  addCash(-cost); const own = ownFor(n), fit = Math.min(.6, own.length / 25), crowd = Math.round((3 + C.pop / 100 * 9) * (1 + fit) * (n.fav ? 1.2 : 1));
+  addCash(-cost); const own = ownFor(n), fit = Math.min(.6, own.length / 25), crowd = Math.round((3 + C.pop / 100 * 9) * (1 + fit) * (n.fav ? 1.2 : 1) * djHire().draw);
   const full = !!n.spotify || !!n.ytpl || fullOK(), len = full ? (n.spotify || n.ytpl ? 1260 : 1080) : 0;
   DJ = { night: n, own, playlist, cost, set: [], i: -1, on: false, cur: null, full, src: n.ytpl ? 'yt' : n.spotify ? 'sp' : srcFull() };
   boardMode = 'rota';
@@ -896,7 +953,7 @@ async function buildSet(n, ownList, count = 10) {
 }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]] } return a }
 function buildBooth() {
-  if (booth) { booth.visible = true; return } booth = new THREE.Group(); booth.position.set(-1.6, 0, -7.25); A.scene.add(booth);
+  if (booth) { booth.visible = true; if (booth.userData.block && !A.EXT.block.includes(booth.userData.block)) A.EXT.block.push(booth.userData.block); else if (!booth.userData.block) A.EXT.block.push(booth.userData.block = [-2.4, -.8, -7.6, -6.9]); return } booth = new THREE.Group(); booth.position.set(-1.6, 0, -7.25); A.scene.add(booth);
   A.box(1.5, .95, .55, A.M.black, 0, .475, 0, booth); A.box(1.56, .04, .6, A.M.metal, 0, .97, 0, booth);
   const front = A.canvasTex(1024, 256, (x, w, h) => { x.fillStyle = '#120a24'; x.fillRect(0, 0, w, h); x.font = '120px "Permanent Marker",cursive'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ff3d7f'; x.shadowBlur = 30; x.fillStyle = '#19e5d5'; x.fillText('DJ NIGHT', w / 2, h / 2) });
   const fm = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .35), new THREE.MeshBasicMaterial({ map: front })); fm.position.set(0, .6, .278); booth.add(fm);
@@ -905,6 +962,8 @@ function buildBooth() {
   booth.userData.src = new THREE.Object3D(); booth.userData.src.position.set(0, 1.4, 0); booth.add(booth.userData.src);
   booth.userData.lights = [0xff3d7f, 0x19e5d5, 0xffd23f].map((c, i) => { const l = new THREE.PointLight(c, 2.2, 6, 2); l.position.set(-1.5 + i * 1.5, 2.6, 1.6); booth.add(l); return l });
   A.EXT.block.push(booth.userData.block = [-2.4, -.8, -7.6, -6.9]);
+  // the space behind the decks: wide enough to stand in and walk along (the racks against the back wall start at about z -8.5)
+  A.EXT.walk.push((x, z) => booth && booth.visible && x > -2.55 && x < -.65 && z > -8.42 && z <= -7.6);
   booth.userData.pl = [booth.userData['p-0.4'], booth.userData['p0.4']].filter(Boolean); booth.userData.pl.forEach(P => { if (!A.EXT.decks.includes(P)) A.EXT.decks.push(P) });
 }
 const boothP = P => !!(booth && booth.userData.pl && booth.userData.pl.includes(P));
@@ -985,8 +1044,9 @@ function boothTick() { // follow what the shop's record player is doing on the b
 async function djStart(def) {
   buildBooth(); A.stop && A.stop(); const n = DJ ? DJ.night : NIGHTS[0], [bpm, mood] = vibeOf(n);
   if (window.CLUB) window.CLUB.on({ bpm, mood: mood === 'disco' ? 'party' : mood, palette: mood, energy: DJ.self ? DJ.energy : .8, id: n.id });
+  openBar(n);
   if (DJ.self) return gigStart();
-  const look = newLook(KINDS[5]); const ch = djChoice(); if (ch) look.av = ch.id; djFig = makeCustomer(look, { ...KINDS[5], k: 'resident DJ' }, ch ? ch.name : pick(['DJ Priya', 'DJ Sam-I-Am', 'DJ Vinyl Vic', 'DJ Nightingale', 'DJ Crewe Cut']), { slot: -1, npc: { vibe: 2, intro: '', spec: 'dj' }, djNPC: true });
+  const look = newLook(KINDS[5]); const ch = djChoice(); if (ch) look.av = ch.id; djFig = makeCustomer(look, { ...KINDS[5], k: 'resident DJ' }, ch ? ch.name : djHire().name, { slot: -1, npc: { vibe: 2, intro: '', spec: 'dj' }, djNPC: true });
   djFig.state = 'npc'; djFig.req = { type: 'npc', text: `Tonight: ${n.name}!`, short: 'DJ', accept: () => [0, ''] }; djFig.g.position.set(-1.6, 0, -7.75); djFig.path = []; djFig.g.rotation.y = 0;
   DJ.on = true; snd('cheer', { vol: .5 });
   if (n.spotify && DJ.playlist && A.SP) { try { await A.SP.playContext({ uri: DJ.playlist.uri, device: spDev() }); DJ.sp = true; talk(djFig, `Playing your playlist “${DJ.playlist.name}”, shuffled, full songs!`, 5) } catch (e) { A.toast(e.message); DJ.sp = false } return }
@@ -1084,7 +1144,10 @@ function djFinish(done) {
   popAdd(gain); C.buzz = C.cal.day + 3; C.nights++; (C.nightLog = C.nightLog || []).push({ day: C.cal.day, name: d.night ? d.night.name : 'DJ night' }); if (C.nightLog.length > 60) C.nightLog.shift(); save();
   if (djAudio) { djAudio.pause(); djAudio = null } if (d.sp && A.SP) A.SP.pause(); if (d.yt && A.YT) A.YT.pause(); window.CLUB && window.CLUB.off();
   if (booth) { booth.visible = false; const k = A.EXT.block.indexOf(booth.userData.block); if (k >= 0) A.EXT.block.splice(k, 1); booth.userData.block = null; if (booth.userData.console) { const m = booth.userData.console.userData.screen; const pi = A.pickables.indexOf(m); if (pi >= 0) A.pickables.splice(pi, 1); booth.remove(booth.userData.console) } booth = null }
-  deckDisc(0, null); deckDisc(1, null); if (d.cue) d.cue.forEach(c => { if (!c) return; if (c.virtual) { if (c.obj.parent) c.obj.parent.remove(c.obj) } else A.returnHome(c.obj, c.home, c.homeQ) }); if (liveDeck() >= 0) A.stop(); if (booth && booth.userData.pl) booth.userData.pl.forEach(P => { const k = A.EXT.decks.indexOf(P); if (k >= 0) A.EXT.decks.splice(k, 1) }); if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain, self, name: d.night && d.night.name }; DJ = null; drawCal(); drawGigPosters(); return out;
+  deckDisc(0, null); deckDisc(1, null); if (d.cue) d.cue.forEach(c => { if (!c) return; if (c.virtual) { if (c.obj.parent) c.obj.parent.remove(c.obj) } else A.returnHome(c.obj, c.home, c.homeQ) }); if (liveDeck() >= 0) A.stop(); if (booth && booth.userData.pl) booth.userData.pl.forEach(P => { const k = A.EXT.decks.indexOf(P); if (k >= 0) A.EXT.decks.splice(k, 1) }); if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const bar = { take: BAR.take || 0, served: BAR.served, fights: BAR.fights, ejected: BAR.ejected, refused: BAR.refused, staff: BAR.staffFee || 0, bouncer: staffOn('bouncer'), barman: staffOn('bar') };
+  if (BAR.fights > 2 && !staffOn('bouncer')) { const pen = Math.min(4, (BAR.fights - 2) * .6); gain = Math.max(0, gain - pen); bar.pen = pen; C.pop = Math.max(5, C.pop - pen) }
+  closeBar(); makeMess(heads);
+  const out = { door: SH ? SH.door : 0, heads, cost: d.cost || 0, gain, self, bar, name: d.night && d.night.name }; DJ = null; drawCal(); drawGigPosters(); return out;
 }
 
 /* ---------------------------------------------------------------
@@ -1335,7 +1398,7 @@ function drawConsole() {
   // requests, message and buttons
   if (DJ.msg) T(DJ.msg.text, 24, 586, 20, DJ.msg.col, 'left', 286); else if (DJ.reqs.length) T(`Requests: ${DJ.reqs.map(r => `${r.artist} (${r.c.name})`).join(' · ')}`, 24, 586, 20, '#ffd23f', 'left', 286);
   btn(318, 566, 100, 62, '🎚 ' + mixFxName(), '#9ad1ff', cycleMixFX);
-  btn(424, 566, 100, 62, '⚔️ Wall', '#ff9a3d', () => callPit('wall')); btn(530, 566, 100, 62, '🌀 Circle', '#ffd23f', () => callPit('circle'));
+  if (wallReady()) btn(424, 566, 100, 62, '💥 GO!', '#ff3d3d', wallGo); else btn(424, 566, 100, 62, '⚔️ Wall', '#ff9a3d', () => callPit('wall')); btn(530, 566, 100, 62, '🌀 Circle', '#ffd23f', () => callPit('circle'));
   btn(640, 566, 170, 62, DJ.hypeCD > 0 ? `📣 ${Math.ceil(DJ.hypeCD)}s` : '📣 Hype', '#ff7bd5', gigHype, DJ.hypeCD <= 0);
   btn(824, 566, 176, 62, 'End night', '#ff9a9a', () => endShift(true));
   if (booth && booth.userData.console) booth.userData.console.userData.tex.needsUpdate = true;
@@ -1355,7 +1418,7 @@ function drawLightsDesk(x, T, btn, X0, Y0, W0) {
 }
 function lightsPanelHTML() {
   const CL = window.CLUB; if (!CL || !CL.L || !DJ || !DJ.on) return ''; const L = CL.L, P = CL.PRESETS;
-  return `<h3>📣 Pit calls</h3><div class="row"><button class="b y" data-w="pit:wall">⚔️ Wall of death</button><button class="b" data-w="pit:circle">🌀 Circle pit</button><button class="b" data-w="pit:mosh">🤘 Open the pit</button></div>`+`<h3>💡 Lights for ${A.esc(DJ.night.name)}</h3><p class="hint">Saved for this genre. Strobe flashes quickly: leave it off if flashing lights bother you.</p><div class="row" style="flex-wrap:wrap">${Object.keys(P).map(id => `<button class="b${L.preset === id ? ' y' : ''}" data-w="lt:${id}">${A.esc(P[id].name)}</button>`).join('')}</div>
+  return `<h3>📣 Pit calls</h3><div class="row">${wallReady() ? '<button class="b r" data-w="pit:go">💥 GO! (charge)</button>' : '<button class="b y" data-w="pit:wall">⚔️ Wall of death (split)</button>'}<button class="b" data-w="pit:circle">🌀 Circle pit</button><button class="b" data-w="pit:mosh">🤘 Open the pit</button></div>`+`<h3>💡 Lights for ${A.esc(DJ.night.name)}</h3><p class="hint">Saved for this genre. Strobe flashes quickly: leave it off if flashing lights bother you.</p><div class="row" style="flex-wrap:wrap">${Object.keys(P).map(id => `<button class="b${L.preset === id ? ' y' : ''}" data-w="lt:${id}">${A.esc(P[id].name)}</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap">${CL.PALNAMES.map(p => `<button class="b${L.palette === p ? ' y' : ''}" data-w="lp:${p}">${p}</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap">${[['ball', 'Mirror ball'], ['heads', 'Beams'], ['lasers', 'Lasers'], ['floor', 'LED floor'], ['strobe', 'Strobe ⚠']].map(([k, l]) => `<button class="b${L[k] ? ' y' : ''}" data-w="lf:${k}">${L[k] ? '●' : '○'} ${l}</button>`).join('')}</div>
     <div class="row" style="flex-wrap:wrap">${[['speed', 'Speed', .2], ['bright', 'Brightness', .15], ['house', 'Darkness', .2]].map(([k, l, st]) => `<button class="b" data-w="lk:${k}:-${st}">${l} −</button><button class="b" data-w="lk:${k}:${st}">+ (${Math.round(L[k] * 100)}%)</button>`).join('')}</div>`;
@@ -1398,7 +1461,7 @@ function drawDJBoard(x, chalk, W, H) {
     chalk(`page ${gigPage + 1}/${pages}  ›`, W - 130, 610, 30, '#ffd23f', 'center'); boardRows.push([578, 640, () => { gigPage++; drawBoard() }]); return }
   const list = nightList(), per = 6, pages = Math.ceil(list.length / per); djPage = ((djPage % pages) + pages) % pages; const cost = nightCost();
   chalk('🎧 DJ NIGHTS', W / 2, 58, 48, '#ff7bd5', 'center');
-  chalk(`Hire a DJ: ${cost ? money(cost) : 'free (free play)'} · £1.50 a head on the door · popularity up · busier for 3 days`, W / 2, 94, 22, '#9fd8c4', 'center');
+  chalk(`${djHire().name}: ${cost + djHire().fee ? money(cost + djHire().fee) : 'free (free play)'}${staffCost() ? ` + staff ${money(staffCost())}` : ''} · £1.50 a head on the door · bar takings · busier for 3 days`, W / 2, 94, 22, '#9fd8c4', 'center');
   x.strokeStyle = '#ff7bd5'; x.lineWidth = 3; x.strokeRect(40, 108, W - 80, 54);
   if (C.gig) { chalk(`🎤 Your night: ${C.gig.name}, ${gigWhen(C.gig)} 8pm`, 60, 146, 28, '#ff7bd5', 'left', 700); chalk(C.gig.day === C.cal.day ? 'START ›' : 'cancel ✕', W - 60, 146, 26, '#ffd23f', 'right'); boardRows.push([108, 162, () => C.gig.day === C.cal.day ? startGig() : cancelGig()]) }
   else { chalk('🎤 Be the DJ yourself: pick a genre, advertise it, play it', 60, 146, 28, '#ff7bd5', 'left', 780); chalk('›', W - 60, 146, 30, '#ffd23f', 'right'); boardRows.push([108, 162, () => { boardMode = 'gig'; gigPage = 0; drawBoard() }]) }
@@ -1601,11 +1664,11 @@ function drawBoard() {
     chalk(`${calStr()} · ${hhmm(C.cal.t)}  ·  popularity ${Math.round(C.pop)}% (${REPS[repTier()][1]})  ·  wallet ${money(C.cash)}  ·  ${'★'.repeat(Math.round(stars()))}${'☆'.repeat(5 - Math.round(stars()))}`, W / 2, 104, 24, '#9fd8c4', 'center');
     if (C.gig) { chalk(`🎤 Your night: ${C.gig.name}, ${gigWhen(C.gig)} 8pm · ~${gigCrowd(C.gig)} expected${C.gig.day === C.cal.day ? ' · START ›' : ''}`, W / 2, 138, 24, '#ff7bd5', 'center'); boardRows.push([114, 148, () => C.gig.day === C.cal.day ? startGig() : (boardMode = 'dj', drawBoard())]) }
     const rh = Math.min(98, (C.gig ? 390 : 400) / SHIFTS.length), sm = rh < 90;
-    SHIFTS.forEach((s, i) => { const y = (C.gig ? 152 : 150) + i * rh, locked = C.shifts < s.need;
+    rotaOrder().forEach(({ s }, i) => { const y = (C.gig ? 152 : 150) + i * rh, locked = C.shifts < s.need, bl = !locked && shiftBlock(s), dim = locked || bl;
       x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 3; x.strokeRect(40, y + 4, W - 80, rh - 6);
-      chalk(s.name, 64, y + rh * (sm ? .5 : .55), sm ? 30 : 40, locked ? '#8a8a80' : '#f2efe6', 'left', 560);
-      chalk(locked ? `🔒 after ${s.need} shift${s.need === 1 ? '' : 's'}` : `${s.days ? s.days.map(d => DAYN[d]).join('/') + ' ' : ''}${s.from}:00–${s.to}:00 · next: ${slotLabel(s)} · ~${popN(s)} customers · £${s.wage} + tips`, 64, y + rh * .88, sm ? 18 : 24, locked ? '#777' : '#9fd8c4', 'left', 760);
-      chalk(locked ? '' : 'CLOCK IN ›', W - 64, y + rh * .62, sm ? 28 : 34, '#ffd23f', 'right');
+      chalk(s.name, 64, y + rh * (sm ? .5 : .55), sm ? 30 : 40, dim ? '#8a8a80' : '#f2efe6', 'left', 560);
+      chalk(locked ? `🔒 after ${s.need} shift${s.need === 1 ? '' : 's'}` : `${slotLabel(s)} · ${s.from}:00–${s.to}:00 · ~${popN(s)} customers · £${s.wage} + tips${bl ? ' · ⛔ ' + bl : ''}`, 64, y + rh * .88, sm ? 18 : 24, dim ? '#777' : '#9fd8c4', 'left', 760);
+      chalk(dim ? '' : 'CLOCK IN ›', W - 64, y + rh * .62, sm ? 28 : 34, '#ffd23f', 'right');
       boardRows.push([y + 4, y + rh - 2, () => startShift(s)]) });
     chalk('🎧 Host a DJ night ›', W / 4, 590, 32, '#ff7bd5', 'center'); boardRows.push([555, 600, () => { boardMode = 'dj'; djPage = 0; drawBoard() }]);
     chalk('🏠  Go home', W * .75, 590, 32, '#ff9a9a', 'center'); boardRows.push([600, 640, () => A.EXT.goHome && A.EXT.goHome()]);
@@ -1637,6 +1700,8 @@ function optionsFor(c) {
   if (c.state === 'upsell') return [['That’s all, cheers', () => { talk(c, 'Cheers! See you next time.', 2); c.state = 'paid'; setTimeout(() => leave(c), 1500) }]];
   if (c.state !== 'wait') return [];
   if (c.req.type === 'sell') return [[`Offer ${money(Math.max(1, Math.round(c.req.value * .6)))}`, () => offer(c, 'low')], [`Offer ${money(c.req.value)}`, () => offer(c, 'fair')], [`Pay ${money(c.req.ask)}`, () => offer(c, 'ask')], ['No thanks', () => offer(c, 'no')]];
+  if (c.req.type === 'buy') return [[`💷 Ring it up (${money(priceOf(c.req.answer))})`, () => ringUp(c)], ['Chat', () => chat(c)]];
+  if (c.req.type === 'booth') return [['🎧 Go ahead, use the booth', () => allowBooth(c)], ['Sorry, not right now', () => { talk(c, 'Oh. Okay then.', 2); unqueue(c); c.decided = true; c.browser = true; c.state = 'browse'; c.browseT = 0; c.stops = []; drawBoard(); hud(); A.ui() }]];
   const o = []; if (c.req.type === 'hum') o.push(['♪ Hum it again', () => hum(c)]); if (!c.chatted) o.push(['Chat', () => chat(c)]); if (!c.asked) o.push(['Tell me more', () => askMore(c)]);  if (SH.till < tillCap()) o.push([tillCap() > 9 ? 'Ask the till' : `Ask the till (${tillCap() - SH.till})`, () => askTill(c)]); if (c.req.vaulted && !c.ordered) o.push(['Order it in (£2)', () => orderIn(c)]); if (c.hooked && A.playing && A.playing.al === c.hooked) o.unshift(['Sell what’s playing', () => sellPlaying(c)]); o.push(['Sorry, can’t help', () => sorry(c)]); return o;
 }
 function drawBubble(c) {
@@ -1692,14 +1757,16 @@ export function renderPanel() {
     h += `<div class="shelf"><div class="hd"><span>Shift report: ${A.esc(r.def.name)}</span><span>${'★'.repeat(Math.round(r.avg))}</span></div>` +
       r.log.map(l => `<div class="hint">${l.score > 0 ? '✓' : '✗'} ${A.esc(l.name)}: ${A.esc(l.short)} ${l.extra === 'bought' ? '· you bought it' : l.extra === 'declined' ? '· no deal' : l.extra === 'skipped' ? '· sent on their way' : l.extra === 'ordered' ? '· ordered it in' : l.score > 0 ? '· tip ' + money(l.tip) + (l.extra === 'upsell' ? ' + upsell' : '') : '· walked out'}</div>`).join('') +
       r.goals.map(g => `<div class="hint">${g.done ? '✓' : '○'} Goal: ${A.esc(g.t)} ${g.done ? '+' + money(g.bonus) : ''}</div>`).join('') +
-      `<p><b>Wage ${money(r.wage)} · Commission ${money(r.comm)} · Tips ${money(r.tips)} · Goals ${money(r.goalBonus)}${r.stolen ? ` · Stolen −${money(r.stolen)}` : ''} · Total ${money(r.total)}</b></p>${r.dj ? `<p>🎧 Door ${money(r.dj.door)} from ${r.dj.heads} people · DJ fee ${money(r.dj.cost)} · popularity +${r.dj.gain.toFixed(1)}% · the shop will be busier for the next 3 days</p>${r.dj.self ? `<p>🎤 Your set: ${r.dj.self.played} tracks (${r.dj.self.fit} on-genre) · average energy ${Math.round(r.dj.self.avg * 100)}% · ${r.dj.self.reqs} request${r.dj.self.reqs === 1 ? '' : 's'} played · ${r.dj.self.mixes} smooth mixes · DJ tips ${money(r.dj.self.tips)}${r.dj.self.left ? ` · ${r.dj.self.left} walked out` : ''}${r.dj.self.best ? ` · best moment: “${A.esc(r.dj.self.best.title)}”` : ''}</p>` : ''}` : ''}${r.opening ? `<p>🎉 Opening day bonus: ${money(r.opening)}</p>` : ''}${r.unlocked ? `<p>🔓 New shift unlocked: <b>${A.esc(r.unlocked)}</b></p>` : ''}</div>`;
+      `<p><b>Wage ${money(r.wage)} · Commission ${money(r.comm)} · Tips ${money(r.tips)} · Goals ${money(r.goalBonus)}${r.stolen ? ` · Stolen −${money(r.stolen)}` : ''} · Total ${money(r.total)}</b></p>${r.dj ? `<p>🎧 Door ${money(r.dj.door)} from ${r.dj.heads} people · DJ fee ${money(r.dj.cost)} · popularity +${r.dj.gain.toFixed(1)}% · the shop will be busier for the next 3 days</p>${r.dj.bar ? `<p>🍺 Bar ${money(r.dj.bar.take)} from ${r.dj.bar.served} drinks${r.dj.bar.staff ? ` · staff wages −${money(r.dj.bar.staff)}` : ''} · ${r.dj.bar.fights} drunken scuffle${r.dj.bar.fights === 1 ? '' : 's'}${r.dj.bar.ejected ? ` · ${r.dj.bar.ejected} thrown out` : ''}${r.dj.bar.refused ? ` · ${r.dj.bar.refused} refused` : ''}${r.dj.bar.pen ? ` · no bouncer, so the trouble cost you ${r.dj.bar.pen.toFixed(1)}% popularity` : ''}</p><p class="hint">🧹 Tomorrow morning: mop the floor before you open (the mop’s by the counter).</p>` : ''}${r.dj.self ? `<p>🎤 Your set: ${r.dj.self.played} tracks (${r.dj.self.fit} on-genre) · average energy ${Math.round(r.dj.self.avg * 100)}% · ${r.dj.self.reqs} request${r.dj.self.reqs === 1 ? '' : 's'} played · ${r.dj.self.mixes} smooth mixes · DJ tips ${money(r.dj.self.tips)}${r.dj.self.left ? ` · ${r.dj.self.left} walked out` : ''}${r.dj.self.best ? ` · best moment: “${A.esc(r.dj.self.best.title)}”` : ''}</p>` : ''}` : ''}${r.opening ? `<p>🎉 Opening day bonus: ${money(r.opening)}</p>` : ''}${r.unlocked ? `<p>🔓 New shift unlocked: <b>${A.esc(r.unlocked)}</b></p>` : ''}</div>`;
     if (r.week) { const w = r.week; h += `<div class="shelf"><div class="hd"><span>📅 Week ${C.shifts / 7} recap</span><span>${A.esc(w.rep)}</span></div><div class="hint">Earned ${money(w.earned)} · ${w.served} customers served · ${w.owned} records added to your wall · ${w.signed} signed · ${w.newVips} new VIPs</div><div class="hint">Favourite regulars: ${w.vips.length ? w.vips.map(A.esc).join(', ') : 'none yet'}</div></div>` } }
   if (SH) h += `<p><b>On shift: ${A.esc(SH.def.name)}</b></p><div class="row"><button class="b r" data-w="end">End shift early</button></div>` + lightsPanelHTML();
-  else { h += '<h3>Staff rota</h3>'; SHIFTS.forEach((sf, i) => { const lock = C.shifts < sf.need;
-    h += `<div class="shelf"><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shift${sf.need === 1 ? '' : 's'}</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${sf.days ? sf.days.map(d => DAYN[d]).join('/') + ' · ' : ''}${sf.from}:00–${sf.to}:00${lock ? '' : ` · next: ${slotLabel(sf)}`} · ~${popN(sf)} customers at ${Math.round(C.pop)}% popularity · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
-  h += `<h3>Calendar</h3><p class="hint">📅 Day ${C.cal.day + 1}: ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, ${hhmm(C.cal.t)} · popularity <b>${Math.round(C.pop)}%</b>${buzzX() > 1 ? ' · 🔥 busy after your DJ night' : ''}. Shifts happen on set days; clocking in skips ahead to the next one. Sleep at home to move to the morning.</p>`;
+  else { h += '<h3>Staff rota (soonest first)</h3>'; rotaOrder().forEach(({ s: sf, i }) => { const lock = C.shifts < sf.need, bl = !lock && shiftBlock(sf);
+    h += `<div class="shelf"${bl ? ' style="opacity:.55"' : ''}><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shift${sf.need === 1 ? '' : 's'}</span>` : bl ? `<span class="hint">⛔ ${A.esc(bl)}</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${lock ? '' : `<b>${slotLabel(sf)}</b> · `}${sf.days ? sf.days.map(d => DAYN[d]).join('/') + ' · ' : ''}${sf.from}:00–${sf.to}:00 · ~${popN(sf)} customers at ${Math.round(C.pop)}% popularity · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
+  h += `<h3>Calendar</h3><p class="hint">📅 Day ${C.cal.day + 1}: ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, ${hhmm(C.cal.t)} · popularity <b>${Math.round(C.pop)}%</b>${buzzX() > 1 ? ' · 🔥 busy after your DJ night' : ''}. Shifts happen on set days, soonest first: clocking in skips ahead to that one. Shifts after a night you've booked are locked until you've played it. Sleep at home to move to the morning.</p>`;
   { const gl = nightList().filter(x => !x.spotify), fr = A.QS && A.QS.free;
-    h += `<h3>🎤 Be the DJ</h3>` + (C.gig ? `<p class="hint">Booked: <b>${A.esc(C.gig.ico + ' ' + C.gig.name)}</b> with ${A.esc(djName())}, ${gigWhen(C.gig)} at 8pm · ${PROMOS[C.gig.promo].name} · ~${gigCrowd(C.gig)} people expected${C.gig.hype ? ` · ${C.gig.hype} customers talking about it` : ''}.</p><div class="row">${C.gig.day === C.cal.day ? '<button class="b y" data-w="gigstart">Start your night</button>' : '<button class="b y" data-w="gigstart">Skip ahead and start</button>'}<button class="b" data-w="gigcancel">Cancel it</button></div>`
+    h += `<h3>🍺 Staff for DJ nights</h3><p class="hint">Paid each DJ night (yours or a hired DJ's). The bar always opens; without bar staff you serve the drinks yourself.</p>` + Object.entries(STAFF).map(([k, st]) => `<div class="shelf"><div class="hd"><span>${st.ico} ${st.n} · ${money(st.fee)} a night</span><button class="b ${staffOn(k) ? 'y' : ''}" data-w="staff:${k}">${staffOn(k) ? '✓ Hired' : 'Hire'}</button></div><div class="hint">${st.desc}</div></div>`).join('')
+      + `<h3>🎧 Hire a DJ</h3><div class="row">${DJ_ROSTER.map((d, i) => `<button class="b ${(C.djHire || 0) === i ? 'y' : ''}" data-w="djhire:${i}" title="${A.esc(d.blurb)}">${A.esc(d.name)}${d.fee ? ' +' + money(d.fee) : ''}${d.draw > 1 ? ` · ${Math.round((d.draw - 1) * 100)}% bigger crowd` : ''}${d.pop && C.pop < d.pop ? ' 🔒' : ''}</button>`).join('')}</div><p class="hint">${A.esc(djHire().name)}: ${A.esc(djHire().blurb)} Their fee is added to the cost of a hosted night.</p>`
+      + `<h3>🎤 Be the DJ</h3>` + (C.gig ? `<p class="hint">Booked: <b>${A.esc(C.gig.ico + ' ' + C.gig.name)}</b> with ${A.esc(djName())}, ${gigWhen(C.gig)} at 8pm · ${PROMOS[C.gig.promo].name} · ~${gigCrowd(C.gig)} people expected${C.gig.hype ? ` · ${C.gig.hype} customers talking about it` : ''}.</p><div class="row">${C.gig.day === C.cal.day ? '<button class="b y" data-w="gigstart">Start your night</button>' : '<button class="b y" data-w="gigstart">Skip ahead and start</button>'}<button class="b" data-w="gigcancel">Cancel it</button></div>`
       : `<p class="hint">Play a night yourself. Pick the genre and how hard to promote it: posters go up and customers talk about it. On the night you're behind the decks: on-genre tracks and requests lift the energy, off-genre tracks, repeats and silence kill it.</p><select id="gigsel" aria-label="Genre for your night" style="width:100%;margin:4px 0 8px">${gl.map((n, i) => `<option value="${i}">${n.ico} ${A.esc(n.name)}</option>`).join('')}</select><div class="row" style="flex-wrap:wrap">${PROMOS.map((p, i) => `<button class="b${i ? '' : ' y'}" data-w="gig:${i}">${p.ico} ${A.esc(p.name)} · ${fr || !p.cost ? 'free' : money(p.cost)} · ${p.when}</button>`).join('')}</div>`) }
   { const ch = djChoice(); h += `<h3>DJ nights</h3><div class="row"><button class="b" data-w="djprev">‹</button><span style="flex:1;text-align:center;font-weight:800">🎧 Resident DJ: ${A.esc(ch ? ch.name : 'random each night')}</span><button class="b" data-w="djnext">›</button></div>` }
   h += `${srcFull() ? `<div class="row"><button class="b" data-w="djfull">Songs: ${C.djFull !== false ? 'full songs on ' + srcName(srcFull()) : '30-second previews'} (switch)</button></div>` : '<p class="hint">Set up Spotify or YouTube (Music button) for full songs; otherwise DJs mix 30-second previews.</p>'}<p class="hint">Costs ${nightCost() ? money(nightCost()) : 'nothing in free play'}. People pay £1.50 on the door, dance, and ask for what the DJ plays. Popularity goes up and the shop is busier for 3 days.</p><div class="chips">${nightList().map((n, i) => `<button class="chip" data-w="dj:${i}">${n.ico} ${A.esc(n.name)}</button>`).join('')}</div>`;
@@ -1781,7 +1848,7 @@ function tick(dt) {
   A.camera.getWorldPosition(camP);
   const pit = pitOn();
   if (pit) { pitModeT -= dt; if (pitModeT <= 0) { const E = window.CLUB ? window.CLUB.energy : .6, roll = Math.random();
-      if (pitMode === 'wall') { pitMode = 'charge'; pitModeT = 2.4; snd('cheer', { at: new THREE.Vector3(PIT[0], 1.4, PIT[1]), vol: .9 }); window.CLUB && window.CLUB.hype && window.CLUB.hype(); const m = people.find(c => c.mosher); if (m) talk(m, 'GOOOOO!', 1.5) }
+      if (pitMode === 'wall') { DJ.wallHold = false; pitMode = 'charge'; pitModeT = 2.6; snd('cheer', { at: new THREE.Vector3(PIT[0], 1.4, PIT[1]), vol: .9 }); window.CLUB && window.CLUB.hype && window.CLUB.hype(); const m = people.find(c => c.mosher); if (m) talk(m, 'GOOOOO!', 1.5) }
       else if (pitMode === 'charge' || pitMode === 'circle') { pitMode = 'mosh'; pitModeT = 25 + Math.random() * 20 }
       else if (E > .7 && roll < .5) { pitMode = 'circle'; pitModeT = 14 + Math.random() * 8; A.toast('🌀 Circle pit!'); const m = people.find(c => c.mosher); if (m) talk(m, 'CIRCLE PIT! ☝️🌀', 2.5) }
       else if (E > .75 && roll < .75 && people.filter(c => c.mosher).length >= 6) { pitMode = 'wall'; pitModeT = 6; A.toast('⚔️ Wall of death! The pit splits in two…'); const m = people.find(c => c.mosher); if (m) talk(m, 'Open it up! WALL OF DEATH!', 3) }
@@ -1792,13 +1859,15 @@ function tick(dt) {
   playerPush(dt); collide(dt); goreTick(dt);
   for (let i = people.length - 1; i >= 0; i--) { const c = people[i];
     if (c.sayT > 0) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; drawBubble(c) } }
-    if (c.carried) { const wp = c.g.getWorldPosition(new THREE.Vector3()); c.cv.copy(wp).sub(c.cPrev).divideScalar(Math.max(dt, 1e-3)); c.cPrev.copy(wp); if (c.av) DANCE.pose(c, 'stagger', performance.now() / 120, 1, 0); if (c.carried === 'screen') { c.bubble.visible = false; c._bh = true } else c.bubble.lookAt(camP); continue }
+    if (c.carried) { const wp = c.g.getWorldPosition(new THREE.Vector3()); carryCollide(c, wp, dt); c.cv.copy(wp).sub(c.cPrev).divideScalar(Math.max(dt, 1e-3)); c.cPrev.copy(wp); if (c.av) DANCE.pose(c, 'stagger', performance.now() / 120, 1, 0); if (c.carried === 'screen') { c.bubble.visible = false; c._bh = true } else c.bubble.lookAt(camP); continue }
     if (c._bh) { c._bh = false; drawBubble(c) }
     physics(c, dt, i);
     if (c.pushed > 0) { c.pushed -= dt; stagger(c, dt);
       if (c.pushed <= 0) { if (c.av) c.av.wrap.rotation.set(0, 0, 0); if (c.anchor && !c.mosher && c.state !== 'leaving' && c.g.position.distanceTo(c.anchor) > .25) c.path = [c.anchor.clone()]; c.anchor = null }
       c.bubble.lookAt(camP); continue }
     if (c.grudge && fightTick(c, dt)) { c.bubble.lookAt(camP); continue }
+    if ((BAR.on || c.staff) && barTick(c, dt, i)) { c.bubble.lookAt(camP); continue }
+    if (c.state === 'booth' && npcExtraTick(c, dt, i)) { c.bubble.lookAt(camP); continue }
     const tgt = c.path[0];
     if (tgt) { const d = tgt.clone().sub(c.g.position); d.y = 0; const L = d.length(), sp = (c.thief && c.state === 'leaving' ? 1.4 : 1) * dt;
       if (L <= sp) { c.g.position.copy(tgt); c.path.shift() } else { d.multiplyScalar(sp / L); c.g.position.add(d); c.g.rotation.y = Math.atan2(d.x, d.z) }
@@ -1810,16 +1879,267 @@ function tick(dt) {
       if (c.state === 'leaving') { if (c.thief && !c.caught && SH) { SH.stolen += 8; addCash(-Math.min(8, C.cash)); A.toast('Someone walked out with a record! £8 off your takings.'); snd('no', { vol: .5 }) } A.scene.remove(c.g); disposeAvatar(c); people.splice(i, 1); continue }
       const lvl = onAir() ? (c.clubber && DJ && DJ.self ? DJ.lvl : c.npc ? c.npc.vibe : c.state === 'wait' || c.state === 'upsell' ? (c.vibe === -1 ? -1 : c.vibe === 1 || c.dancer ? 2 : 1) : c.dancer ? 2 : 1) : 0;
       if (c.state === 'browse') { c.browseT -= dt; const look = Math.sin(performance.now() / (c.thief ? 300 : 900) + i) * (c.thief ? .8 : .3); if (lvl) groove(c, lvl, performance.now() / 1000, i); else { if (c.av) { poseAvatar(c, 0, look); c.av.wrap.position.y = 0; c.av.wrap.rotation.y = 0 } else c.head.rotation.y = look }
-        if (c.browseT <= 0) { if (!c.thief && !c.bored) { if (has('bargain') && SH) { addCash(1.5); SH.comm += 1.5; snd('till', { at: TILLP(), vol: .5 }); talk(c, 'Grabbed one from the bargain bin! +£1.50', 2) } else talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); if (Math.random() < .5) addReturn() } c.state = 'leaving'; c.path = exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
+        if (c.browseT <= 0 && browseNext(c)) { }
+        else if (c.browseT <= 0) { if (!c.thief && !c.bored) { if (has('bargain') && SH) { addCash(1.5); SH.comm += 1.5; snd('till', { at: TILLP(), vol: .5 }); talk(c, 'Grabbed one from the bargain bin! +£1.50', 2) } else talk(c, pick(['Cheers!', 'Might come back for that.', 'Nice shop!']), 2); if (Math.random() < .5) addReturn() } c.state = 'leaving'; c.path = areaAt(c.g.position.x) !== 'shop' ? [...route(c.g.position, new THREE.Vector3(-1.2, 0, -1.6)), ...exitPath(c).slice(1)] : exitPath(c); const k = A.pickables.indexOf(c.hit); if (k >= 0 && !c.thief) A.pickables.splice(k, 1) } }
       else { const want = Math.atan2(camP.x - c.g.position.x, camP.z - c.g.position.z); let df = want - c.g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); c.g.rotation.y += df * Math.min(1, dt * 3);
         if (c.av && c.walk) { poseAvatar(c, 0); c.walk = 0 } c.head.position.y = c.look.h * .87 + Math.sin(performance.now() / 600 + i) * .004;
         if (lvl) { groove(c, lvl, performance.now() / 1000, i); c.grooving = true } else if (c.grooving) { c.grooving = false; groove(c, 0, 0, i); if (c.av) poseAvatar(c, 0) } }
+      if (c.drunk) drunkFX(c, i);
     }
     c.bubble.lookAt(camP);
   }
   if (ticket && A.xr()) { const left = A.ctrls.find(s => s.src && s.src.handedness === 'left') || A.ctrls[1]; if (left && ticket.parent !== left.grip) left.grip.add(ticket); drawTicket() }
   else if (ticket) ticket.visible = false;
 }
+
+/* ---------------------------------------------------------------
+   BROWSERS USE THE WHOLE SHOP: some wander into The Stacks or the listening room, some just pick a record off the
+   shelf and bring it to the till, and some ask to use the listening booth and play something themselves.
+   --------------------------------------------------------------- */
+const areaAt = x => x < -6 ? 'hall' : x > 6 ? 'room' : 'shop';
+function route(from, to) { const V = (x, z) => new THREE.Vector3(x, 0, z), a = areaAt(from.x), b = areaAt(to.x), pts = [];
+  if (a !== b) { if (a === 'hall') pts.push(V(-6.7, -5), V(-5.2, -5)); if (a === 'room') pts.push(V(6.8, -4.5), V(5.2, -4.5)); if (b === 'hall') pts.push(V(-5.2, -5), V(-6.7, -5)); if (b === 'room') pts.push(V(5.2, -4.5), V(6.8, -4.5)) }
+  pts.push(to.clone ? to.clone() : V(to[0], to[1])); return pts }
+function stacksSpot() { const cs = (A.crates || []).filter(c => c.g && c.list && c.list.length); if (!cs.length || !A.HALL || !A.HALL.ok) return null; for (let k = 0; k < 12; k++) { const c = pick(cs), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(c.g.getWorldQuaternion(new THREE.Quaternion())), p = c.g.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, .85); p.y = 0; if (p.x < -6.6 && (!A.walkable || A.walkable(p.x, p.z))) return p } return null }
+function roomSpot() { const P = A.platter, base = P ? P.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(9, 0, -4.5), c = new THREE.Vector3(8.5, 0, -4.5), d = c.clone().sub(base.setY(0)); d.y = 0; if (d.length() < .01) d.set(-1, 0, 0); const p = base.clone().add(d.normalize().multiplyScalar(.75)); p.y = 0; return p }
+function browsePlan() { const n = 1 + Math.floor(Math.random() * 3), out = [];
+  for (let i = 0; i < n; i++) { const w = wpick({ shop: 3, stacks: A.HALL && A.HALL.ok ? 2.2 : 0, room: 1.2, bargain: .7 }); const p = w === 'stacks' ? stacksSpot() : w === 'room' ? roomSpot().add(new THREE.Vector3((Math.random() - .5) * .8, 0, (Math.random() - .5) * 1.2)) : w === 'bargain' ? new THREE.Vector3(3.6, 0, -1.9) : (() => { const s = pick(BROWSE_SPOTS); return new THREE.Vector3(s[0], 0, s[1]) })(); if (p) out.push({ p, w }) }
+  return out }
+function browseNext(c) { // called when a browser finishes looking at one spot. true = it's handled
+  if (c.thief || c.clubber || !SH || SH.def.dj) return false;
+  if (c.stops && c.stops.length) { const s = c.stops.shift(); c.path = route(c.g.position, s.p); c.browseT = 10 + Math.random() * 14; c.lastArea = s.w;
+    if (s.w === 'stacks' && Math.random() < .3) setTimeout(() => talk(c, pick(['Ooh, The Stacks!', 'Time for a proper dig.', 'Let’s see what’s back here…']), 2), 600); return true }
+  if (c.decided) return false; c.decided = true;
+  const r = Math.random(), boothOK = !A.playing && !(DJ && DJ.on) && SH.serving;
+  if (boothOK && r < (c.lastArea === 'room' ? .45 : .16) && joinQueue(c, 'booth')) return true;
+  if (r < .55 && SH.serving && joinQueue(c, 'buy')) return true;
+  if (c.path && c.path.length === 0 && areaAt(c.g.position.x) !== 'shop') { c.path = route(c.g.position, new THREE.Vector3(-1.2, 0, -1.6)); c.browseT = .1; c.stops = []; return true }
+  return false }
+function shelfRecord(c) { const pool = A.ALL.filter(a => !a.single && a.n >= 2 && !(A.isOut && A.isOut(a.key))); return pool.length ? pick(pool.slice(0, 1500)) : null }
+function holdRecord(c, al) { if (c.recProp) c.g.remove(c.recProp); if (!al) { c.recProp = null; return } const m = new THREE.Mesh(new THREE.PlaneGeometry(.27, .27), new THREE.MeshBasicMaterial({ map: A.tex(al), side: THREE.DoubleSide })); A.wantCover && A.wantCover(al); const h = (c.av ? c.av.h : c.look.h) || 1.7; m.position.set(0, h * .55, .2); c.g.add(m); c.recProp = m }
+function joinQueue(c, type, al0) {
+  if (!SH || SH.def.dj || !SH.serving || SH.queue.length >= SPOTS.length) return false;
+  const al = type === 'buy' ? (al0 || shelfRecord(c)) : null; if (type === 'buy' && !al) return false;
+  c.browser = false; c.state = 'walkin'; c.slot = SH.queue.length; SH.queue.push(c); c.p = 1; c.patMax = SH.def.patience * (c.kind.pat || 1) * 1.25; c.help = 0; c.clues = 0; c.chatted = c.asked = false;
+  c.req = type === 'buy' ? { type: 'buy', base: 3, short: `Buying: ${al.t}`, answer: al, g: gOf(al), text: `${pick(['Just this one, please!', 'I’ll take this, cheers.', 'Found it! How much is it?', 'Can I get this one?'])} “${al.t}” by ${al.a}.`, accept: () => [1, ''] }
+    : { type: 'booth', base: 2, short: 'Listening booth?', text: pick(['Mind if I have a listen in the booth first?', 'Can I try something in the listening booth?', 'Is the listening booth free? I want to hear something.']), accept: () => [0, ''] };
+  if (type === 'buy') { holdRecord(c, al); talk(c, pick(['Right, this one.', 'Sold!', 'Got to have it.']), 1.6) }
+  const pts = route(c.g.position, new THREE.Vector3(-1.85, 0, -4.2)); pts.push(new THREE.Vector3(-3.9, 0, -4.15), new THREE.Vector3(SPOTS[c.slot][0], 0, SPOTS[c.slot][1])); c.path = pts;
+  drawBubble(c); drawBoard(); hud(); A.ui(); return true }
+function unqueue(c) { SH.queue = SH.queue.filter(x => x !== c); SH.queue.forEach((x, k) => { if (x.slot !== k) { x.slot = k; x.path = [new THREE.Vector3(SPOTS[k][0], 0, SPOTS[k][1])]; if (x.state === 'wait') x.state = 'walkin' } }) }
+function ringUp(c) { if (!c || c.req.type !== 'buy' || c.state !== 'wait') return; const al = c.req.answer, pr = priceOf(al), comm = Math.round(pr * .1 * 100) / 100, tip = Math.round((.3 + Math.random() * 1.2) * SH.def.tipX * 100) / 100;
+  SH.comm += comm; SH.tips += tip; addCash(comm + tip); snd('till', { at: TILLP(), vol: .7 }); floatText(c, `+${money(comm + tip)}`, '#5bd17a'); finishCustomer(c, 1, tip, 'shelf'); addXP(2, pos(c));
+  talk(c, `${money(pr)}? Bargain. Cheers!`, 2); holdRecord(c, null); c.state = 'paid'; setTimeout(() => leave(c), 1500); hud() }
+function allowBooth(c, al) { if (!c || c.req.type !== 'booth' || c.state !== 'wait') return; unqueue(c); c.state = 'booth'; c.browser = true; c.booth = { al: al || shelfRecord(c), t: 0, played: false };
+  talk(c, al ? `Ooh, “${al.t}”? Go on then!` : pick(['Cheers! Won’t be long.', 'Ta! Back in a bit.', 'Brilliant, thanks!']), 2); c.path = route(c.g.position, roomSpot()); drawBubble(c); drawBoard(); hud(); A.ui() }
+function npcExtraTick(c, dt, i) { // the listening booth visit
+  if (c.state !== 'booth' || c.path.length) return false; const b = c.booth; if (!b) return false;
+  if (!b.played) { b.played = true; if (!A.playing && A.platter && A.playVirtual && b.al) { A.playVirtual(A.platter, b.al, null); b.mine = true; talk(c, `Let’s hear “${b.al.t}”…`, 2.5) } else talk(c, 'Oh, something’s already on. I’ll listen to this.', 2.4) }
+  b.t += dt; const P = A.platter ? A.platter.getWorldPosition(new THREE.Vector3()) : null; if (P) c.g.rotation.y = Math.atan2(P.x - c.g.position.x, P.z - c.g.position.z);
+  groove(c, 1, performance.now() / 1000, i); if (b.t > 8 && !b.said) { b.said = true; talk(c, pick(['Ooh, this is good.', 'Hmm, not sure about this bit.', 'What a tune!', 'Bit of alright, this.']), 2.2) }
+  if (b.t > 34 + (i % 5) * 4) { const buy = Math.random() < .55; if (b.mine && A.playing && A.playing.al === b.al) A.stop(); c.booth = null; c.state = 'browse'; c.decided = true;
+    if (buy && joinQueue(c, 'buy', b.al)) talk(c, 'Sold! I’m having it.', 2); else { talk(c, pick(['Not for me. Thanks though!', 'Nah, I’ll leave it.']), 2); c.state = 'browse'; c.browseT = 0; c.stops = [] } }
+  return true }
+
+/* ---------------------------------------------------------------
+   THE BAR, STAFF AND THE MORNING AFTER
+   On DJ nights a pop-up bar opens at the back right of the shop. Clubbers get thirsty, queue at the bar and
+   order: serve them yourself (tap them) or hire bar staff. Every drink makes them louder, wobblier and, past a
+   point, likely to start on someone. A hired bouncer walks troublemakers out; without one it's down to you.
+   Hire a better DJ to pull a bigger crowd. Next morning the floor is sticky: grab the mop by the counter.
+   --------------------------------------------------------------- */
+const DRINKS = { pint: { n: '🍺 Pint', p: 5, d: 1 }, cider: { n: '🍏 Cider', p: 5, d: 1 }, cocktail: { n: '🍸 Cocktail', p: 8, d: 1.4 }, shots: { n: '🥃 Shots', p: 6, d: 2.2 }, water: { n: '💧 Water', p: 0, d: -1.6 } };
+const STAFF = { bar: { n: 'Bar staff', fee: 25, ico: '🍺', desc: 'Serves drinks for you and cuts people off when they’ve had enough' }, bouncer: { n: 'Bouncer', fee: 30, ico: '🕴', desc: 'Breaks up fights and walks troublemakers out' } };
+const DJ_ROSTER = [
+  { name: 'DJ Crewe Cut', fee: 0, draw: 1, blurb: 'Local lad. Cheap and cheerful.' },
+  { name: 'DJ Vinyl Vic', fee: 15, draw: 1.25, blurb: 'Knows a crowd. Brings a few mates.' },
+  { name: 'DJ Nightingale', fee: 35, draw: 1.5, blurb: 'Proper following round Cheshire.' },
+  { name: 'MC Big Sal', fee: 70, draw: 1.9, pop: 40, blurb: 'Sells out everywhere. Needs a 40% popular shop.' } ];
+const djHire = () => DJ_ROSTER[Math.min(DJ_ROSTER.length - 1, C.djHire || 0)];
+const staffOn = k => !!(C.staff && C.staff[k]);
+const staffCost = () => Object.keys(STAFF).reduce((a, k) => a + (staffOn(k) ? STAFF[k].fee : 0), 0) * (A.QS && A.QS.free ? 0 : 1);
+const BAR = { on: false, g: null, spots: [[3.15, -6.78], [3.65, -6.78], [4.15, -6.78], [4.65, -6.78]], taken: [null, null, null, null], barman: null, bouncer: null, served: 0, fights: 0, ejected: 0, refused: 0, cutT: 0 };
+const barWay = () => new THREE.Vector3(1.75, 0, -5.2); // the gap between the middle racks, on the way to the bar
+function buildBar() {
+  if (BAR.g) { BAR.g.visible = true; if (!A.EXT.block.includes(BAR.block)) A.EXT.block.push(BAR.block); return }
+  const g = BAR.g = new THREE.Group(); g.position.set(3.9, 0, -7.45); A.scene.add(g);
+  const top = A.M.wood || A.M.woodDark, dark = A.M.woodDark || A.M.black;
+  A.box(1.9, 1.02, .48, dark, 0, .51, 0, g); A.box(2.0, .05, .6, top, 0, 1.045, .02, g); A.box(1.9, .06, .05, A.M.metal || dark, 0, .2, .26, g);
+  const front = A.canvasTex(1024, 256, (x, w, h) => { x.fillStyle = '#16100a'; x.fillRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '130px "Permanent Marker",cursive'; x.shadowColor = '#ffb347'; x.shadowBlur = 28; x.fillStyle = '#ffd27a'; x.fillText('THE BAR', w / 2, h / 2 + 6) });
+  const fm = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .42), new THREE.MeshBasicMaterial({ map: front, toneMapped: false })); fm.position.set(0, .62, .245); g.add(fm);
+  // taps and bottles
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xd9d9e0, metalness: .9, roughness: .2 });
+  [-.35, -.15, .05].forEach((x, i) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .22, 10), chrome); t.position.set(x, 1.18, -.08); g.add(t); const hd = new THREE.Mesh(new THREE.BoxGeometry(.04, .07, .02), new THREE.MeshBasicMaterial({ color: [0xffb347, 0x5bd17a, 0x3a86ff][i], toneMapped: false })); hd.position.set(x, 1.33, -.08); g.add(hd) });
+  const bcol = [0x2e7d4f, 0x8a3b12, 0xd8d0c0, 0x1d3857, 0x6a1b2a, 0xc9a227];
+  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, .26, 10), new THREE.MeshStandardMaterial({ color: bcol[i % bcol.length], roughness: .15, metalness: .1, transparent: true, opacity: .85 })); b.position.set(.35 + (i % 3) * .2, 1.2 + Math.floor(i / 3) * 0, -.12 + Math.floor(i / 3) * .08); g.add(b) }
+  // neon sign above, with a warm light
+  const neon = A.canvasTex(512, 160, (x, w, h) => { x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '96px "Permanent Marker",cursive'; x.shadowColor = '#ff3d7f'; x.shadowBlur = 24; x.fillStyle = '#ff7bd5'; x.fillText('BAR ★', w / 2, h / 2) });
+  const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.0, .31), new THREE.MeshBasicMaterial({ map: neon, transparent: true, toneMapped: false, depthWrite: false })); nm.position.set(0, 2.45, -.6); g.add(nm);
+  const pl = new THREE.PointLight(0xffb36b, 3, 4.5, 1.6); pl.position.set(0, 2.1, .4); g.add(pl); BAR.light = pl;
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(2, 1.1, .6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .55; hit.userData = { type: 'bar' }; g.add(hit); A.pickables.push(hit);
+  A.EXT.block.push(BAR.block = [2.9, 4.9, -7.72, -7.18]);
+  A.EXT.walk.push((x, z) => BAR.g && BAR.g.visible && x > 2.95 && x < 4.85 && z > -8.42 && z <= -7.72);
+}
+function hideBar() { if (!BAR.g) return; BAR.g.visible = false; const k = A.EXT.block.indexOf(BAR.block); if (k >= 0) A.EXT.block.splice(k, 1) }
+function staffLook(kind, shirt) { const L = newLook(kind); L.shirt = shirt; return L }
+function openBar(night) {
+  buildBar(); Object.assign(BAR, { on: true, taken: [null, null, null, null], served: 0, fights: 0, ejected: 0, refused: 0, take: 0, staffFee: staffCost(), cutT: 0 });
+  if (BAR.staffFee) { addCash(-BAR.staffFee); }
+  if (staffOn('bar')) { const c = BAR.barman = makeCustomer(staffLook(KINDS[0], 0x111111), { ...KINDS[0], k: 'bar staff' }, pick(['Jo', 'Kaz', 'Lee', 'Tasha', 'Mike']), { npc: { vibe: 1, intro: '', spec: 'bar' }, staff: 'bar' });
+    c.state = 'npc'; c.req = { type: 'npc', text: 'Bar staff', short: 'BAR', accept: () => [0, ''] }; c.g.position.set(3.9, 0, -8.05); c.g.rotation.y = 0; c.path = []; c.feisty = false; drawBubble(c) }
+  if (staffOn('bouncer')) { const c = BAR.bouncer = makeCustomer(staffLook(KINDS[3], 0x0b0b0b), { ...KINDS[3], k: 'bouncer' }, pick(['Big Tony', 'Dez', 'Mo', 'Karl']), { npc: { vibe: 0, intro: '', spec: 'bouncer' }, staff: 'bouncer' });
+    c.state = 'npc'; c.req = { type: 'npc', text: 'Bouncer', short: 'DOOR', accept: () => [0, ''] }; c.g.position.set(1.45, 0, -.95); c.g.rotation.y = Math.PI; c.path = []; c.feisty = false; c.look.h = Math.max(c.look.h, 1.85); c.mass = 1.6; drawBubble(c) }
+}
+function closeBar() {
+  if (!BAR.on) return; BAR.on = false; hideBar();
+  [BAR.barman, BAR.bouncer].forEach(c => { if (c && people.includes(c)) { c.state = 'browse'; leave(c) } }); BAR.barman = BAR.bouncer = null;
+  people.forEach(c => { if (c.glass) { c.g.remove(c.glass); c.glass = null } c.bar = null });
+}
+function glassFor(kind) { const g = new THREE.Group();
+  if (kind === 'cocktail') { const cup = new THREE.Mesh(new THREE.ConeGeometry(.045, .07, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xff5fa2, transparent: true, opacity: .8 })); cup.rotation.x = Math.PI; cup.position.y = .1; const st = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, .07, 6), new THREE.MeshStandardMaterial({ color: 0xffffff })); st.position.y = .035; g.add(cup, st) }
+  else if (kind === 'shots') { for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(.016, .014, .045, 8), new THREE.MeshStandardMaterial({ color: 0xc98a2b, transparent: true, opacity: .85 })); s.position.set(i * .035 - .017, .02, 0); g.add(s) } }
+  else { const col = kind === 'water' ? 0xbfe6ff : kind === 'cider' ? 0xe6c35a : 0xd28a1e; const b = new THREE.Mesh(new THREE.CylinderGeometry(.034, .028, .13, 12), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: .8, roughness: .1 })); b.position.y = .065; g.add(b);
+    if (kind !== 'water') { const f = new THREE.Mesh(new THREE.CylinderGeometry(.035, .034, .025, 12), new THREE.MeshStandardMaterial({ color: 0xfff6e0 })); f.position.y = .14; g.add(f) } }
+  return g }
+function holdGlass(c, kind) { if (c.glass) c.g.remove(c.glass); const g = c.glass = glassFor(kind), h = (c.av ? c.av.h : c.look.h) || 1.7; g.position.set(.2, h * .56, .16); c.g.add(g) }
+const drunkLvl = c => (c.drunk || 0) >= 5.5 ? 3 : (c.drunk || 0) >= 3.5 ? 2 : (c.drunk || 0) >= 1.8 ? 1 : 0;
+function wantFor(c) { const d = c.drunk || 0; if (d > 6 && Math.random() < .25) return 'water'; return wpick(d > 3 ? { pint: 3, shots: 3, cocktail: 1, cider: 1 } : { pint: 4, cider: 2, cocktail: 2, shots: 1, water: .4 }) }
+const ORDER_LINES = { pint: ['Pint of lager, please!', 'Pint, mate!', 'Whatever’s on tap!'], cider: ['Cider please!', 'Pint of cider!'], cocktail: ['Something pink with an umbrella!', 'A cocktail, please!', 'Espresso martini?'], shots: ['SHOTS! SHOTS! SHOTS!', 'Two tequilas!', 'Jäger bombs!'], water: ['Just a water…', 'Water please. I’m dying.'] };
+function goBar(c) {
+  const k = BAR.taken.findIndex(x => !x || !people.includes(x) || x.bar == null);
+  if (k < 0) { c.thirst = 8 + Math.random() * 10; return }
+  BAR.taken[k] = c; c.bar = { st: 'to', spot: k, want: wantFor(c), t: 0 };
+  const [sx, sz] = BAR.spots[k]; c.path = [barWay(), new THREE.Vector3(sx, 0, sz)];
+  if (Math.random() < .4) talk(c, pick(['Drink!', 'Bar run!', 'Anyone want anything?', 'My round!']), 1.6);
+}
+function leaveBar(c) { if (!c.bar) return; BAR.taken[c.bar.spot] = null; c.bar = null; c.thirst = 45 + Math.random() * 70 + (c.drunk || 0) * 6;
+  const ds = c.danceSpot; c.path = [barWay(), ds ? new THREE.Vector3(ds[0], 0, ds[1]) : new THREE.Vector3(-1.2 + (Math.random() - .5) * 3, 0, -5)] }
+function serveDrink(c, kind, by) {
+  if (!c.bar || c.bar.st !== 'wait') return; kind = kind || c.bar.want; const D = DRINKS[kind];
+  if (kind !== 'water' && (c.drunk || 0) >= 6.5 && by !== 'force') { // over the limit: refuse
+    BAR.refused++; talk(by === 'staff' ? BAR.barman : c, by === 'staff' ? 'You’ve had enough, mate. Here’s a water.' : 'Aww, c’mon!', 2.2);
+    if (by === 'staff') kind = 'water'; else return refuseDrink(c) }
+  const d2 = DRINKS[kind]; if (d2.p) { addCash(d2.p); if (SH) SH.bar = (SH.bar || 0) + d2.p; BAR.take = (BAR.take || 0) + d2.p; snd('till', { at: new THREE.Vector3(3.9, 1.1, -7.4), vol: .45 }); floatText(c, `+${money(d2.p)} ${d2.n.split(' ')[0]}`, '#ffd27a') }
+  else floatText(c, '💧', '#bfe6ff');
+  c.drunk = Math.max(0, (c.drunk || 0) + d2.d); BAR.served++; holdGlass(c, kind); c.drinkT = 22 + Math.random() * 18; c.drinkK = kind;
+  if (by !== 'staff') snd('pour', { at: new THREE.Vector3(3.9, 1.1, -7.4), vol: .5 });
+  talk(c, kind === 'water' ? pick(['Cheers…', 'Ta.']) : pick(['Cheers!', 'Lovely!', 'Get IN!', 'You’re a legend!', 'Ta very much!']), 1.6);
+  leaveBar(c);
+}
+function refuseDrink(c) { if (!c.bar) return; BAR.refused++; const lvl = drunkLvl(c);
+  talk(c, pick(['You what?!', 'I’m FINE!', 'I’m not even drunk!', 'Unbelievable.']), 2); floatText(c, '🚫', '#ff7b6b');
+  const angry = lvl >= 2 && Math.random() < .45; leaveBar(c); if (angry) setTimeout(() => startDrunkFight(c, 'player'), 900) }
+function startDrunkFight(c, who) {
+  if (!people.includes(c) || c.state === 'leaving' || c.grudge || c.carried || c.staff) return;
+  let tgt = who; if (!tgt) { const me = c.g.position, near = people.filter(o => o !== c && !o.staff && !o.djNPC && o.state !== 'leaving' && o.clubber && o.g.position.distanceTo(me) < 2.6); tgt = near.length ? pick(near) : camP.distanceTo(me) < 3.5 ? 'player' : null }
+  if (!tgt) return; c.aggro = true; c.grudge = { who: tgt, hits: 2 + Math.floor(Math.random() * 3), t: 14, cd: .5 + Math.random() * .4 };
+  if (BAR.on) BAR.fights++; talk(c, pick(['You lookin’ at me?!', 'Thash MY spot!', 'Oi! You spilled my drink!', 'Say that again!', 'Come on then!']), 2.2); floatText(c, '😡', '#ff5a3d');
+  if (tgt !== 'player' && tgt.feisty !== false && Math.random() < .55) setTimeout(() => { if (people.includes(tgt) && !tgt.grudge) tgt.grudge = { who: c, hits: 2, t: 10, cd: .6 } }, 800);
+}
+function dropGlass(c) { if (!c.glass) return; c.g.remove(c.glass); c.glass = null; const p = c.g.position;
+  if (c.drinkK !== 'water' && Math.random() < .35 + drunkLvl(c) * .15) { (BAR.spills = BAR.spills || []).push([p.x + (Math.random() - .5) * .4, p.z + (Math.random() - .5) * .4, Math.random() < .4 ? 'glass' : 'beer']); if (Math.random() < .5) snd('smash', { obj: c.g, vol: .4 }) }
+  else (BAR.spills = BAR.spills || []).push([p.x, p.z, 'cup']) }
+const SLUR = ['I LOVE thish song!', 'You’re my BEST mate, you are!', 'Wheresh the toilets?', 'Thish DJ is a GENIUS!', 'Wooooo!', 'ONE MORE TUNE!', 'I can’t feel my faysh!', 'Shtop spinning…', 'I’m not drunk, YOU’RE drunk!'];
+function barTick(c, dt, i) {
+  if (c.staff) return staffTick(c, dt);
+  if (!BAR.on || !c.clubber || c.state === 'leaving' || c.carried) return false;
+  if (c.drinkT > 0) { c.drinkT -= dt; if (c.drinkT <= 0) dropGlass(c) }
+  const lvl = drunkLvl(c);
+  if (lvl && !c.grudge) { c.slurT = (c.slurT == null ? 8 + Math.random() * 20 : c.slurT) - dt; if (c.slurT <= 0) { c.slurT = 14 + Math.random() * 26; if (!c.say) talk(c, pick(SLUR), 2) }
+    if (lvl >= 2) { c.aggT = (c.aggT == null ? 6 : c.aggT) - dt; if (c.aggT <= 0) { c.aggT = 5 + Math.random() * 4; if (Math.random() < (c.drunk - 3) * .045 * (c.pushed > 0 ? 2 : 1)) startDrunkFight(c) } }
+    if (lvl >= 3 && !c.fallen && !c.bar && Math.random() < dt * .012) { if (Math.random() < .5) { knockDown(c); talk(c, 'Whoopsh…', 1.6) } else { talk(c, '🤢', 1.6); (BAR.spills = BAR.spills || []).push([c.g.position.x + .3, c.g.position.z + .3, 'puke']) } } }
+  if (!c.bar) { if (c.grudge || c.fallen > 0 || c.path.length || c.state !== 'browse' || c.drinkT > 0 || (c.mosher && pitOn())) return false; c.thirst = (c.thirst == null ? 15 + Math.random() * 60 : c.thirst) - dt; if (c.thirst <= 0) goBar(c); return false }
+  if (c.grudge) { BAR.taken[c.bar.spot] = null; c.bar = null; return false }
+  if (c.bar.st === 'to') { if (!c.path.length) { c.bar.st = 'wait'; c.bar.t = 0; talk(c, pick(ORDER_LINES[c.bar.want]), 3); drawBubble(c) } return false }
+  if (c.bar.st === 'wait') { c.bar.t += dt; c.g.rotation.y = Math.PI; if (c.av) poseAvatar(c, 0, Math.sin(performance.now() / 700 + i) * .3); c.legL.rotation.x = c.legR.rotation.x = 0;
+    if (c.bar.t > 12 && !c.bar.moaned) { c.bar.moaned = true; talk(c, pick(['Any chance of a drink?!', 'HELLO? Bar staff?', 'I’ve been waiting AGES', `${ORDER_LINES[c.bar.want][0]} Please!`]), 2.6) }
+    if (c.bar.t > 45) { talk(c, 'Forget it. I’ll go thirsty.', 2); if (DJ && DJ.self) DJ.energy = clamp01(DJ.energy - .01); leaveBar(c) }
+    return true }
+  return false;
+}
+function drunkFX(c, i) { if (!c.av || !(c.drunk > 1.8) || c.grudge || c.fallen > 0) return; const k = Math.min(1, (c.drunk - 1.8) / 4), t = performance.now() / 1000;
+  c.av.wrap.rotation.z = Math.sin(t * 1.3 + i) * .09 * k; c.av.wrap.rotation.x = (c.av.wrap.rotation.x || 0) * .5 + Math.sin(t * .9 + i * 2) * .05 * k; c.g.position.x += Math.sin(t * 1.1 + i) * .0015 * k }
+/* staff behaviour: the barman walks along behind the bar and serves; the bouncer stands by the door and deals with trouble */
+function staffTick(c, dt) {
+  if (c.state === 'leaving' || c.carried) return false; const p = c.g.position;
+  const walkTo = (x, z, sp) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < .06) return true; const s = Math.min(d, sp * dt); p.x += dx / d * s; p.z += dz / d * s; c.g.rotation.y = Math.atan2(dx, dz); c.walk = (c.walk || 0) + dt * 7; if (c.av) poseAvatar(c, Math.sin(c.walk) * 1.2); return false };
+  if (c.staff === 'bar') {
+    const w = BAR.taken.map((x, k) => x && x.bar && x.bar.st === 'wait' ? [x, k] : null).filter(Boolean).sort((a, b) => b[0].bar.t - a[0].bar.t)[0];
+    if (!w) { if (walkTo(3.9, -8.05, 1.2)) { c.g.rotation.y = 0; if (c.av) poseAvatar(c, 0, Math.sin(performance.now() / 900) * .4) } return true }
+    const [cust, k] = w, sx = BAR.spots[k][0]; if (walkTo(sx, -8.0, 1.6)) { c.g.rotation.y = 0; c.serveT = (c.serveT || 0) + dt; if (c.av) DANCE.pose(c, 'djing', performance.now() / 300, .6, 0);
+      if (c.serveT > 3.2) { c.serveT = 0; snd('pour', { at: new THREE.Vector3(sx, 1.1, -7.4), vol: .4 }); serveDrink(cust, cust.bar.want, 'staff') } }
+    return true }
+  if (c.staff === 'bouncer') {
+    if (c.job && (!people.includes(c.job) || c.job.state === 'leaving' && !c.escort)) c.job = null;
+    if (!c.job) { const t = people.find(o => o !== c && !o.staff && !o.djNPC && o.state !== 'leaving' && !o.carried && (o.grudge && (o.aggro || o.grudge.who !== 'player') || (o.drunk || 0) >= 7));
+      if (t) { c.job = t; talk(c, pick(['Oi! You!', 'Right, that’s enough.', 'Not on my watch.']), 1.8) } }
+    if (c.job) { const t = c.job, tp = t.g.position;
+      if (c.escort) { if (walkTo(0, -.6, 1.4)) { c.escort = false; c.job = null } return true }
+      if (walkTo(tp.x, tp.z, 2.6) || p.distanceTo(tp) < .75) { t.grudge = null; t.aggro = false; t.bar && leaveBar(t); if (t.glass) dropGlass(t); BAR.ejected++; talk(c, pick(['Right. OUT.', 'You’re done for tonight, pal.', 'Outside. Now.']), 2.2);
+        setTimeout(() => talk(t, pick(['I wasn’t doing nothing!', 'Get off me!', 'This place is RUBBISH anyway!', 'I love you, man…']), 2), 700); t.danceSpot = null; t.clubber = false; leave(t); c.escort = true; snd('cheer', { at: tp.clone(), vol: .35 }) }
+      return true }
+    if (walkTo(1.45, -.95, 1.4)) { c.g.rotation.y = Math.PI; if (c.av) poseAvatar(c, 0, Math.sin(performance.now() / 1500) * .6) } return true }
+  return false;
+}
+/* serving by hand: tap someone waiting at the bar (phone or VR) */
+function barServeNear() { const w = BAR.taken.filter(x => x && x.bar && x.bar.st === 'wait').sort((a, b) => b.bar.t - a.bar.t); return w[0] || null }
+
+/* ---------- THE MORNING AFTER: mess on the floor and a mop to clean it ---------- */
+let MESSG = null, mopG = null, MOP = { held: false, head: null, stick: null, hand: null, scrubT: 0, target: null }, messTex = {};
+function messTexture(k) { if (messTex[k]) return messTex[k];
+  return messTex[k] = A.canvasTex(128, 128, (x, w, h) => { x.clearRect(0, 0, w, h);
+    if (k === 'beer' || k === 'puke' || k === 'blood') { x.fillStyle = k === 'beer' ? 'rgba(214,150,40,.75)' : k === 'puke' ? 'rgba(150,190,60,.85)' : 'rgba(170,8,24,.9)'; for (let i = 0; i < 8; i++) { x.beginPath(); x.arc(64 + (i ? (Math.random() - .5) * 60 : 0), 64 + (i ? (Math.random() - .5) * 60 : 0), i ? 6 + Math.random() * 12 : 30, 0, 7); x.fill() } x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.arc(52, 52, 8, 0, 7); x.fill() }
+    else if (k === 'glass') { x.strokeStyle = 'rgba(220,240,255,.9)'; x.lineWidth = 3; for (let i = 0; i < 9; i++) { const a = 30 + Math.random() * 70, b = 30 + Math.random() * 70; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (Math.random() - .5) * 26, b + (Math.random() - .5) * 26); x.lineTo(a + (Math.random() - .5) * 20, b + (Math.random() - .5) * 20); x.closePath(); x.stroke() } x.fillStyle = 'rgba(214,150,40,.45)'; x.beginPath(); x.arc(64, 64, 26, 0, 7); x.fill() }
+    else if (k === 'confetti') { const cs = ['#ff3d7f', '#19e5d5', '#ffd23f', '#9b5de5', '#fff']; for (let i = 0; i < 70; i++) { x.fillStyle = cs[i % cs.length]; x.save(); x.translate(10 + Math.random() * 108, 10 + Math.random() * 108); x.rotate(Math.random() * 3); x.fillRect(-3, -2, 7, 4); x.restore() } }
+    else if (k === 'cup') { x.fillStyle = 'rgba(214,150,40,.4)'; x.beginPath(); x.arc(70, 70, 24, 0, 7); x.fill(); x.save(); x.translate(60, 58); x.rotate(.6); x.fillStyle = '#d0141b'; x.beginPath(); x.moveTo(-26, -12); x.lineTo(26, -8); x.lineTo(26, 8); x.lineTo(-26, 12); x.closePath(); x.fill(); x.fillStyle = '#fff'; x.fillRect(22, -8, 6, 16); x.restore() } }) }
+function makeMess(heads) {
+  const spots = []; (BAR.spills || []).forEach(([x, z, k]) => spots.push({ x, z, k })); BAR.spills = [];
+  SPLATS.forEach(o => { if (o.m.geometry.parameters.width > .15) spots.push({ x: o.m.position.x, z: o.m.position.z, k: 'blood' }) });
+  const n = Math.min(26, 5 + Math.round(heads * .45)); for (let i = 0; i < n; i++) { const p = danceSpot(); spots.push({ x: p[0] + (Math.random() - .5) * .5, z: p[1] + (Math.random() - .5) * .5, k: wpick({ beer: 4, cup: 3, confetti: 2, glass: .6 }) }) }
+  for (let i = 0; i < 3; i++) spots.push({ x: 3.1 + Math.random() * 1.7, z: -6.95 + Math.random() * .5, k: wpick({ beer: 3, cup: 2, glass: 1 }) });
+  C.mess = { spots: spots.filter(s => Math.abs(s.x) < 5.4 && s.z > -8.3 && s.z < -.6).slice(0, 40).map(s => ({ ...s, x: +s.x.toFixed(2), z: +s.z.toFixed(2), r: +(Math.random() * 6.3).toFixed(2), s: s.k === 'confetti' ? .7 : s.k === 'cup' ? .32 : .45 + Math.random() * .25 })), day: C.cal.day }; save(); drawMess()
+}
+function drawMess() {
+  if (MESSG) { A.scene.remove(MESSG); MESSG.children.forEach(m => { const k = A.pickables.indexOf(m); if (k >= 0) A.pickables.splice(k, 1); m.material.dispose(); m.geometry.dispose() }) } MESSG = null;
+  if (!C.mess || !C.mess.spots || !C.mess.spots.length) return; MESSG = new THREE.Group(); A.scene.add(MESSG);
+  C.mess.spots.forEach((s, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(s.s, s.s), new THREE.MeshBasicMaterial({ map: messTexture(s.k), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, opacity: s.dirt == null ? 1 : Math.max(.08, s.dirt) }));
+    m.rotation.set(-Math.PI / 2, 0, s.r); m.position.set(s.x, .005 + i * .0002, s.z); m.userData = { type: 'mess', spot: s }; MESSG.add(m); A.pickables.push(m); s.m = m }) }
+function buildMop() {
+  const g = mopG = new THREE.Group(); g.position.set(-5.62, 0, -3.25); A.scene.add(g);
+  const wood = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: .7 }), yel = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: .5 });
+  // bucket
+  const bk = new THREE.Mesh(new THREE.CylinderGeometry(.17, .14, .3, 16, 1, true), yel); bk.position.set(.12, .15, .1); g.add(bk); const wt = new THREE.Mesh(new THREE.CircleGeometry(.16, 16), new THREE.MeshStandardMaterial({ color: 0x6f8f9a, roughness: .1 })); wt.rotation.x = -Math.PI / 2; wt.position.set(.12, .24, .1); g.add(wt);
+  const sign = A.canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#ffd23f'; x.fillRect(0, 0, w, h); x.fillStyle = '#170707'; x.font = '900 46px Archivo,sans-serif'; x.textAlign = 'center'; x.fillText('⚠ MOP', w / 2, 100); x.font = '700 30px Archivo,sans-serif'; x.fillText('tap to', w / 2, 160); x.fillText('pick up', w / 2, 200) });
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), new THREE.MeshBasicMaterial({ map: sign })); sg.position.set(.12, .52, .3); sg.rotation.y = .9; g.add(sg);
+  const mop = MOP.mesh = new THREE.Group(); const stick = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, 1.3, 8), wood); stick.position.y = .65; mop.add(stick);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, .14, 12), new THREE.MeshStandardMaterial({ color: 0xece4d0, roughness: 1 })); head.position.y = .07; mop.add(head); for (let i = 0; i < 10; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.018, .14, .018), head.material); const a = i / 10 * 6.28; s.position.set(Math.cos(a) * .1, .03, Math.sin(a) * .1); s.rotation.set(Math.sin(a) * .4, 0, -Math.cos(a) * .4); mop.add(s) }
+  mop.position.set(-.08, 0, -.05); mop.rotation.z = .12; g.add(mop);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.4, .5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, .7, 0); hit.userData = { type: 'mop' }; g.add(hit); A.pickables.push(hit);
+  A.EXT.block.push([-5.95, -5.3, -3.6, -2.9]); drawMess()
+}
+function toggleMop(h) {
+  if (MOP.held) { MOP.held = false; mopG.add(MOP.mesh); MOP.mesh.position.set(-.08, 0, -.05); MOP.mesh.rotation.set(0, 0, .12); MOP.hand = null; A.toast('Mop back by the bucket'); return }
+  MOP.held = true; MOP.hand = h && h.id !== 'screen' ? A.ctrls.find(st => st.h === h) : null; A.scene.add(MOP.mesh); snd('whoosh', { vol: .3 });
+  A.toast(C.mess && C.mess.spots && C.mess.spots.length ? `🧹 Mop up! ${C.mess.spots.length} mess${C.mess.spots.length === 1 ? '' : 'es'} on the floor. ${A.xr() ? 'Sweep the mop over them.' : 'Tap each mess (or walk over it) to scrub it.'}` : '🧹 Got the mop. The floor’s clean though!') }
+let _mh2 = null, _mf = null;
+function mopTick(dt) {
+  if (!MOP.held || !MOP.mesh) return; if (!_mh2) { _mh2 = new THREE.Vector3(); _mf = new THREE.Vector3() } let hx, hz, moving = 0;
+  if (MOP.hand && A.xr()) { const st = MOP.hand; st.grip.getWorldPosition(_mh2); _mf.set(0, 0, -1).applyQuaternion(st.grip.getWorldQuaternion(new THREE.Quaternion())); _mf.y = 0; _mf.normalize(); hx = _mh2.x + _mf.x * .45; hz = _mh2.z + _mf.z * .45;
+    MOP.mesh.position.set(hx, 0, hz); MOP.mesh.lookAt(_mh2.x, _mh2.y + .3, _mh2.z); MOP.mesh.rotateX(Math.PI / 2); const pv = MOP.prev; moving = pv ? Math.hypot(hx - pv[0], hz - pv[1]) / Math.max(dt, 1e-3) : 0; MOP.prev = [hx, hz] }
+  else { A.camera.getWorldPosition(_mh2); A.camera.getWorldDirection(_mf); _mf.y = 0; _mf.normalize(); const sw = Math.sin(performance.now() / 160) * (MOP.scrubT > 0 ? .25 : .04); hx = _mh2.x + _mf.x * .85 - _mf.z * sw; hz = _mh2.z + _mf.z * .85 + _mf.x * sw;
+    MOP.mesh.position.set(hx, 0, hz); MOP.mesh.rotation.set(0, 0, 0); MOP.mesh.lookAt(_mh2.x + _mf.z * .25, 1.35, _mh2.z - _mf.x * .25); MOP.mesh.rotateX(Math.PI / 2); const pv = MOP.prev; moving = MOP.scrubT > 0 ? 2 : pv ? Math.hypot(_mh2.x - pv[0], _mh2.z - pv[1]) / Math.max(dt, 1e-3) : 0; MOP.prev = [_mh2.x, _mh2.z] }
+  if (MOP.scrubT > 0) MOP.scrubT -= dt;
+  if (MOP.target && MOP.target.dirt !== 0 && A.camera.getWorldPosition(_mh2).distanceTo(new THREE.Vector3(MOP.target.x, _mh2.y, MOP.target.z)) < 1.3) { MOP.scrubT = Math.max(MOP.scrubT, .3); scrub(MOP.target, dt * 1.1); }
+  if (!C.mess || !C.mess.spots) return;
+  if (moving > .25) C.mess.spots.forEach(s => { if (Math.hypot(s.x - hx, s.z - hz) < s.s * .5 + .14) scrub(s, dt * Math.min(1.6, .5 + moving * .5)) });
+}
+function scrub(s, amt) { s.dirt = (s.dirt == null ? 1 : s.dirt) - amt; MOP.squeakT = (MOP.squeakT || 0) - amt; if (MOP.squeakT <= 0) { MOP.squeakT = .35; snd('step', { at: new THREE.Vector3(s.x, .1, s.z), vol: .35, rate: 1.6 }); if (MOP.hand) A.buzz(MOP.hand.h, .2, 20) }
+  if (s.m) s.m.material.opacity = Math.max(0, s.dirt);
+  if (s.dirt <= 0) { const i = C.mess.spots.indexOf(s); if (i >= 0) C.mess.spots.splice(i, 1); if (s.m) { const k = A.pickables.indexOf(s.m); if (k >= 0) A.pickables.splice(k, 1); s.m.parent && s.m.parent.remove(s.m) } if (MOP.target === s) MOP.target = null;
+    snd('blip', { vol: .3, rate: 1.5 }); if (!C.mess.spots.length) { C.mess = null; popAdd(.8); snd('fanfare', { vol: .45 }); A.toast('✨ Spotless! The shop’s ready for customers. Popularity +0.8') } save() } }
+function messPick(h, hit) { const s = hit.object.userData.spot; if (!MOP.held) return A.toast(`${{ beer: 'Sticky beer', puke: 'Ew. Sick', blood: 'Blood from the pit', glass: 'Broken glass', cup: 'An empty cup', confetti: 'Confetti' }[s.k] || 'Mess'}. Grab the mop by the counter (left wall).`);
+  MOP.target = s; const cp = A.camera.getWorldPosition(new THREE.Vector3()), d = Math.hypot(cp.x - s.x, cp.z - s.z); if (d > 1.2 && !A.xr()) { const k = (d - .8) / d; A.go(new THREE.Vector3(cp.x + (s.x - cp.x) * k, 0, cp.z + (s.z - cp.z) * k)) } MOP.scrubT = 1.2 }
+const messN = () => C.mess && C.mess.spots ? C.mess.spots.length : 0;
 
 /* ---------------------------------------------------------------
    INIT
@@ -1875,7 +2195,8 @@ export function init(api) {
   const E = A.EXT;
   E.board = drawBoard;
   E.canPlay = own; E.price = al => money(priceOf(al)); E.onShift = () => !!SH;
-  E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.djNPC) { if (h.held) return deckRecord(h.held.al); return askDJ() } if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
+  E.pick.mop = h => toggleMop(h); E.pick.mess = messPick; E.pick.bar = () => { const c = barServeNear(); if (c) serveDrink(c); else A.toast(BAR.on ? 'Nobody’s waiting at the bar' : 'The bar opens on DJ nights') };
+  E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.bar && c.bar.st === 'wait' && !h.held) return serveDrink(c); if (c && c.staff) return talk(c, c.staff === 'bar' ? pick(['Busy night!', 'What can I get ya? Oh, it’s you.', 'Glasses won’t wash themselves.']) : pick(['All quiet.', 'Nobody gets past me.', 'You alright, boss?']), 2); if (c && c.djNPC) { if (h.held) return deckRecord(h.held.al); return askDJ() } if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
   E.pick.bubble = (h, hit) => { const c = hit.object.userData.cust; if (!hit.uv || !c) return; const px = hit.uv.x * 640, py = (1 - hit.uv.y) * 400, r = (c.bRows || []).find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (r) { snd('blip', { obj: c.g, y: c.look.h + .3, vol: .5 }); r[4]() } else give(h, c) };
   E.pick.staffbox = h => buy(h);
   E.pick.counterbell = () => ringBell();
@@ -1896,7 +2217,7 @@ export function init(api) {
     if (hp.distanceTo(boxPos) < .35) { buy(h); return true }
     const c = front(); if (c && hp.distanceTo(pos(c)) < .75) { give(h, c); return true } return false });
   E.find.push(() => { const c = front(); if (c && c.help === 0) { c.help = 1; if (SH) SH.till++; A.toast(`Looked it up: tip halved (${Math.max(0, tillCap() - SH.till)} till lookups left this shift)`) } });
-  E.tick.push(tick);
+  E.tick.push(tick); E.tick.push(dt => { mopTick(dt); kickTick(dt) }); buildMop();
   E.acts.push((acts, area, held) => {
     const c = front();
     if (SH && c && area !== 'home') {
@@ -1914,7 +2235,10 @@ export function init(api) {
   document.getElementById('wbody').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; const w = b.dataset.w;
     if (w.startsWith('u:')) return buyUpgrade(w.slice(2));
     if (w.startsWith('dj:')) { const n = nightList()[+w.slice(3)]; if (n && n.spotify) { A.openPanel(null); boardMode = 'playlists'; djLists = null; drawBoard(); return A.toast('Pick a playlist on the chalkboard') } A.openPanel(null); return hostNight(n) }
+    if (w === 'pit:go') { A.openPanel(null); return wallGo() }
     if (w.startsWith('pit:')) { A.openPanel(null); return callPit(w.slice(4)) }
+    if (w.startsWith('staff:')) { const k = w.slice(6); C.staff = C.staff || {}; C.staff[k] = !C.staff[k]; save(); A.toast(C.staff[k] ? `${STAFF[k].ico} Hired: ${STAFF[k].n} (${money(STAFF[k].fee)} a DJ night)` : `Let the ${STAFF[k].n.toLowerCase()} go`); return renderPanel() }
+    if (w.startsWith('djhire:')) { const i = +w.slice(7), d = DJ_ROSTER[i]; if (d.pop && C.pop < d.pop) return A.toast(`${d.name} only plays shops that are ${d.pop}% popular. You're at ${Math.round(C.pop)}%.`); C.djHire = i; save(); A.toast(`🎧 ${d.name} is your hired DJ`); drawBoard(); return renderPanel() }
     if (w === 'djnext') return cycleDJ(1); if (w === 'djprev') return cycleDJ(-1);
     if (w.startsWith('lt:') && window.CLUB) { window.CLUB.preset(w.slice(3)); drawConsole(); return renderPanel() }
     if (w.startsWith('lp:') && window.CLUB) { window.CLUB.palette(w.slice(3)); drawConsole(); return renderPanel() }
@@ -1926,6 +2250,8 @@ export function init(api) {
   renderPanel(); drawBoard(); drawGigPosters();
   buildCrate(); A.EXT.pick.djcrate = cratePick;
   A.EXT.pick.djdesk = (h, hit) => { if (!hit.uv || !DJ || !DJ.self) return; const px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 640, c = conCells.find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (c) { c[4](); A.buzz && A.buzz(h, .4, 40) } };
+  A.EXT.acts.push(acts => { if (MOP.held) acts.push(['🧹 Put the mop back', '', () => toggleMop()]);
+    const w = BAR.on && barServeNear(); if (w && camP.distanceTo(w.g.position) < 4.5) { const D = DRINKS[w.bar.want]; acts.unshift([`${D.n} for ${w.name}${D.p ? ' ' + money(D.p) : ''}`, 'y', () => serveDrink(w)]); if (w.bar.want !== 'water') acts.splice(1, 0, [`💧 Water for ${w.name}`, '', () => serveDrink(w, 'water', 'force')], [`🚫 Refuse ${w.name}${drunkLvl(w) >= 2 ? ' (drunk)' : ''}`, '', () => refuseDrink(w)]) } });
   A.EXT.acts.push(acts => { if (DJ && DJ.self && DJ.on) { acts.unshift(['📣 Hype', '', gigHype]); acts.unshift([DJ.cur ? 'MIX ▶' : 'PLAY ▶', 'y', gigMix]) }
     const me = camP || A.camera.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(A.camera.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0; fwd.normalize();
     const H = A.screenHand && A.screenHand.held;
@@ -1951,5 +2277,5 @@ export function init(api) {
   A.EXT.deckPlace = (h, P) => boothPlace(h, P); A.EXT.freeDeck = P => boothP(P) && !!DJ && DJ.on;
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, wallGo, joinQueue, ringUp, allowBooth, people_: () => people, playerHit, get KICK() { return KICK }, get pitMode() { return pitMode }, BAR, get MOP() { return MOP }, serveDrink, toggleMop, startDrunkFight, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }

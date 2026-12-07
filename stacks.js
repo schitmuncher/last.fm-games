@@ -60,18 +60,11 @@ function toCrate(al, label) {
 function goArtist(e) { toCrate(e.first) }
 function goSingles() { const s = A.crates.find(c => c.single); if (!s) return A.toast('No singles crates'); toCrate(s.list[0], '7-inch singles: A to Z by artist') }
 function lucky() { const ok = A.crates.filter(c => c.list && c.list.length); const c = ok[Math.floor(Math.random() * ok.length)]; toCrate(c.list[Math.floor(Math.random() * c.list.length)], 'Lucky dip!') }
-export function goToBoard() { const p = new THREE.Vector3(POS.x + Math.sin(POS.ry) * 1.3, 0, POS.z + Math.cos(POS.ry) * 1.3); if (A.xr()) { A.teleportTo(p); A.turnToward(new THREE.Vector3(POS.x, 1.3, POS.z)) } else { A.go(p); A.setFace(POS.ry) } view = { mode: 'letters' }; draw() }
+/* The old directory board is gone: the RecordFinder PC by the Stacks entrance does the same job (and orders things in). */
+export function goToBoard() { const P = { x: -7.25, z: -5.75, ry: Math.PI / 2 + .25 }, p = new THREE.Vector3(P.x + Math.sin(P.ry) * .9, 0, P.z + Math.cos(P.ry) * .9);
+  if (A.xr()) { A.teleportTo(p); A.turnToward(new THREE.Vector3(P.x, 1.1, P.z)) } else { A.go(p); A.setFace(P.ry) } setTimeout(() => A.openLookup(), 300) }
 
 export function build(api) {
   A = api; THREE = api.THREE; if (!A.HALL.ok) return; index();
-  const g = new THREE.Group(); g.position.set(POS.x, 0, POS.z); g.rotation.y = POS.ry; A.scene.add(g);
-  A.box(.08, .6, .08, A.M.black, 0, .3, -.03, g); A.box(.5, .04, .35, A.M.black, 0, .02, -.03, g);
-  A.box(1.12, 1.4, .05, A.M.woodDark, 0, 1.32, -.04, g);
-  bc = document.createElement('canvas'); bc.width = 768; bc.height = 960; bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 4;
-  board = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 1.3), new THREE.MeshBasicMaterial({ map: bt })); board.position.set(0, 1.32, -.01); board.userData = { type: 'stacksdir' }; g.add(board); A.pickables.push(board);
-  A.addContactShadow(POS.x, .003, POS.z, .9, .6, POS.ry);
-  A.EXT.block.push([POS.x - .45, POS.x + .45, POS.z - .45, POS.z + .45]);
-  A.EXT.pick.stacksdir = (h, hit) => { if (!hit.uv) return; const px = hit.uv.x * 768, py = (1 - hit.uv.y) * 960, c = cells.find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (c) { A.SFX.play('blip', { obj: board, vol: .5 }); c[4]() } };
-  draw();
   window.STACKS = { goArtist, goToBoard, view: () => view, cells: () => cells, ARTISTS: () => ARTISTS };
 }

@@ -38,6 +38,9 @@ function makeAll() {
   BUF.cheer = buf(2.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * env(t, .25, 1.6) * (.6 + .4 * Math.sin(t * 31)) } lowpass(d, .12) });
   BUF.fanfare = buf(1.4, (d, sr) => { const notes = [[0, 523], [.12, 659], [.24, 784], [.4, 1047]]; for (let i = 0; i < d.length; i++) { const t = i / sr; let v = 0; notes.forEach(([t0, f]) => { const u = t - t0; if (u > 0) v += Math.sign(Math.sin(TAU * f * u)) * .3 * Math.exp(-u * (t0 > .3 ? 2.2 : 7)) }); d[i] = v } });
   BUF.ding = buf(1.2, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.sin(TAU * 2350 * t) + .4 * Math.sin(TAU * 5100 * t)) * Math.exp(-t * 3.5) } });
+  // bar sounds: a pint being poured (gurgling noise) and a glass smashing (noise burst with glassy rings)
+  BUF.pour = buf(1.0, (d, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = Math.random() * 2 - 1; lp += (n - lp) * (.18 + .1 * Math.sin(TAU * 7 * t)); const glug = .55 + .45 * Math.sin(TAU * (9 + 5 * t) * t); d[i] = lp * glug * Math.min(1, t * 20) * Math.min(1, (1 - t) * 4) * 1.6 } });
+  BUF.smash = buf(.7, (d, sr) => { const f = [2630, 3410, 4870, 6120, 7350]; for (let i = 0; i < d.length; i++) { const t = i / sr; let v = (Math.random() * 2 - 1) * Math.exp(-t * 28); f.forEach((q, k) => v += Math.sin(TAU * q * t + k) * .18 * Math.exp(-t * (7 + k * 2))); for (let k = 0; k < 3; k++) { const t0 = .08 + k * .07; if (t > t0) v += (Math.random() * 2 - 1) * .5 * Math.exp(-(t - t0) * 40) } d[i] = v * .8 } });
   // DJ scratches: a sung "ahh" pressed on a record, read backwards and forwards like a hand on the platter
   {const sr = ctx.sampleRate, SL = Math.floor(sr * 2.4), src = new Float32Array(SL), f0 = 146, F = [[730, 90, 1], [1090, 110, .5], [2440, 160, .25]];
     const amp = f => F.reduce((s, [c, bw, g]) => s + g * Math.exp(-(((f - c) / bw) ** 2) / 2), 0) + .04;

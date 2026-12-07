@@ -500,7 +500,7 @@ const SHOP={x0:-6,x1:6,z0:-9,z1:0},ROOM={x0:6,x1:11,z0:-7,z1:-2},DOOR={z0:-5.3,z
 function floor(x0,x1,z0,z1,mat){const f=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),mat);f.rotation.x=-Math.PI/2;f.position.set((x0+x1)/2,0,(z0+z1)/2);f.receiveShadow=true;f.userData={type:'floor'};scene.add(f);pickables.push(f);return f}
 floor(SHOP.x0,SHOP.x1,SHOP.z0,SHOP.z1,M.floor);floor(ROOM.x0,ROOM.x1,ROOM.z0,ROOM.z1,M.floor);floor(5.8,6.2,DOOR.z0,DOOR.z1,M.floor);
 const ceil=new THREE.Mesh(new THREE.PlaneGeometry(17,9),M.ceil);ceil.rotation.x=Math.PI/2;ceil.position.set(2.5,H,-4.5);scene.add(ceil);
-function wall(x0,z0,x1,z1,mat,y0=0,y1=H){const len=Math.hypot(x1-x0,z1-z0),w=new THREE.Mesh(new THREE.PlaneGeometry(len,y1-y0),mat);w.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);w.rotation.y=Math.atan2(x0-x1,z0-z1)+Math.PI/2;w.receiveShadow=true;scene.add(w);return w}
+function wall(x0,z0,x1,z1,mat,y0=0,y1=H){const len=Math.hypot(x1-x0,z1-z0),w=new THREE.Mesh(new THREE.PlaneGeometry(len,y1-y0),mat);w.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);w.rotation.y=Math.atan2(x0-x1,z0-z1)+Math.PI/2;w.receiveShadow=true;scene.add(w);w.userData={type:'wall'};pickables.push(w);return w}
 // shop: back, left, front (with entrance), right (with door)
 wall(-6,-9,6,-9,M.shopWall);wall(-6,0,-6,-4,M.brick);wall(-6,-6,-6,-9,M.brick);wall(-6,-4,-6,-6,M.brick,2.6,H);box(.12,.12,2.1,M.woodDark,-6,2.6,-5);
 wall(6,-9,6,DOOR.z0,M.shopWall);wall(6,DOOR.z1,6,0,M.shopWall);wall(6,DOOR.z0,6,DOOR.z1,M.shopWall,2.3,H);
@@ -1306,8 +1306,14 @@ const keys=new Set();addEventListener('keydown',e=>{if(e.target.tagName==='INPUT
 function stepKeys(dt){let f=0,s=0;if(keys.has('w')||keys.has('arrowup'))f++;if(keys.has('s')||keys.has('arrowdown'))f--;if(keys.has('a'))s--;if(keys.has('d'))s++;if(keys.has('arrowleft'))yaw+=dt*1.8;if(keys.has('arrowright'))yaw-=dt*1.8;
   if(f||s){path=[];move(f,s,2.4*dt*moveX(),yaw)}}
 const moveX=()=>(EXT.moveX?EXT.moveX():1)*(areaOf(dolly.position.x)==='hall'?1.3:1);
-function move(f,s,dist,dir){const fx=-Math.sin(dir),fz=-Math.cos(dir),nx=dolly.position.x+(fx*f+Math.cos(dir)*s)*dist,nz=dolly.position.z+(fz*f-Math.sin(dir)*s)*dist;
-  if(walkable(nx,nz))dolly.position.set(nx,0,nz);else if(walkable(nx,dolly.position.z))dolly.position.x=nx;else if(walkable(dolly.position.x,nz))dolly.position.z=nz}
+/* collision is checked where your HEAD is (in VR you can lean or step away from the rig's centre), and if you're already
+   somewhere you shouldn't be (squeezed behind the booth, leaning into a rack) any step is allowed so you can never get jammed */
+const _mh=new THREE.Vector3();
+function move(f,s,dist,dir){const fx=-Math.sin(dir),fz=-Math.cos(dir),dx=(fx*f+Math.cos(dir)*s)*dist,dz=(fz*f-Math.sin(dir)*s)*dist;
+  camera.getWorldPosition(_mh);let ox=_mh.x-dolly.position.x,oz=_mh.z-dolly.position.z;if(Math.hypot(ox,oz)>.8){ox=0;oz=0}
+  const hx=dolly.position.x+ox,hz=dolly.position.z+oz,ok=(x,z)=>walkable(x,z);
+  if(!ok(hx,hz)){dolly.position.x+=dx;dolly.position.z+=dz;return}
+  if(ok(hx+dx,hz+dz)){dolly.position.x+=dx;dolly.position.z+=dz}else if(ok(hx+dx,hz))dolly.position.x+=dx;else if(ok(hx,hz+dz))dolly.position.z+=dz}
 
 /* ---------- touch / mouse ---------- */
 const ray=new THREE.Raycaster();ray.far=12;const ndc=new THREE.Vector2();
@@ -1386,10 +1392,10 @@ function ctrlHit(st){_m.identity().extractRotation(st.c.matrixWorld);ray.ray.ori
 /* the record your hand is touching, if any */
 function nearRecord(st){
   if(mrLock())return EXT.mrNear?EXT.mrNear(st):null;
-  st.reach.getWorldPosition(_gp);let best=null,bd=.17;
-  for(const r of [...racks,collRack]){r.g.getWorldPosition(_sp);if(_sp.distanceTo(_gp)>1.9)continue;for(const m of r.slots){if(!m.visible||!m.userData.album)continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}}
-  for(const m of EXT.slots){if(!m.visible||!m.userData.album)continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}
-  for(const c of crates){if(!(c.dist<3)||!c.front.visible)continue;c.front.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd+.04){bd=d;best=c.front}}
+  st.reach.getWorldPosition(_gp);let best=null,bd=.17;const ar=areaOf(_gp.x),same=m=>areaOf(m.getWorldPosition(_sp).x)===ar; // never through a wall
+  for(const r of [...racks,collRack]){r.g.getWorldPosition(_sp);if(_sp.distanceTo(_gp)>1.9)continue;for(const m of r.slots){if(!m.visible||!m.userData.album||!same(m))continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}}
+  for(const m of EXT.slots){if(!m.visible||!m.userData.album||!same(m))continue;m.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd){bd=d;best=m}}
+  for(const c of crates){if(!(c.dist<3)||!c.front.visible||!same(c.front))continue;c.front.getWorldPosition(_sp);const d=_sp.distanceTo(_gp);if(d<bd+.04){bd=d;best=c.front}}
   return best;
 }
 function onTrigger(st){
@@ -1665,7 +1671,7 @@ function quickItems(){
     ['Record lookup','green arrow to any record',()=>openLookup()],['Shop floor',area==='shop'?'you are here':'',()=>goShop()],['Listening room',area==='room'?'you are here':'',()=>goRoom()],
     ['The Stacks','every album, A to Z',()=>goStacks()],['Home','your bedroom',()=>EXT.goHome&&EXT.goHome()],
     ['Behind the counter','serve customers',()=>{if(renderer.xr.isPresenting){teleportTo(V(-4.6,-.95));turnToward(V3(-4.6,1.4,-3))}else{go(V(-4.6,-.95));faceTo=0}}],
-    ['Stacks directory','find any artist',()=>STACKS.goToBoard()],['Lucky dip','random crate',luckyDip],['Turn around','180°',()=>turnBy(Math.PI),1],
+    ['Stacks computer','find any artist',()=>STACKS.goToBoard()],['Lucky dip','random crate',luckyDip],['Turn around','180°',()=>turnBy(Math.PI),1],
     ['Face the room','middle of the room',()=>{const a=area;turnToward(a==='home'?V3(16.75,1,-5):a==='room'?V3(8.5,1,-5):a==='hall'?V3(-14,1,-5):V3(0,1,-5))},1]];
   if(qTab===1){const np=playing?`${playing.song||playing.al.t}`:'nothing playing';return [
     ['Stop',np,()=>stop(),1],['Next song',playing?'skip':'',()=>songStep(1),1],['Previous song','',()=>songStep(-1),1],
@@ -1679,7 +1685,7 @@ function quickItems(){
       if(!SH){const ok=W.SHIFTS.map((s,i)=>[s,i]).filter(([s])=>W.C.shifts>=s.need).map(([s,i])=>{const sl=W.nextSlot(s);return [s,i,sl.day*1440+sl.t]}).sort((a,b)=>a[2]-b[2]);ok.slice(0,3).forEach(([s,i])=>it.push([s.name,'clock in · '+W.slotLabel(s),()=>W.startShift(i)]))}
       else{it.push(['Say that again',c?c.name:'no one waiting',()=>c&&W.give({held:null},c),1],['Another clue',c&&c.req.type==='vague'?`${c.req.clues.length-c.req.shown} left`:'vague ones only',()=>c&&W.clue(c),1],
         ['Ask the till','halves the tip',()=>c&&W.askTill(c),1],['End shift','',()=>W.endShift(true)])}}
-    if(W&&W.DJ&&W.DJ.on){it.push(['📣 Wall of death','split the floor, then charge',()=>W.callPit('wall')]);it.push(['📣 Circle pit','everyone runs in a circle',()=>W.callPit('circle')])}
+    if(W&&W.DJ&&W.DJ.on){if(W.pitMode==='wall')it.push(['💥 GO!','send the wall of death charging',()=>W.wallGo()]);else it.push(['📣 Wall of death','split the floor, you choose when they charge',()=>W.callPit('wall')]);it.push(['📣 Circle pit','everyone runs in a circle',()=>W.callPit('circle')])}
     if(W&&W.DJ&&W.DJ.on&&window.CLUB&&window.CLUB.L){const CL=window.CLUB,ids=Object.keys(CL.PRESETS).filter(k=>k!=='strobe'),cur=ids.indexOf(CL.L.preset);it.push(['💡 Lights: '+(CL.PRESETS[CL.L.preset]?CL.PRESETS[CL.L.preset].name:'custom'),'next preset',()=>{CL.preset(ids[(cur+1)%ids.length]);toast('Lights: '+CL.PRESETS[CL.L.preset].name)}])}
     if(W&&!W.SH&&W.C.gig){const g=W.C.gig;it.push(['🎤 '+g.name,g.day===W.C.cal.day?'your night: start it':'your night is booked',()=>{if(g.day===W.C.cal.day)W.startGig();else{W.setBoard('dj');toast('Your night is on the chalkboard')}}])}
     if(W&&!W.SH){it.push(['DJ nights','host one, or be the DJ',()=>{W.setBoard('dj');toast('Pick a night on the chalkboard behind the counter')}]);it.push(['Sleep till morning',W.calStr()+' '+W.hhmm(W.C.cal.t),()=>W.sleep()])}
@@ -1746,7 +1752,7 @@ function ui(){
       acts.push(['‹ Flip back','',()=>flip(c,-1)],['Flip ›','y',()=>flip(c,1)],['Pick it up','',()=>grab(screenHand,c.front)]);
     }else $('held').innerHTML=playing?`<div><span>Now playing</span><br><b>${esc(playing.song||playing.al.t)}</b> <span>${esc(playing.al.a)} · ${esc(playing.al.t)}</span></div>`:'';
     if(area!=='shop')acts.push(['Back to the shop','',goShop]);
-    if(area!=='hall')acts.push(['The Stacks',area==='shop'?'y':'',goStacks]);else acts.push(['Directory','',()=>STACKS.goToBoard()]);
+    if(area!=='hall')acts.push(['The Stacks',area==='shop'?'y':'',goStacks]);else acts.push(['Stacks computer','',()=>STACKS.goToBoard()]);
     if(area!=='room')acts.push(['Listening room',area==='shop'?'y':'',goRoom]);
     if(playing){acts.push(['Open in Spotify','',()=>openSpotify(playing.al,playing.song)]);acts.push(['Stop','',()=>stop()]);acts.push(['🔉','',()=>setVol(QS.vol-.1)]);acts.push([`🔊 ${Math.round(QS.vol*100)}%`,'',()=>setVol(QS.vol+.1)]);if((playing.al.songs||[]).length>1)acts.push(['sel',playing.song,playSong,playing.al])}
   }

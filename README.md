@@ -172,6 +172,34 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### The bar, staff, the morning after and smarter customers (v39)
+- **A bar on DJ nights.** A pop-up bar opens at the back right of the shop. Clubbers get thirsty and queue at it, asking for pints, ciders, cocktails, shots or water. Tap someone at the bar (or use the buttons) to serve them, give them water, or refuse them. Drinks money goes in the night's takings.
+- **Drunks.** Every drink makes people louder and wobblier: they slur, sway, fall over, and sometimes throw up (cartoon style). Past a point some of them start on someone, or on you if you refuse them.
+- **Hire staff and DJs** (Work panel, under Staff for DJ nights):
+  - **Bar staff** (£25 a night) serve the drinks and cut people off when they've had enough.
+  - **A bouncer** (£30 a night) breaks up fights and walks troublemakers out.
+  - **Better DJs** pull a bigger crowd: DJ Crewe Cut, DJ Vinyl Vic, DJ Nightingale, and MC Big Sal, who needs a shop that's 40% popular.
+  - Without a bouncer, more than two drunken scuffles costs you popularity.
+- **The morning after.** After a DJ night the floor is covered in spilt beer, cups, broken glass, confetti and blood from the pit. Grab the mop and bucket by the left wall near the counter. In VR, sweep it over the mess; on the phone, tap a mess or walk over it. If you open with the floor still dirty, customers have less patience and popularity drops.
+- **Scheduling.** The staff rota lists shifts soonest first and shows the date of each one. Once you've booked your own DJ night, shifts that come after it are locked until you've played it, and you can't sleep through it either. The morning of your night, you get a reminder.
+- **Customers use the whole shop.** Browsers now wander into The Stacks and the listening room, not just the main floor. Some pick a record off the shelf and bring it to the till: just ring it up. Some ask to use the listening booth: say yes and they'll put a record on themselves (or hand them a record to try), then often buy it.
+- **Fighting back actually lands.**
+  - Customers wind up, lunge and hit you with a comic POW!
+  - You're knocked back (never through walls), the view shakes, and you may drop the record you're holding.
+  - Three quick hits floor you, and you see stars for a couple of seconds.
+  - NPCs hit each other harder too.
+- **Carrying people.** People you pick up can't pass through walls, racks or the counter, and they bump into things. They swing with your movement like a ragdoll, and they knock over anyone you swing them into. Hard throws bounce and leave people flat on the floor.
+- **Wall of death, on your cue.** Calling a wall of death now splits the crowd and holds them there. Press **💥 GO!** (on the console, in the Work panel or in the VR quick menu) when you want them to charge.
+- **Fixes:**
+  - You no longer get stuck behind the DJ booth: there's more room back there, and collisions are checked where your head is.
+  - Using the shop computer can no longer grab records through the wall.
+  - The booth stays solid on later DJ nights in the same session.
+- **The old Stacks directory board is gone.** "Stacks computer" takes you to the RecordFinder PC there instead.
+- **More avatars:**
+  - New customer types: ravers, metalheads, punks and pensioners. Metal nights pull more metalheads and punks; party nights pull ravers.
+  - A wider crowd from the free Grifters Squaddies avatars.
+  - Christmas chibis turn up in December, and Halloween monsters in October.
+
 ### Test pass and polish (v38)
 - **The phone action bar scrolls** when there are lots of buttons. On short screens the top buttons used to end up behind the menu bar, where you couldn't press them.
 - **📦 Add to DJ crate is only offered when it's useful:** off shift, on DJ nights, or when you're standing by the crate. That keeps the action bar short while you're serving.
