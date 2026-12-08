@@ -172,6 +172,18 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Your real bedroom (v43)
+Home mode is now Sam's old room, rebuilt from his photos and videos:
+- **Behind the bed:** a black wall with a white-framed window, beige and brown striped curtains, and a shelf with a speaker, a red candle and an ornament. There's a subwoofer in the corner and a low dark double bed with white bedding.
+- **Right wall:** a white mandala tapestry with ivy trailing along the top, over a black lower wall, and the orange bass hanging by the door.
+- **Door:** a white door with the green jacket hanging on it.
+- **The black wall:** your record collection, with a flat telly and the games console on pine drawers below it, and a keyboard leant against the wall.
+- **The white wall:** a pine desk with two studio monitors, a mirror and your record player; an office chair; the electronic drum kit; the WELCOME sign; a t-shirt hung up with ivy; the cat tree with its little grey house; and a big leafy plant in the corner.
+- **Floor and ceiling:** honey-coloured laminate floor and a big round ceiling light.
+- **The cats:** the black cat is curled up on the bed, the tabby-and-white one is on the pillows, and the ginger-and-white one is up the cat tree. They breathe as they sleep; tap one for a purr. Tap the bed to sleep till morning.
+- **Posters:** the poster frames show the game's own art (album covers and your stats), not copies of the real film posters.
+- **Walls:** "My old room" is the default wall finish. The other wallpapers are still on the wish list, and the upgrades have moved to fit the new layout.
+
 ### Polish for the v41 features (v42)
 - **Bands:** the guitarist and bassist play proper guitars, which stay visible once the avatars load. Name tags now say vocals, guitar, bass and drums, plus the band's name.
 - **Record Store Day:** the HUD tells you the queue is waiting until you ring the bell to open the doors.
