@@ -976,9 +976,13 @@ function backTex(al){const ar=D&&D.arts?D.arts.find(x=>x[0]===al.a):null;let hh=
     x.fillStyle='#5a4a3a';x.font='600 15px Archivo,sans-serif';if(ar)x.fillText(`In your life since ${ar[2]} · ${fmt(ar[1])} ${al.a} plays · peak ${ar[4]}`,22,456,330);
     x.fillText(`SCR-${1000+hh%9000} · Scrobble Records, Nantwich`,22,484,330);
     for(let i=0;i<46;i++){const bw=(hh>>(i%24))&1?3:1.5;x.fillStyle='#170707';x.fillRect(372+i*2.6,440,bw,46)}x.font='600 11px "Courier New",monospace';x.fillText(String(5000000000000+hh%999999999999).slice(0,13),376,500)})}
+/* free a record object's own GPU bits when it leaves the world: its back-cover texture and per-record materials.
+   Shared things (cover textures from tex(), the sleeve and disc geometry, edge/vinyl/outline materials) stay. */
+function disposeRecord(obj){if(!obj||(playing&&playing.obj===obj)||[...hands].some(h=>h.held&&h.held.obj===obj))return;obj.traverse(o=>{if(!o.isMesh)return;if(obj.userData.virtual)o.geometry.dispose();
+  [].concat(o.material).forEach(m=>{if(!m||m===M.edge||m===M.vinyl||m===OWN_M||m===NOT_M)return;if(m.userData.ownMap&&m.map)m.map.dispose();m.dispose()})})}
 function makeRecord(al){
   const g=new THREE.Group();g.userData.album=al;
-  const sg=al.single?SLEEVE7:SLEEVE,sleeve=new THREE.Mesh(sg,[M.edge,M.edge,M.edge,M.edge,new THREE.MeshBasicMaterial({map:tex(al)}),new THREE.MeshLambertMaterial({map:backTex(al)})]);g.add(sleeve);
+  const sg=al.single?SLEEVE7:SLEEVE,sleeve=new THREE.Mesh(sg,[M.edge,M.edge,M.edge,M.edge,new THREE.MeshBasicMaterial({map:tex(al)}),new THREE.MeshLambertMaterial({map:backTex(al)})]);sleeve.material[5].userData.ownMap=true;g.add(sleeve);
   const disc=new THREE.Group();const dm=new THREE.Mesh(al.single?DISC7:DISC,M.vinyl);dm.rotation.x=Math.PI/2;disc.add(dm);
   [1,-1].forEach(s=>{const l=new THREE.Mesh(al.single?LABEL7:LABEL,new THREE.MeshBasicMaterial({map:tex(al)}));l.position.z=s*.0014;if(s<0)l.rotation.y=Math.PI;disc.add(l)});
   disc.userData={album:al};g.add(disc);g.userData.sleeve=sleeve;g.userData.disc=disc;return g;
@@ -1076,12 +1080,12 @@ for(let i=0;i<MOTE_COUNT;i++){const inRoom=i<30;
   motes.push({x:inRoom?6.4+Math.random()*4.4:-5.5+Math.random()*11,y:.5+Math.random()*2.4,z:inRoom?-6.8+Math.random()*4.6:-8.6+Math.random()*8.2,sp:.15+Math.random()*.35,ph:Math.random()*TAU,sc:.6+Math.random()*.8})}
 const moteMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.005,0),new THREE.MeshBasicMaterial({color:0xffe2b0,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}),MOTE_COUNT);
 moteMesh.frustumCulled=false;scene.add(moteMesh);
-function returnHome(obj,home,homeQ,done){const al=obj.userData.album;fly(obj,()=>{const m=slotFor(al);if(m){m.updateMatrixWorld();return [m.getWorldPosition(new THREE.Vector3()),m.getWorldQuaternion(new THREE.Quaternion())]}return [home,homeQ]},.6,()=>{obj.removeFromParent();
+function returnHome(obj,home,homeQ,done){const al=obj.userData.album;fly(obj,()=>{const m=slotFor(al);if(m){m.updateMatrixWorld();return [m.getWorldPosition(new THREE.Vector3()),m.getWorldQuaternion(new THREE.Quaternion())]}return [home,homeQ]},.6,()=>{obj.removeFromParent();disposeRecord(obj);
   if(![...hands].some(x=>x.held&&x.held.al===al)&&!(playing&&playing.al===al)){OUT.delete(al.key);rerenderFor(al)}done&&done()})}
 /* a customer (or your staff box) takes the record out of your hands */
 function takeFromHand(h,to){const H=h.held;if(!H)return null;h.held=null;const objs=[H.obj];
   hands.forEach(o=>{if(o!==h&&o.held&&o.held.al===H.al){objs.push(o.held.obj);o.held=null}});
-  objs.forEach(obj=>fly(obj,()=>[to.clone(),obj.getWorldQuaternion(new THREE.Quaternion())],.45,()=>obj.removeFromParent()));
+  objs.forEach(obj=>fly(obj,()=>[to.clone(),obj.getWorldQuaternion(new THREE.Quaternion())],.45,()=>{obj.removeFromParent();disposeRecord(obj)}));
   setTimeout(()=>{if(!(playing&&playing.al===H.al)&&!hands.some(x=>x.held&&x.held.al===H.al)){OUT.delete(H.al.key);rerenderFor(H.al)}},520);ui();return H.al}
 function putBack(h){if(!h.held)return;const H=h.held;h.held=null;
   if(H.kind==='disc'){const sh=hands.find(o=>o!==h&&o.held&&o.held.kind==='sleeve'&&o.held.empty&&o.held.al===H.al);
@@ -1134,7 +1138,7 @@ async function needleDrop(P,point){if(!playing)return;if(!point||playing.platter
   if(r>.16||r<.05)return stop();if(playing.sp&&!playing.yt){toast('Needle drops work on previews; Spotify plays the whole album');return}
   const tr=playing.tracks||await albumOrder(playing.al);if(!playing)return;playing.tracks=tr;const ok=tr.filter(x=>x.previewUrl);if(!ok.length)return toast('No track list for this one');
   const k=Math.min(ok.length-1,Math.floor((.16-r)/.11*ok.length));SFX.play('needle',{obj:P,vol:.7});hands.forEach(h=>buzz(h,.3,30));toast(`Needle drop: track ${k+1}, “${ok[k].trackName}”`);playSong(ok[k].trackName)}
-function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();if(p.yt)YT.pause();if(p.virtual){if(p.obj.parent)p.obj.parent.remove(p.obj)}else returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
+function stop(keepBoard){if(!playing)return;const p=playing;playing=null;armTarget=0;if(p.crackle)p.crackle.stop();if(audio){audio.pause();audio=null}if(p.sp)SP.pause();if(p.yt)YT.pause();if(p.virtual){if(p.obj.parent)p.obj.parent.remove(p.obj);disposeRecord(p.obj)}else returnHome(p.obj,p.home,p.homeQ);if(!keepBoard)drawNowPlaying(null);ui()}
 let armTarget=0;
 /* the needle-drop crackle: just the first few seconds, then it fades away under the music */
 function crackleFade(cr){if(!cr||!cr.a)return;try{const g=cr.a.gain.gain,t=cr.a.context.currentTime;g.setValueAtTime(g.value,t+2.5);g.linearRampToValueAtTime(0,t+4)}catch(e){}setTimeout(()=>cr.stop(),4200)}

@@ -172,6 +172,16 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Fixes from a second audit (v46)
+
+- Record Store Day customers now accept the exclusive they asked for. Before, they checked it against a different random album.
+- Tapping a Saturday shift on Record Store Day with no DJ gig booked no longer crashes.
+- A customer you shove out twice, or who leaves when you take over the decks, now leaves the queue properly, so the queue doesn't freeze.
+- "Be the DJ" in the Work panel books the night you picked. Before, it was off by the number of bands.
+- A third wrong record ends the customer straight away, so you can't be penalised twice.
+- People leaving now free their figure, speech bubble and hitbox. The DJ booth and its console are freed after each night, so they don't stack up. Records you put back or hand over free their back-cover texture.
+- Turning Free play mode off restores your own "play anything" setting.
+
 ### Fixes from a code audit (v45)
 I checked each point in an outside audit against the code. These were real and are fixed:
 - **Two shifts had the id `rsd`.** The older every-Saturday event clashed with the new monthly Record Store Day. It's now **Big Saturday**, and it's blocked on Record Store Day itself.
