@@ -952,7 +952,7 @@ async function loadUserPosters(){const blobs=await idbAll();userPosters=(await P
 // art posters made with Higgsfield: loaded if their host allows it, otherwise skipped
 const ART=['hf_20261203_022203_2e2354b1-0269-4818-909f-d12e4110695a','hf_20261203_022203_bff3a793-b852-46a3-bfd5-3c49bb51c50c','hf_20261203_022203_d7d21aae-ef7e-40a7-9637-4cb6a8741153','hf_20261203_022334_4714bae4-b6c6-4e9a-946f-8cfb6fd6a2aa'];
 async function loadArt(){
-  const local=await Promise.all([1,2,3,4,5,6].map(async i=>{const b=await blobOf(`posters/poster-${i}.jpg`);return b?createImageBitmap(b).catch(()=>null):null}));
+  const local=await Promise.all([1,2,3,4].map(async i=>{const b=await blobOf(`posters/poster-${i}.jpg`);return b?createImageBitmap(b).catch(()=>null):null}));
   artPosters=local.filter(Boolean);
   {const rem=await Promise.all(ART.map(async n=>{const b=await blobOf(`https://d8j0ntlcm91z4.cloudfront.net/user_3Mqphe3NMeABiwbTkHKKUbYDiLL/${n}.png`);return b?createImageBitmap(b).catch(()=>null):null}));artPosters.push(...rem.filter(Boolean))}
   assignPosters();
@@ -1214,7 +1214,7 @@ async function startMusic(al,song){
     audio=mk(QS.spatial);try{await audio.play()}catch(e){audio=mk(false);await audio.play()}
     if(playing&&preview)playing.pvStart=performance.now();
     if(playing&&playing.platter)SFX.musicFrom(audio,playing.platter,playing.platter===platter||areaOf(dolly.position.x)!=='home'?EXT.speakers.flatMap(f=>f()):[]);
-    const p0=playing;if(preview)setTimeout(()=>{if(playing===p0){if(QUEUE.length&&playQueued())return;stop();toast(`That was the 30-second listening post. Own “${al.t}” to hear all of it.`)}},30000);
+    const p0=playing,tok=(p0.pvTok=(p0.pvTok||0)+1);if(preview)setTimeout(()=>{if(playing===p0&&p0.pvTok===tok){if(QUEUE.length&&playQueued())return;stop();toast(`That was the 30-second listening post. Own “${al.t}” to hear all of it.`)}},30000);
     drawNowPlaying(al,preview?`Listening post (30s): “${s2.trackName}”`:`Preview: “${s2.trackName}”`);
   }catch(e){if(playing&&playing.al===al)drawNowPlaying(al,'Preview unavailable here. Play it in Spotify.')}
 }
@@ -1939,7 +1939,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
     goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,playDisc,playVirtual,vinylFor,playOnDeck,returnHome,fly,playSong:s=>playSong(s),throwHeld:(h,v)=>throwHeld(h,v),isBargain:al=>BARGAIN.has(al.key),get BARGAIN(){return BARGAIN},albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
-  window.SHOP.teleport=API.teleport;API.relayout=relayout;API.racks=racks;WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
+  window.SHOP.teleport=API.teleport;API.familyOf=g=>FAMILY.get(g)||(TAX.some(([,f])=>f===g)?g:null);API.relayout=relayout;API.racks=racks;WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);

@@ -7,7 +7,6 @@
    - upgrades from the catalogue pinboard, paid for with wages and tips from work.js
    Visuals are simple boxes and canvas textures on purpose, ready to be restyled. */
 import { C, save, money, addCash, listeners, hallOfFame, MILESTONES, sleep } from './work.js';
-import * as PROPS from './props.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 let A, THREE, cones = null, hof = null, hofT = 0;

@@ -71,7 +71,7 @@ function nextSlot(def) {
 }
 /* your own booked night always comes first: a shift that would happen after it (or run into its 8pm start) can't be clocked into,
    so you can never skip past your gig by accident */
-function shiftBlock(def) { if (def.id === 'sat' && isRSD((def.slot || nextSlot(def)).day)) return 'Record Store Day instead'; if (!C.gig || def.dj || def.self) return ''; const sl = def.slot || nextSlot(def);
+function shiftBlock(def) { if ((def.id === 'sat' || def.id === 'bigsat') && isRSD((def.slot || nextSlot(def)).day)) return 'Record Store Day instead'; if (!C.gig || def.dj || def.self) return ''; const sl = def.slot || nextSlot(def);
   if (sl.day > C.gig.day || (sl.day === C.gig.day && def.to > 20)) return `after your night (${gigWhen(C.gig)} 8pm)`; return '' }
 const rotaOrder = () => SHIFTS.map((s, i) => ({ s, i, sl: nextSlot(s), lock: C.shifts < s.need })).sort((a, b) => (a.lock - b.lock) || (a.sl.day - b.sl.day) || (a.sl.t - b.sl.t));
 function slotLabel(def) { const s = nextSlot(def), k = s.day - C.cal.day; return s.now ? 'open now' : k === 0 ? `today ${hhmm(s.t)}` : k === 1 ? `tomorrow ${hhmm(s.t)}` : `${calStr(s.day)} ${hhmm(s.t)}` }
@@ -119,7 +119,7 @@ const SHIFTS = [
     mix: { album: 3, artist: 2, song: 3, hum: 2, vague: 1 }, blurb: 'Two years of your listening go head to head. Play one side’s era and the other side moans.' },
   { id: 'obs', name: 'Obsession Night', days: [0], from: 20, to: 23, n: 9, queue: 2, patience: 85, wage: 17, tipX: 1.5, need: 5, wide: 0, browse: 2, thief: .5, seller: 1, celeb: .5, rush: .4, obsess: true,
     mix: { album: 3, artist: 3, song: 3, hum: 2, fav: 2 }, blurb: 'Everyone wants the records you’ve played to death, and they can’t believe your play counts.' },
-  { id: 'rsd', name: 'Record Store Day', days: [6], from: 8, to: 18, n: 14, queue: 3, patience: 72, wage: 28, tipX: 2, need: 6, wide: .6, browse: 4, thief: 1, seller: 2, celeb: 1, rush: 1,
+  { id: 'bigsat', name: 'Big Saturday', days: [6], from: 8, to: 18, n: 14, queue: 3, patience: 72, wage: 28, tipX: 2, need: 6, wide: .6, browse: 4, thief: 1, seller: 2, celeb: 1, rush: 1,
     mix: { album: 2, artist: 1, song: 2, genre: 2, like: 3, vague: 4, single: 2, deep: 3, regular: 2, hum: 3, fav: 2 }, blurb: 'Queues out the door, double tips, chaos.' },
 ];
 
@@ -157,12 +157,15 @@ const artN = a => A.norm(String(a).toLowerCase().replace(/^the\s+/, '').replace(
 const sameArtist = (a, b) => { const p = artN(a), q = artN(b); return !!p && !!q && (p === q || (p.length > 3 && q.length > 3 && (p.startsWith(q) || q.startsWith(p)))) };
 const sameAlbum = (x, al) => x.key === al.key || (sameArtist(x.a, al.a) && baseT(x.t) === baseT(al.t));
 const hasSong = (al, s) => { const n = baseT(s); return (al.songs || []).some(([t]) => baseT(t) === n) || (al.single && baseT(al.t) === n) };
-const NEAR = { 'Indie & Alternative': ['Rock', 'Punk & Post-Punk', 'Pop', 'Folk & Country'], 'Rock': ['Indie & Alternative', 'Punk & Post-Punk', 'Metal & Heavy', 'Pop'], 'Punk & Post-Punk': ['Indie & Alternative', 'Rock', 'Metal & Heavy'],
-  'Metal & Heavy': ['Rock', 'Punk & Post-Punk'], 'Pop': ['Indie & Alternative', 'Rock', 'Soul, R&B & Funk', 'Electronic'], 'Electronic': ['Pop', 'Hip-Hop', 'Indie & Alternative'], 'Hip-Hop': ['Soul, R&B & Funk', 'Electronic'],
-  'Soul, R&B & Funk': ['Jazz & Blues', 'Hip-Hop', 'Pop'], 'Jazz & Blues': ['Soul, R&B & Funk', 'Folk & Country'], 'Folk & Country': ['Indie & Alternative', 'Jazz & Blues', 'Rock'], 'Latin & World': ['Jazz & Blues', 'Soul, R&B & Funk'] };
+const NEAR = { 'Indie & Alternative': ['Rock', 'Punk & Metal', 'Pop', 'Folk & Country'], 'Rock': ['Indie & Alternative', 'Punk & Metal', 'Pop', 'Folk & Country'], 'Punk & Metal': ['Rock', 'Indie & Alternative'],
+  'Pop': ['Indie & Alternative', 'Rock', 'Soul, R&B & Funk', 'Electronic'], 'Electronic': ['Pop', 'Hip-Hop', 'Indie & Alternative'], 'Hip-Hop': ['Soul, R&B & Funk', 'Electronic'],
+  'Soul, R&B & Funk': ['Jazz & Blues', 'Hip-Hop', 'Pop'], 'Jazz & Blues': ['Soul, R&B & Funk', 'Folk & Country', 'Classical & Other'], 'Folk & Country': ['Indie & Alternative', 'Jazz & Blues', 'Rock'],
+  'World & Reggae': ['Jazz & Blues', 'Soul, R&B & Funk', 'Hip-Hop'], 'Classical & Other': ['Jazz & Blues'] };
+/* genres are fine-grained now ('heavy metal', 'dream pop'); 'close enough' compares their families */
+const famOf = g => (A.familyOf ? A.familyOf(g) : null) || g;
 const gOf = al => { const g = A.genreOf(al); return g && g !== 'Everything else' ? g : null };
 /* genre verdict: [score, reason] */
-function genreScore(x, g, full = 1) { const xg = gOf(x); if (!xg) return [.6, 'never heard of them, but I’ll give it a go']; if (xg === g) return [full, '']; if ((NEAR[g] || []).includes(xg)) return [.5, `that’s more ${xg}, but close enough`]; return [0, `that’s ${xg}. I’m after ${g}`] }
+function genreScore(x, g, full = 1) { const xg = gOf(x); if (!xg) return [.6, 'never heard of them, but I’ll give it a go']; if (xg === g) return [full, '']; { const fg = famOf(g), fx = famOf(xg); if (fg === fx || (NEAR[fg] || []).includes(fx)) return [.5, `that’s more ${xg}, but close enough`] } return [0, `that’s ${xg}. I’m after ${g}`] }
 function colourName(rgb) {
   if (!rgb) return null; const [r, g, b] = rgb.map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
   if (l < .16) return 'really dark, nearly black'; if (l > .84) return 'mostly white'; const s = d / (1 - Math.abs(2 * l - 1)); if (s < .16) return 'kind of grey';
@@ -1166,6 +1169,7 @@ function djFinish(done) {
     self = { avg, played: d.played.length, fit: d.played.filter(p => p.fit).length, reqs: d.reqsDone || 0, tips: d.tips, left: d.left || 0, mixes: d.mixes, best: d.played.slice().sort((a, b) => b.d - a.d)[0], taken: !!d.taken }; if (!d.taken) C.gig = null; C.djNights = (C.djNights || 0) + 1 }
   popAdd(gain); C.buzz = C.cal.day + 3; C.nights++; (C.nightLog = C.nightLog || []).push({ day: C.cal.day, name: d.night ? d.night.name : 'DJ night' }); if (C.nightLog.length > 60) C.nightLog.shift(); save();
   if (djAudio) { djAudio.pause(); djAudio = null } if (d.sp && A.SP) A.SP.pause(); if (d.yt && A.YT) A.YT.pause(); window.CLUB && window.CLUB.off();
+  if (booth && booth.userData.pl) booth.userData.pl.forEach(P => { const k = A.EXT.decks.indexOf(P); if (k >= 0) A.EXT.decks.splice(k, 1) });
   if (booth) { booth.visible = false; const k = A.EXT.block.indexOf(booth.userData.block); if (k >= 0) A.EXT.block.splice(k, 1); booth.userData.block = null; if (booth.userData.console) { const m = booth.userData.console.userData.screen; const pi = A.pickables.indexOf(m); if (pi >= 0) A.pickables.splice(pi, 1); booth.remove(booth.userData.console) } booth = null }
   deckDisc(0, null); deckDisc(1, null); if (d.cue) d.cue.forEach(c => { if (!c) return; if (c.virtual) { if (c.obj.parent) c.obj.parent.remove(c.obj) } else A.returnHome(c.obj, c.home, c.homeQ) }); if (liveDeck() >= 0) A.stop(); if (booth && booth.userData.pl) booth.userData.pl.forEach(P => { const k = A.EXT.decks.indexOf(P); if (k >= 0) A.EXT.decks.splice(k, 1) }); if (djFig) { djFig.state = 'leaving'; djFig.path = [new THREE.Vector3(DOOR[0], 0, DOOR[1])]; djFig = null } const bar = { take: BAR.take || 0, served: BAR.served, fights: BAR.fights, ejected: BAR.ejected, refused: BAR.refused, staff: BAR.staffFee || 0, bouncer: staffOn('bouncer'), barman: staffOn('bar') };
   if (BAR.fights > 2 && !staffOn('bouncer')) { const pen = Math.min(4, (BAR.fights - 2) * .6); gain = Math.max(0, gain - pen); bar.pen = pen; C.pop = Math.max(5, C.pop - pen) }
@@ -1593,7 +1597,7 @@ function extrasTick(dt) {
   npcTick();
   pedsTick(dt);
   if (SPK.length) { const on = !!A.playing && A.areaOf(A.dolly.position.x) !== 'home'; SPK.forEach(({ g }) => { const k = on ? 1 + Math.max(0, Math.sin(performance.now() / 74)) * .12 : 1; g.userData.cones.forEach(c => c.scale.setScalar(k)) }) }
-  for (let i = FLOATS.length - 1; i >= 0; i--) { const f = FLOATS[i]; f.t += dt; f.sp.position.y += dt * .25; f.sp.material.opacity = Math.max(0, 1 - f.t / 1.6); if (f.t > 1.6) { A.scene.remove(f.sp); FLOATS.splice(i, 1) } }
+  for (let i = FLOATS.length - 1; i >= 0; i--) { const f = FLOATS[i]; f.t += dt; f.sp.position.y += dt * .25; f.sp.material.opacity = Math.max(0, 1 - f.t / 1.6); if (f.t > 1.6) { A.scene.remove(f.sp); if (f.sp.material.map) f.sp.material.map.dispose(); f.sp.material.dispose(); FLOATS.splice(i, 1) } }
   for (let i = COINS.length - 1; i >= 0; i--) { const c = COINS[i]; c.v += 9.8 * dt; c.m.position.y -= c.v * dt; if (c.m.position.y <= c.floor) { c.m.position.y = c.floor; c.m.rotation.set(0, Math.random() * 3, 0); c.m.userData.coin = true; snd('coin', { at: c.m.position, vol: .22, rate: 1.2 + Math.random() * .4 }); COINS.splice(i, 1) } }
   if (drawer) { drawerT -= dt; const tz = drawerT > 0 ? drawer.userData.z0 + .16 : drawer.userData.z0; drawer.position.z += (tz - drawer.position.z) * Math.min(1, dt * 10) }
   // dusty records in your hands: rub with the other hand (VR), or Wipe (desktop)

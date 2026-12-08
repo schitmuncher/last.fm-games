@@ -172,6 +172,16 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Fixes from a code audit (v45)
+I checked each point in an outside audit against the code. These were real and are fixed:
+- **Two shifts had the id `rsd`.** The older every-Saturday event clashed with the new monthly Record Store Day. It's now **Big Saturday**, and it's blocked on Record Store Day itself.
+- **The DJ booth's turntables stayed in the deck list after the night ended,** because the booth was forgotten before they were removed. They're now removed first.
+- **30-second listening-post previews:** a timer left over from the first track you previewed could cut off a later track on the same record. Each preview now has its own timer.
+- **The "close enough" genre check never matched.** It used old genre family names, and genres are now fine-grained (like "heavy metal" or "dream pop"). It now compares genre families: Punk & Metal, Rock, Indie & Alternative and so on.
+- **Floating "+£" text leaked graphics memory.** Each popup's texture and material are now freed when it fades, which matters on busy nights on the Quest.
+- **The shop asked for posters 5 and 6,** which don't exist. It now only loads posters 1–4.
+- **The bedroom still imported a furniture module** it no longer uses. The import is gone.
+
 ### Free play mode, for testing (v44)
 Switch it on at the top of the **Work** panel. The HUD shows 🧪 FREE PLAY while it's on.
 - **Everything is unlocked:** unlimited money, every shift and upgrade, every hired DJ, staff and bands free, 85% popularity.
