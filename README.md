@@ -172,6 +172,16 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Polish for the v41 features (v42)
+- **Bands:** the guitarist and bassist play proper guitars, which stay visible once the avatars load. Name tags now say vocals, guitar, bass and drums, plus the band's name.
+- **Record Store Day:** the HUD tells you the queue is waiting until you ring the bell to open the doors.
+- **The Nantwich Needle on the counter:** the latest review lies there as a newspaper. Tap it to read the review.
+- **Side B, the shop cat, stays out of the way** on DJ nights and on Record Store Day: she naps on the counter instead of wandering through the crowd.
+- **Used stock:** the USED VINYL crate's sign shows how many records are in it, the cheapest price and 💎 if there's a gem. It updates as you change prices.
+- **Regulars:** story customers have a 📖 on their request. On Mr Okafor's second visit his wife joins him for the dance.
+- **Umbrellas:** on rainy days, customers come in with umbrellas, put them down once they're inside, and apologise for dripping.
+- **Shop upgrades board:** it lays the upgrades out in two columns, so all twenty fit and can be read.
+
 ### Record Store Day, live bands, the shop cat, used stock, stories, weather and thicker walls (v41)
 - **📀 Record Store Day:** the third Saturday of every month in the shop's calendar, 8am to 2pm.
   - Before opening there's a queue round the block, which you can see through the window. Ring the bell to open the doors and the first wave rushes in.

@@ -701,6 +701,7 @@ function spawn(p) {
   else { let type = wpick(def.mix); if (type === 'regular' && !reg) type = wpick({ ...def.mix, regular: 0 }); if (!reg && C.picks.length && Math.random() < .15) type = 'pick'; if (!reg && has('annex') && Math.random() < .12) type = 'collector'; if (!reg && Math.random() < .07) type = 'mystery'; if (!reg && Math.random() < .08) type = 'mixtape'; c.req = makeRequest(reg ? 'regular' : type, def, c) }
   if (p.celeb) c.name = `Someone from ${c.req.artist}`; c.rush = !!p.rush;
   if (c.req.type === 'hum') findClip(c);
+  if (wxNow() === 'rain' && !c.npc && Math.random() < .6) umbrella(c);
   if (WX_LINES[wxNow()] && Math.random() < .3) setTimeout(() => { if (people.includes(c) && !c.say) talk(c, pick(WX_LINES[wxNow()]), 2.4) }, 2500);
   c.patMax = def.patience * c.kind.pat * (c.req.type === 'vague' || c.req.type === 'hum' ? 1.35 : 1) * (rank() >= 1 ? 1.1 : 1) * (has('booth') ? 1.15 : 1) * (has('catbed') ? 1.03 : 1) * (c.rush ? .7 : 1);
   if (c.req.type === 'vague' && rank() >= 2) c.req.shown = Math.min(c.req.clues.length, c.req.shown + 1);
@@ -1630,12 +1631,13 @@ function drawPicks() { picksSlots.forEach((m, i) => { const al = A.byKey.get(C.p
 function drawUps() { if (!upsBoard) return; const x = upsBoard.c.getContext('2d'), W = 1024, H = 768; upsRows = [];
   x.fillStyle = '#20302a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd23f'; x.font = '56px "Permanent Marker",cursive'; x.textAlign = 'center'; x.fillText('SHOP UPGRADES', W / 2, 70);
   x.fillStyle = '#9fd8c4'; x.font = '28px "Permanent Marker",cursive'; x.fillText(`${REPS[repTier()][1]} · ${C.served} served · wallet ${money(C.cash)}`, W / 2, 112);
-  const rh = Math.floor(610 / SHOP_UPS.length);
-  SHOP_UPS.forEach((u, i) => { const y = 140 + i * rh, own2 = has(u.id), lock = u.rep && repTier() < u.rep; x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 3; x.strokeRect(30, y, W - 60, rh - 8);
-    x.textAlign = 'left'; x.fillStyle = own2 ? '#5bd17a' : lock ? '#888' : '#f2efe6'; x.font = `${rh < 70 ? 28 : 34}px "Permanent Marker",cursive`; x.fillText(u.name, 50, y + rh * .44, 560);
-    x.fillStyle = '#c9c4b5'; x.font = `${rh < 70 ? 16 : 20}px Archivo,sans-serif`; x.fillText(u.desc, 50, y + rh * .8, 700);
-    x.textAlign = 'right'; x.fillStyle = own2 ? '#5bd17a' : '#ffd23f'; x.font = '32px "Permanent Marker",cursive'; x.fillText(own2 ? 'INSTALLED' : lock ? `🔒 ${REPS[u.rep][1]}` : u.req && !has(u.req) ? '🔒 buy the one above' : money(u.price), W - 50, y + rh * .55, 250);
-    upsRows.push([y, y + rh - 8, () => buyUpgrade(u.id)]) });
+  // two columns: there are too many upgrades for one list now
+  const cols = SHOP_UPS.length > 9 ? 2 : 1, per = Math.ceil(SHOP_UPS.length / cols), rh = Math.floor(616 / per), cw = (W - 60 - (cols - 1) * 16) / cols;
+  SHOP_UPS.forEach((u, i) => { const col = Math.floor(i / per), y = 136 + (i % per) * rh, x0 = 30 + col * (cw + 16), own2 = has(u.id), lock = u.rep && repTier() < u.rep; x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 2; x.strokeRect(x0, y, cw, rh - 6);
+    x.textAlign = 'left'; x.fillStyle = own2 ? '#5bd17a' : lock ? '#888' : '#f2efe6'; x.font = `${cols > 1 ? 24 : rh < 70 ? 28 : 34}px "Permanent Marker",cursive`; x.fillText(u.name, x0 + 12, y + rh * .42, cw * .6);
+    x.fillStyle = '#c9c4b5'; x.font = `${cols > 1 ? 13 : rh < 70 ? 16 : 20}px Archivo,sans-serif`; x.fillText(u.desc, x0 + 12, y + rh * .8, cw - 24);
+    x.textAlign = 'right'; x.fillStyle = own2 ? '#5bd17a' : '#ffd23f'; x.font = `${cols > 1 ? 22 : 32}px "Permanent Marker",cursive`; x.fillText(own2 ? 'INSTALLED' : lock ? `🔒 ${REPS[u.rep][1]}` : u.req && !has(u.req) ? '🔒 needs the one before' : money(u.price), x0 + cw - 12, y + rh * .42, cw * .38);
+    upsRows.push([y, y + rh - 6, () => buyUpgrade(u.id), x0, x0 + cw]) });
   upsBoard.t.needsUpdate = true }
 const SPK_AT = { spk1: [[-2.0, 2.45, -.16, 0], [2.0, 2.45, -.16, 0]], spk2: [[-3.4, 2.55, -8.85, Math.PI], [3.4, 2.55, -8.85, Math.PI]], spk3: [[-10.5, 2.6, -13.85, Math.PI], [-17.5, 2.6, -13.85, Math.PI], [-14, 2.6, 3.85, 0]] }, SPK = [];
 function buildSpeakers() { Object.entries(SPK_AT).forEach(([id, list]) => { if (!has(id) || props[id]) return; props[id] = true;
@@ -1762,7 +1764,7 @@ function hud() {
   if (SH.def.self && DJ) { hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · 👥 ${people.filter(c => c.clubber && c.state !== 'leaving').length} on the floor · energy ${Math.round(DJ.energy * 100)}%<br><span>${DJ.cur ? '▶ ' + A.esc(DJ.cur.title) : 'Nothing playing!'}</span>`; return }
   hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${SH.closing ? '#ff5a63' : leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
     (c ? `<br><span><b>${A.esc(c.name)}${c.era ? ' (' + c.era + ')' : ''}:</b> ${A.esc(c.state === 'upsell' ? 'Anything else you’d recommend?' : reqText(c))}</span>` : SH.next < 5 && SH.spawned < SH.plan.length && SH.queue.length < SH.cap ? '<br><span>👀 Someone’s heading for the door…</span>' : '<br><span>Waiting for customers…</span>');
-  if (SH && !SH.def.self) hudEl.innerHTML = hudEl.innerHTML.replace(/^(<b>[^<]*<\/b>)/, `$1 · ${SH.serving ? '🔔 till open' : '🔕 till closed (ring the bell)'}`);
+  if (SH && !SH.def.self) hudEl.innerHTML = hudEl.innerHTML.replace(/^(<b>[^<]*<\/b>)/, `$1 · ${SH.def.rsd && !SH.rsdOpen ? '🚪 doors shut, the queue’s waiting: ring the bell to open' : SH.serving ? '🔔 till open' : '🔕 till closed (ring the bell)'}`);
   if (BAR.on) { const w = BAR.taken.filter(x => x && x.bar && x.bar.st === 'wait').length; hudEl.innerHTML += `<br><span>🍺 Bar ${money(BAR.take || 0)}${w ? ` · <b style="color:#ffd27a">${w} waiting${staffOn('bar') ? '' : ': tap them to serve'}</b>` : ''}${BAR.fights ? ` · 😡 ${BAR.fights} scuffle${BAR.fights === 1 ? '' : 's'}` : ''}</span>` }
 }
 function drawTicket() {
@@ -1997,7 +1999,12 @@ function drawWeather() { const w = wxNow(); if (w === wxKind && wxMesh) return; 
   else if (w === 'sun') { const g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, 'rgba(255,240,180,.22)'); g.addColorStop(1, 'rgba(255,240,180,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256) }
   wxTex.needsUpdate = true; wxMesh.visible = w !== 'cloud';
   if (rainSnd) { try { rainSnd.stop() } catch (e) {} rainSnd = null } if (w === 'rain' && A.SFX) rainSnd = A.SFX.play('rainloop', { at: new THREE.Vector3(0, 1.4, .2), vol: .25, loop: true }) }
-function wxTick(dt) { if (!wxMesh || !wxMesh.visible) return; const sp = wxKind === 'rain' ? 1.6 : wxKind === 'snow' ? .12 : 0; wxTex.offset.y += dt * sp; if (wxKind === 'snow') wxTex.offset.x = Math.sin(performance.now() / 2000) * .05 }
+function umbrella(c) { const g = new THREE.Group(), col = pick([0x1d3857, 0xb3122a, 0x2e7d4f, 0x111111, 0xffd23f, 0x7a3fb0]);
+  const can = new THREE.Mesh(new THREE.ConeGeometry(.5, .22, 10, 1, true), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: .5 })); can.position.y = .7; g.add(can);
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .85, 6), new THREE.MeshStandardMaterial({ color: 0x333333 })); sh.position.y = .3; g.add(sh);
+  const h = (c.av ? c.av.h : c.look.h) || 1.7; g.position.set(.12, h * .62, .05); c.g.add(g); c.umb = g;
+  setTimeout(() => { if (c.umb) { c.g.remove(c.umb); c.umb = null; if (Math.random() < .5) talk(c, pick(['Phew, dry at last.', '*shakes umbrella*', 'Sorry, I’m dripping everywhere!']), 1.8) } }, 3500) }
+function wxTick(dt) { people.forEach(c => { if (c.umb) c.umb.visible = true }); if (!wxMesh || !wxMesh.visible) return; const sp = wxKind === 'rain' ? 1.6 : wxKind === 'snow' ? .12 : 0; wxTex.offset.y += dt * sp; if (wxKind === 'snow') wxTex.offset.x = Math.sin(performance.now() / 2000) * .05 }
 const WX_LINES = { rain: ['Absolutely chucking it down out there.', 'I’m drenched! Mind if I dry off in here?', 'Perfect weather for digging through records.'], snow: ['It’s snowing! Proper snow!', 'Brr. Worth the trek for records though.'], sun: ['Gorgeous out today!', 'Too nice to be indoors. But… records.'] };
 
 /* ===============================================================
@@ -2026,7 +2033,8 @@ function catTick(dt) {
   CAT.tail.rotation.z = Math.sin(t * (CAT.st === 'sleep' ? .6 : 2.2)) * (CAT.st === 'sleep' ? .15 : .5);
   const walk = (tgt, sp) => { const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz); if (d < .1) return true; if (p.y > .05) { p.y = 0; p.x += dx / d * .4; p.z += dz / d * .4 } p.x += dx / d * sp * dt; p.z += dz / d * sp * dt; g.rotation.y = Math.atan2(dx, dz); CAT.legs.forEach((l, i) => l.rotation.x = Math.sin(t * 12 + (i === 0 || i === 3 ? 0 : Math.PI)) * .5); return false };
   const sit = () => { CAT.legs.forEach(l => l.rotation.x = 0) };
-  if (CAT.st === 'sleep') { g.scale.y = .78 + Math.sin(t * 1.4) * .02; CAT.head.rotation.x = .5; CAT.eyes && CAT.eyes.forEach(e => e.scale.y = .15); sit();
+  if ((DJ && DJ.on || SH && SH.def.rsd && SH.rsdOpen) && CAT.st !== 'sleep') { CAT.st = 'sleep'; CAT.t = 60; catSleepSpot(); CAT.g.position.set(-5.25, 1.03, -1.85) }
+  if (CAT.st === 'sleep') { if ((DJ && DJ.on || SH && SH.def.rsd) && CAT.t < 5) CAT.t = 30; g.scale.y = .78 + Math.sin(t * 1.4) * .02; CAT.head.rotation.x = .5; CAT.eyes && CAT.eyes.forEach(e => e.scale.y = .15); sit();
     if (CAT.t <= 0) { g.scale.y = 1; CAT.head.rotation.x = 0; CAT.eyes.forEach(e => e.scale.y = 1); const r = Math.random(); const cust = people.filter(c => !c.clubber && c.state !== 'leaving' && areaAt(c.g.position.x) === 'shop');
       if (r < .2 && A.racks && A.racks.length && !(DJ && DJ.on)) { const rk = pick(A.racks.filter(r => r.g && r.g.visible)); if (rk) { const rp = rk.g.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(0, 0, 1).applyQuaternion(rk.g.getWorldQuaternion(new THREE.Quaternion())); CAT.to = rp.addScaledVector(f, .55).setY(0); CAT.rack = rk; CAT.st = 'mischief'; CAT.t = 25 } }
       else if (r < .5 && cust.length) { CAT.cust = pick(cust); CAT.st = 'visit'; CAT.t = 25 } else { CAT.to = catFloorSpot(); CAT.st = 'wander'; CAT.t = 20 } } return }
@@ -2061,7 +2069,16 @@ function reviewNight(out, night) {
     (b.fights || 0) > 2 ? `There was a bit too much trouble: ${b.fights} scuffles${b.bouncer ? ', though the bouncer kept a lid on it' : ' and nobody on the door to sort it'}.` : (b.fights ? 'One or two pushing matches, nothing serious.' : 'Friendly crowd, not a hint of trouble.'),
     b.served ? `The bar did a roaring trade (${b.served} drinks)${b.barman ? ' and the staff were quick' : ', though the queue for a pint could be long'}.` : 'Shame about the bar: we barely saw a drink served.',
     night && night.band ? `${night.band.name} were tight and loud.` : DJ && DJ.self ? 'The owner on the decks knew exactly what this crowd wanted.' : `${djHire().name} played a smart set.`];
-  const r = { day: C.cal.day, stars, head: pick(H), body: bits.join(' '), night: name }; C.reviews = [r, ...(C.reviews || [])].slice(0, 12); C.revBuzz = { stars, until: C.cal.day + 7 }; C.newReview = true; save(); return r }
+  const r = { day: C.cal.day, stars, head: pick(H), body: bits.join(' '), night: name }; C.reviews = [r, ...(C.reviews || [])].slice(0, 12); C.revBuzz = { stars, until: C.cal.day + 7 }; C.newReview = true; save(); drawPaper(); return r }
+let paperM = null;
+function drawPaper() { const r = C.reviews && C.reviews[0]; if (!r) { if (paperM) paperM.visible = false; return }
+  if (!paperM) { const c = document.createElement('canvas'); c.width = 384; c.height = 512; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; paperM = new THREE.Mesh(new THREE.PlaneGeometry(.26, .346), new THREE.MeshStandardMaterial({ map: t, roughness: .9 })); paperM.rotation.set(-Math.PI / 2, 0, .2); paperM.position.set(-5.05, 1.036, -1.5); paperM.userData = { type: 'paper' }; A.scene.add(paperM); A.pickables.push(paperM) }
+  const x = paperM.material.map.image.getContext('2d'), W = 384, H = 512; x.fillStyle = '#efe9dc'; x.fillRect(0, 0, W, H); x.fillStyle = '#111'; x.textAlign = 'center'; x.font = '900 34px Georgia,serif'; x.fillText(PAPER.replace('The ', 'THE '), W / 2, 50, 360); x.fillRect(16, 62, W - 32, 3); x.font = '13px Georgia,serif'; x.fillText(`${calStr(r.day)} · LIVE MUSIC & CLUB NIGHTS`, W / 2, 82);
+  x.fillStyle = '#b3122a'; x.font = '40px serif'; x.fillText(starStr(r.stars), W / 2, 132); x.fillStyle = '#111'; x.font = 'bold 30px Georgia,serif';
+  const wrap = (txt, y, size, lh, maxL) => { x.font = size; const words = txt.split(' '); let line = '', n = 0; for (const w of words) { if (x.measureText(line + w).width > W - 48) { x.fillText(line, W / 2, y + n * lh); line = ''; if (++n >= maxL) return y + n * lh } line += w + ' ' } x.fillText(line, W / 2, y + n * lh); return y + (n + 1) * lh };
+  let y = wrap(`“${r.head}”`, 178, 'bold 28px Georgia,serif', 32, 3); x.font = 'italic 16px Georgia,serif'; x.fillText(`${r.night} at Scrobble Records`, W / 2, y + 6); x.textAlign = 'left'; x.font = '15px Georgia,serif';
+  const words = r.body.split(' '); let line = '', yy = y + 40; for (const w of words) { if (x.measureText(line + w).width > W - 48) { x.fillText(line, 24, yy); line = ''; yy += 20; if (yy > H - 20) break } line += w + ' ' } if (yy <= H - 20) x.fillText(line, 24, yy);
+  paperM.material.map.needsUpdate = true; paperM.visible = true }
 const revX = () => C.revBuzz && C.cal.day <= C.revBuzz.until ? 1 + (C.revBuzz.stars - 3) * .1 : 1;
 const starStr = n => '★'.repeat(n) + '☆'.repeat(5 - n);
 
@@ -2088,20 +2105,25 @@ function buildStage() {
   const ms = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, 1.45, 6), metal); ms.position.set(-1.6, 1.02, -6.95); g.add(ms); const mic = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0x333333, metalness: .6 })); mic.position.set(-1.6, 1.75, -6.95); g.add(mic);
   const banner = A.canvasTex(1024, 192, (x, w, h) => { x.fillStyle = '#0d0a14'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd23f'; x.font = '110px "Permanent Marker",cursive'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LIVE TONIGHT', w / 2, h / 2) });
   const bn = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .41), new THREE.MeshBasicMaterial({ map: banner, toneMapped: false })); bn.position.set(-1.6, 2.35, -8.3); g.add(bn); g.userData.banner = bn }
-function guitarFor(c, col) { const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(.3, .38, .06), new THREE.MeshStandardMaterial({ color: col, roughness: .35 })); g.add(body); const neck = new THREE.Mesh(new THREE.BoxGeometry(.05, .55, .03), new THREE.MeshStandardMaterial({ color: 0x5a3a1e })); neck.position.set(.0, .45, 0); g.add(neck);
-  const h = (c.av ? c.av.h : c.look.h) || 1.7; g.position.set(.02, h * .5, .17); g.rotation.z = -1.0; c.g.add(g); return g }
+function guitarFor(c, col) { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: .3, metalness: .1 }), wood = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: .6 });
+  const lo = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .055, 20), m); lo.rotation.x = Math.PI / 2; lo.position.y = -.06; g.add(lo); const up = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .055, 20), m); up.rotation.x = Math.PI / 2; up.position.y = .13; g.add(up);
+  const pg = new THREE.Mesh(new THREE.BoxGeometry(.12, .2, .06), new THREE.MeshStandardMaterial({ color: 0xf2efe6 })); pg.position.set(.03, 0, .002); g.add(pg);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(.05, .5, .03), wood); neck.position.y = .45; g.add(neck); const hd = new THREE.Mesh(new THREE.BoxGeometry(.07, .12, .03), wood); hd.position.y = .75; g.add(hd);
+  for (let i = 0; i < 4; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.003, .78, .003), new THREE.MeshBasicMaterial({ color: 0xdddddd })); st.position.set(-.015 + i * .01, .32, .032); g.add(st) }
+  const h = (c.av ? c.av.h : c.look.h) || 1.7; g.position.set(.04, h * .52, .2); g.rotation.z = -1.0; c.g.add(g); return g }
 function setupBand(n) { buildStage(); if (booth) booth.visible = false; const bn = n.band;
   if (STAGE.userData.banner) { const x = STAGE.userData.banner.material.map.image.getContext('2d'), w = 1024, h = 192; x.fillStyle = '#0d0a14'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd23f'; x.font = '96px "Permanent Marker",cursive'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(bn.name.toUpperCase(), w / 2, h / 2, 980); STAGE.userData.banner.material.map.needsUpdate = true }
   const kind = KINDS.find(k => k.k === (n.id === 'band-metal' ? 'Metalhead' : n.id === 'band-punk' ? 'Punk' : n.id === 'band-folk' ? 'Indie kid' : 'Student')) || KINDS[0];
   const roles = [['guitar', -2.25, -7.3], ['bass', -.95, -7.3], ['drums', -1.6, -8.25]];
-  bandNPCs = roles.map(([role, x, z]) => { const c = makeCustomer(newLook(kind), { ...kind, k: 'band' }, pick(NAMES.filter(nm => !people.some(o => o.name === nm))), { npc: { vibe: 1, intro: '', spec: 'band' }, staff: 'band' });
+  bandNPCs = roles.map(([role, x, z]) => { const c = makeCustomer(newLook(kind), { ...kind, k: role === 'drums' ? `drums · ${bn.name}` : role === 'bass' ? `bass · ${bn.name}` : `guitar · ${bn.name}` }, pick(NAMES.filter(nm => !people.some(o => o.name === nm))), { npc: { vibe: 1, intro: '', spec: 'band' }, staff: 'band' });
     c.state = 'npc'; c.staff = 'band'; c.bandRole = role; c.req = { type: 'npc', text: bn.name, short: 'BAND', accept: () => [0, ''] }; c.g.position.set(x, .3, z); c.g.rotation.y = 0; c.path = []; c.feisty = false; c.mass = 1.4;
-    if (role !== 'drums') c.instr = guitarFor(c, role === 'guitar' ? 0xd0141b : 0x1d3857); return c });
-  if (djFig) { djFig.bandRole = 'vocals'; djFig.staff = 'band'; djFig.name = bn.name.split(' ').slice(-1)[0] === 'Kids' ? 'Mikey' : pick(['Ruby', 'Fin', 'Kez', 'Danny', 'Mo']); djFig.g.position.set(-1.6, .3, -7.2); djFig.g.rotation.y = 0; bandNPCs.push(djFig) }
-  DJ.band = bn; }
+    c.instrCol = role === 'guitar' ? 0xd0141b : role === 'bass' ? 0x1d3857 : 0; drawBubble(c); return c });
+  if (djFig) { djFig.kind = { ...djFig.kind, k: `vocals · ${bn.name}` }; djFig.bandRole = 'vocals'; djFig.staff = 'band'; djFig.name = bn.name.split(' ').slice(-1)[0] === 'Kids' ? 'Mikey' : pick(['Ruby', 'Fin', 'Kez', 'Danny', 'Mo']); djFig.g.position.set(-1.6, .3, -7.2); djFig.g.rotation.y = 0; bandNPCs.push(djFig) }
+  if (djFig) drawBubble(djFig); DJ.band = bn; }
 function bandTick(c, dt) { if (c.carried || c.air) return false; const b = DJ && DJ.on ? (window.CLUB ? window.CLUB.phase || 0 : performance.now() / 500) : performance.now() / 500, t = performance.now() / 1000;
   if (c.g.position.y < .29 && !c.air && STAGE && STAGE.visible && Math.abs(c.g.position.x + 1.6) < 1.1 && c.g.position.z < -6.8) c.g.position.y = .3;
-  c.g.rotation.y = 0; if (!c.av) return true; const hard = DJ && DANCE.moodFor(DJ.night) === 'hard', check = DJ && DJ.soundcheck > 0;
+  c.g.rotation.y = 0; if (c.instrCol && !c.instr) c.instr = guitarFor(c, c.instrCol); if (c.instr) { if (c.instr.parent !== c.g) c.g.add(c.instr); c.instr.visible = true; c.instr.position.y = ((c.av ? c.av.h : c.look.h) || 1.7) * .52 }
+  if (!c.av) return true; const hard = DJ && DANCE.moodFor(DJ.night) === 'hard', check = DJ && DJ.soundcheck > 0;
   if (check) { DANCE.pose(c, c.bandRole === 'vocals' ? 'sway' : 'stagger', t * 2, .4, 0); return true }
   if (c.bandRole === 'guitar' || c.bandRole === 'bass') { DANCE.pose(c, hard ? 'headbang' : 'airGuitar', b * (c.bandRole === 'bass' ? .5 : 1), 1, 0); if (c.instr) c.instr.rotation.z = -1.0 + Math.sin(t * 3) * .08 }
   else if (c.bandRole === 'drums') DANCE.pose(c, 'bikeFists', b * 2, 1, 0);
@@ -2147,6 +2169,9 @@ function drawUsed() { if (!usedG) { const g = usedG = new THREE.Group(); g.posit
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(.6, .19), new THREE.MeshBasicMaterial({ map: sign })); sm.position.set(0, .4, .228); g.add(sm);
     const front = new THREE.Mesh(new THREE.PlaneGeometry(.3, .3), new THREE.MeshBasicMaterial({ color: 0x333333 })); front.position.set(0, .62, .02); front.rotation.x = -.3; g.add(front); g.userData.front = front;
     const hit = new THREE.Mesh(new THREE.BoxGeometry(.65, .9, .5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .45; hit.userData = { type: 'usedcrate' }; g.add(hit); A.pickables.push(hit); A.EXT.block.push([1.85, 2.55, -2.77, -2.23]) }
+  if (!usedG.userData.sign) { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(.6, .113), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); m.position.set(0, .92, 0); usedG.add(m); usedG.userData.sign = m }
+  { const S = (C.stock || []).filter(stockAl), x = usedG.userData.sign.material.map.image.getContext('2d'); x.fillStyle = '#170707'; x.fillRect(0, 0, 512, 96); x.fillStyle = '#ffd23f'; x.font = '800 40px Archivo,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(S.length ? `${S.length} record${S.length === 1 ? '' : 's'} · from ${money(Math.min(...S.map(s => s.p)))}${S.some(s => s.gem) ? ' · 💎' : ''}` : 'sold out · buy a collector’s crate', 256, 50, 490); usedG.userData.sign.material.map.needsUpdate = true; usedG.userData.sign.visible = true }
   const s = (C.stock || [])[0], f = usedG.userData.front, al = s && stockAl(s); usedG.visible = true; if (al) { f.material.map = A.tex(al); f.material.color.set(0xffffff); A.wantCover && A.wantCover(al) } else { f.material.map = null; f.material.color.set(0x2a2018) } f.material.needsUpdate = true }
 function usedChoice() { const S = (C.stock || []).filter(s => stockAl(s)); if (!S.length) return null; const s = pick(S), ratio = s.p / Math.max(1, s.v), ok = ratio <= 1.15 ? 1 : ratio < 2 ? 1 - (ratio - 1.15) / .85 : 0; return { s, ok } }
 function usedPanelHTML() { const S = C.stock || []; if (!S.length) return `<h3>📦 Used stock</h3><p class="hint">Empty. Collectors sometimes come in with a whole crate to sell: buy it, then price the records here.</p>`;
@@ -2165,7 +2190,8 @@ function storyNext(def) { if (def.dj || def.rsd) return null; const S = story(),
   if (S.maggie.st < 3 && C.shifts >= 2) want.push(['maggie', 1]); if (S.jaz.st < 3 || S.jaz.st === 4) want.push(['jaz', S.jaz.st === 4 ? 2 : 1]); if (S.okafor.st < 2 && C.shifts >= 1) want.push(['okafor', 1]);
   if (!want.length) return null; const hot = want.find(w => w[1] >= 6); if (!hot && Math.random() > .42) return null; return hot ? hot[0] : wpick(Object.fromEntries(want)) }
 function storyLook(id) { const S = story()[id], kind = KINDS.find(k => k.k === STORY_CAST[id].kind) || KINDS[0]; if (!S.look) { S.look = newLook(kind); save() } return [S.look, kind] }
-function storyReq(c, id, def) { const S = story()[id], al0 = () => { const pool = A.ALB.filter(a => a.n >= 3 && a.n <= 40); return pick(pool.length ? pool : A.ALB) };
+function storyReq(c, id, def) { const r = storyReq0(c, id, def); if (r && r.short && !String(r.short).startsWith('📖')) r.short = '📖 ' + r.short; return r }
+function storyReq0(c, id, def) { const S = story()[id], al0 = () => { const pool = A.ALB.filter(a => a.n >= 3 && a.n <= 40); return pick(pool.length ? pool : A.ALB) };
   c.story = id; c.storySt = S.st;
   if (id === 'dave') { if (S.st === 0) { const g = al0(); S.grail = g.key; save(); return { type: 'story', base: 0, short: 'Dave’s grail', text: `Alright! I’m Dave. I’ve been hunting one record for twenty years: a first pressing of “${g.t}” by ${g.a}. If one ever turns up in a collector’s crate, you save it for me, yeah?`, accept: () => [0, ''] } }
     if (S.st === 1) { const g = A.byKey.get(S.grail), has1 = (C.stock || []).some(s => s.grail); return { type: 'story', base: 0, short: has1 ? 'Dave: the grail!' : 'Dave: any luck?', grail: has1, text: has1 ? `Hang on… is that… THE first pressing of “${g ? g.t : 'it'}”?! You found it! Name your price!` : `Any sign of that first pressing of “${g ? g.t : 'my grail'}”? Keep digging through those collectors’ crates for me!`, accept: () => [0, ''] } }
@@ -2185,7 +2211,8 @@ function storyActs(c) { const S = story()[c.story];
   if (c.story === 'maggie' && c.storySt === 2) return [['Thank you, Maggie', () => { C.items = C.items || {}; C.items.ronPhoto = true; A.toast('🖼 Maggie gave you a photo of Ron at his record stall. It’s going on the wall behind the counter.'); placeRon(); storyDone(c, true, 0) }]];
   if (c.story === 'jaz' && c.storySt === 2) return [['Yes! Book them in', () => { talk(c, 'NO WAY! Thank you!! We’ll tell EVERYONE!', 3); A.toast('🎤 Static Cul-de-sac can now play a free gig: book them on the DJ board.'); storyDone(c, true, 2) }], ['Maybe another time', () => { talk(c, 'Aw. Okay! Next time?', 2); finishCustomer(c, .6, 0, 'story'); c.state = 'paid'; setTimeout(() => leave(c), 1500) }]];
   if (c.story === 'jaz' && c.storySt === 4) return [['Go get ’em, Jaz!', () => storyDone(c, true, 3)]];
-  if (c.story === 'okafor' && c.storySt === 1) return [['Put it on for them', () => { const al = A.byKey.get(S.song); if (al && A.playVirtual && A.platter) A.playVirtual(A.platter, al, S.songT || null); talk(c, 'Oh, that’s it! Come here, love!', 3); c.danceT = 40; storyDone(c, true, 15, true) }]];
+  if (c.story === 'okafor' && c.storySt === 1) return [['Put it on for them', () => { const al = A.byKey.get(S.song); if (al && A.playVirtual && A.platter) A.playVirtual(A.platter, al, S.songT || null); talk(c, 'Oh, that’s it! Come here, love!', 3); c.danceT = 40; storyDone(c, true, 15, true);
+      const kind = KINDS.find(k => k.k === 'Gift shopper') || KINDS[0], w = makeCustomer(newLook(kind), { ...kind, k: 'Mrs Okafor' }, 'Mrs Okafor', { slot: -1, npc: { vibe: 1, intro: '', spec: 'wife' } }); w.state = 'paid'; w.req = { type: 'npc', text: '', short: '💃', accept: () => [0, ''] }; w.g.position.copy(c.g.position).add(new THREE.Vector3(.55, 0, 0)); w.path = []; w.storyDance = 40; drawBubble(w); setTimeout(() => talk(w, 'Thirty years, and he still can’t dance!', 3), 2500); for (let k = 0; k < 3; k++) setTimeout(() => heart(c.g.position.clone().add(new THREE.Vector3(.25, 2, 0))), 600 + k * 500) }]];
   return null }
 function storyDone(c, ok, tip = 0, stay) { const id = c.story, S = story()[id]; if (!id) return; if (ok) { S.st = Math.max(S.st, c.storySt) + 1; if (id === 'jaz' && S.st === 3) S.gigReady = true; save() }
   if (tip) { addCash(tip); SH && (SH.tips += tip); floatText(c, `+${money(tip)}`, '#5bd17a') } if (c.req && c.req.type !== 'crate') { finishCustomer(c, ok ? 1 : .8, tip, 'story'); if (!stay) { c.state = 'paid'; setTimeout(() => leave(c), 1600) } else { c.state = 'paid'; c.storyDance = 40 } } A.ui() }
@@ -2475,6 +2502,7 @@ export function init(api) {
   const E = A.EXT;
   E.board = drawBoard;
   E.canPlay = own; E.price = al => money(priceOf(al)); E.onShift = () => !!SH;
+  E.pick.paper = () => { const r = C.reviews && C.reviews[0]; if (r) A.toast(`📰 ${PAPER} ${starStr(r.stars)} “${r.head}” ${r.body}`) };
   E.pick.cat = catPick; E.pick.fallen = fallenPick; E.pick.usedcrate = () => { renderPanel(); A.openPanel('pwork'); setTimeout(() => { const el = document.getElementById('usedstock'); el && el.scrollIntoView() }, 200) };
   E.pick.mop = h => toggleMop(h); E.pick.mess = messPick; E.pick.bar = () => { const c = barServeNear(); if (c) serveDrink(c); else A.toast(BAR.on ? 'Nobody’s waiting at the bar' : 'The bar opens on DJ nights') };
   E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.bar && c.bar.st === 'wait' && !h.held) return serveDrink(c); if (c && c.staff) return talk(c, c.staff === 'bar' ? pick(['Busy night!', 'What can I get ya? Oh, it’s you.', 'Glasses won’t wash themselves.']) : pick(['All quiet.', 'Nobody gets past me.', 'You alright, boss?']), 2); if (c && c.djNPC) { if (h.held) return deckRecord(h.held.al); return askDJ() } if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
@@ -2489,7 +2517,7 @@ export function init(api) {
   listeners.owned.push(() => A.refreshOwned && A.refreshOwned());
   E.findVague = () => !!SH && SH.def.patience <= 80 && C.shifts > 0;
   E.pick.staffpicks = h => setPick(h);
-  E.pick.upgrades = (h, hit) => { if (!hit.uv) return; const y = (1 - hit.uv.y) * 768, r = upsRows.find(([a, b]) => y >= a && y <= b); if (r) r[2]() };
+  E.pick.upgrades = (h, hit) => { if (!hit.uv) return; const y = (1 - hit.uv.y) * 768, xx = hit.uv.x * 1024, r = upsRows.find(([a, b, f, x0, x1]) => y >= a && y <= b && (x0 == null || (xx >= x0 && xx <= x1))); if (r) r[2]() };
   E.autoDJ = () => !!SH && has('dj');
   E.trackEnd = () => { if (SH && has('dj')) setTimeout(() => A.shopShuffle(true), 900) };
   listeners.cash.push(drawUps);
@@ -2498,7 +2526,7 @@ export function init(api) {
     if (hp.distanceTo(boxPos) < .35) { buy(h); return true }
     const c = front(); if (c && hp.distanceTo(pos(c)) < .75) { give(h, c); return true } return false });
   E.find.push(() => { const c = front(); if (c && c.help === 0) { c.help = 1; if (SH) SH.till++; A.toast(`Looked it up: tip halved (${Math.max(0, tillCap() - SH.till)} till lookups left this shift)`) } });
-  E.tick.push(tick); E.tick.push(dt => { mopTick(dt); kickTick(dt); catTick(dt); wxTick(dt); if (!neonDone && has('neon2')) placeNeon() }); C.stock = C.stock || []; story(); buildCat(); drawUsed(); drawWeather(); placeRon();
+  E.tick.push(tick); E.tick.push(dt => { mopTick(dt); kickTick(dt); catTick(dt); wxTick(dt); if (!neonDone && has('neon2')) placeNeon() }); C.stock = C.stock || []; story(); buildCat(); drawUsed(); drawWeather(); placeRon(); drawPaper();
   A.EXT.rackLists = A.EXT.rackLists || []; A.EXT.rackLists.push(lists => { if (SH && SH.def.rsd && C.rsd && C.rsd.day === C.cal.day) { const l = C.rsd.keys.map(k => A.byKey.get(k)).filter(al => al && rsdLeft(al.key) > 0); if (l.length) lists.unshift({ name: 'RSD exclusives', sub: 'limited copies, one each!', list: l }) } }); buildMop();
   E.acts.push((acts, area, held) => {
     const c = front();
@@ -2519,7 +2547,7 @@ export function init(api) {
     if (w.startsWith('dj:')) { const n = nightList()[+w.slice(3)]; if (n && n.spotify) { A.openPanel(null); boardMode = 'playlists'; djLists = null; drawBoard(); return A.toast('Pick a playlist on the chalkboard') } A.openPanel(null); return hostNight(n) }
     if (w === 'pit:go') { A.openPanel(null); return wallGo() }
     if (w.startsWith('pit:')) { A.openPanel(null); return callPit(w.slice(4)) }
-    if (w.startsWith('sp:')) { const [, i, d] = w.split(':'), it = (C.stock || [])[+i]; if (it) { it.p = d === 'f' ? Math.max(1, Math.round(it.v * 1.15)) : Math.max(1, it.p + (+d)); save() } return renderPanel() }
+    if (w.startsWith('sp:')) { const [, i, d] = w.split(':'), it = (C.stock || [])[+i]; if (it) { it.p = d === 'f' ? Math.max(1, Math.round(it.v * 1.15)) : Math.max(1, it.p + (+d)); save(); drawUsed() } return renderPanel() }
     if (w.startsWith('staff:')) { const k = w.slice(6); C.staff = C.staff || {}; C.staff[k] = !C.staff[k]; save(); A.toast(C.staff[k] ? `${STAFF[k].ico} Hired: ${STAFF[k].n} (${money(STAFF[k].fee)} a DJ night)` : `Let the ${STAFF[k].n.toLowerCase()} go`); return renderPanel() }
     if (w.startsWith('djhire:')) { const i = +w.slice(7), d = DJ_ROSTER[i]; if (d.pop && C.pop < d.pop) return A.toast(`${d.name} only plays shops that are ${d.pop}% popular. You're at ${Math.round(C.pop)}%.`); C.djHire = i; save(); A.toast(`🎧 ${d.name} is your hired DJ`); drawBoard(); return renderPanel() }
     if (w === 'djnext') return cycleDJ(1); if (w === 'djprev') return cycleDJ(-1);
