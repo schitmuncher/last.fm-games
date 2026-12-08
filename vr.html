@@ -62,11 +62,11 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
 <script src="agg.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head><body>
-<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 40 · polished bar, mop and browsing</small></div>
+<div class="load" id="load"><b>Scrobble Records</b><span id="lmsg">Opening the shop…</span><small id="ver" style="opacity:.6">version 41 · RSD, bands, cat, stock, stories, weather</small></div>
 <canvas id="c" aria-label="3D record shop"></canvas>
 <div class="bar">
   <a class="b" href="./#play" aria-label="Back to the game">‹ Back</a>
-  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v40</small></h1>
+  <h1>Scrobble Records <small style="font:600 11px Archivo,sans-serif;opacity:.6">v41</small></h1>
   <button class="b y" id="bwork">Work</button>
   <button class="b" id="bfind">Find</button>
   <button class="b" id="bshelves">Shelves</button>
@@ -135,6 +135,10 @@ input[type=text],input[type=search],select{min-height:46px;border-radius:12px;bo
   <p class="hint" id="libst">Loading…</p>
   <div class="row"><label class="b y" style="cursor:pointer">Load a last.fm CSV<input type="file" id="libfile" accept=".csv,.tsv,.txt,text/csv" hidden></label><button class="b" id="libreset" hidden>Back to the built-in library</button></div>
   <p class="hint">Export your scrobbles as a CSV (for example from lastfm.ghan.nl/export or benjaminbenben.com/lastfm-to-csv) and load it here. It's read on this device, nothing is uploaded, and it stays loaded next time. Each library keeps its own shop progress.</p>
+  <h3>📻 New this week</h3>
+  <p class="hint">Put what you've been listening to lately on a "New this week" rack at the front of the shop, including records you've never scrobbled before. Uses last.fm (you need your own API key: last.fm/api/account/create) or, if you'd rather, Spotify's recently played (reconnect Spotify once so it can see it).</p>
+  <div class="row"><input id="lfmuser" placeholder="last.fm username" autocomplete="off" style="flex:1 1 140px"><input id="lfmkey" placeholder="last.fm API key" autocomplete="off" style="flex:1 1 200px"></div>
+  <div class="row"><button class="b y" id="lfmgo">Fetch this week's listening</button><span class="hint" id="lfmst"></span></div>
   <h3>Settings</h3>
   <div class="row" style="align-items:center"><label for="sq" style="font-weight:800;min-width:80px">Quality</label><select id="sq" style="flex:1 1 180px;width:auto"><option value="high">High: sharper shadows</option><option value="balanced">Balanced</option><option value="fast">Fast: no shadows or glow</option><option value="potato">Potato: smoothest, plainest</option></select></div>
   <div class="row" style="align-items:center;margin-top:8px"><label for="sh" style="font-weight:800;min-width:80px">Height</label><input type="range" id="sh" min="-60" max="60" step="5" value="0" style="flex:1 1 160px"><span id="shv" class="hint">+0 cm</span></div>

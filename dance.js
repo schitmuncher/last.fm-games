@@ -89,7 +89,7 @@ M('punch', 'x', (P, b, a) => { const s = S(b), jab = pos(s); P.arm('r', 1.45, .0
 M('stagger', 'x', (P, b, a) => { const w = S(b * 3); P.arm('l', .8 + .4 * w, 1.1, .4); P.arm('r', .8 - .4 * w, 1.1, .4); P.spine(-.15 * a, 0, .1 * w); P.head(-.25 * a, 0, .2 * w); P.leg('l', .25, .15, .3); P.leg('r', -.2, .15, .1) });
 M('djing', 'x', (P, b, a, ph) => { const s = S(b), k = step(ph, 16); P.arm('l', 1.7, .95, 2.45); P.head(.18 * ab(s), 0, .25); P.arm('r', k < 12 ? 1.05 : 2.6, k < 12 ? .15 : .3, k < 12 ? 1.25 + .15 * s : .2); P.spine(.2); P.leg('l', 0, .08, .25 * ab(s)); P.leg('r', 0, .08, .25 * ab(s)); P.body(-.02 * ab(s)) });
 /* which moods each night uses (club.js uses the coarse mood for lights; dancers get a finer one) */
-const NIGHTMOOD = { indie: 'party', britpop: 'party', northern: 'disco', disco: 'disco', house: 'electro', dnb: 'electro', garage: 'electro', grime: 'hiphop', hiphop: 'hiphop', punk: 'hard', emo: 'hard', grunge: 'hard', metal: 'hard',
+const NIGHTMOOD = { 'band-metal': 'hard', 'band-punk': 'hard', 'band-indie': 'party', 'band-folk': 'party', 'band-jaz': 'party', indie: 'party', britpop: 'party', northern: 'disco', disco: 'disco', house: 'electro', dnb: 'electro', garage: 'electro', grime: 'hiphop', hiphop: 'hiphop', punk: 'hard', emo: 'hard', grunge: 'hard', metal: 'hard',
   shoegaze: 'chill', synth: 'eighties', sixties: 'disco', jazz: 'chill', folk: 'folk', country: 'folk', reggae: 'reggae', latin: 'latin', afro: 'latin', ambient: 'chill', eighties: 'eighties' };
 export const moodFor = night => (night && NIGHTMOOD[night.id]) || 'party';
 const LIST = Object.keys(MOVES).filter(k => MOVES[k].moods !== 'x');

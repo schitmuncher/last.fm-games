@@ -172,6 +172,38 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Record Store Day, live bands, the shop cat, used stock, stories, weather and thicker walls (v41)
+- **📀 Record Store Day:** the third Saturday of every month in the shop's calendar, 8am to 2pm.
+  - Before opening there's a queue round the block, which you can see through the window. Ring the bell to open the doors and the first wave rushes in.
+  - An "RSD exclusives" rack holds eight limited releases, one to three copies each. Most customers want one of them.
+  - Tips are doubled.
+  - When the last copy of something sells, whoever else wanted it kicks off at the buyer.
+- **🎸 Live bands** (book them on the DJ board like a hosted night):
+  - The bands: The Weaver Kids (indie), Crewe Death Council (metal), The Nantwich Rejects (punk) and The Cheshire Set (folk).
+  - The booth turns into a stage with a drum kit, amps, a mic stand and a banner, and the band soundchecks before they start.
+  - Bands pull 30% bigger crowds, and the mosh pit matches the genre.
+- **🐈 Side B, the shop cat:** she sleeps on the counter (or in her bed, if you buy one), wanders about and goes to say hello to customers, who love her. Now and then she knocks a record off a rack: tap it to put it back. Tap her for a purr.
+- **📦 Used stock:**
+  - Collectors now come in with whole crates (6 to 10 records) to sell. Buy or haggle.
+  - Every record has a condition grade from Mint to Poor, and some crates hide a rare gem.
+  - Price each record yourself in the Work panel (−, +, Fair). They sell from the new USED VINYL crate by the window, and you keep the whole price. Overprice them and browsers walk away.
+- **📖 Regulars with stories:**
+  - **Dave** has been hunting one first pressing for twenty years. Keep an eye on the collectors' crates.
+  - **Maggie** brings in her late husband Ron's collection over three visits.
+  - **Jaz** starts a band, Static Cul-de-sac, and wants to play the shop: book them for free once she asks.
+  - **Mr Okafor** is looking for his wedding song, and comes back with it for a dance.
+  - Progress is in the Work panel under Regulars.
+- **📰 Reviews:** after every DJ night or gig, The Nantwich Needle reviews it out of five stars. The score depends on crowd energy, numbers, the bar, fights and your staff. A good review means bigger crowds for a week; a bad one means smaller.
+- **📻 New this week:** a rack at the front of the shop holds what you've actually been listening to lately, including records you've never scrobbled before. It uses your last.fm username and your own API key (set them in the Music panel), or Spotify's recently played (reconnect Spotify once to allow it). It refreshes every six hours.
+- **🌦 Weather:** every day has its own weather, matched to the season, and you can see it through the shop window.
+  - Rain brings in browsers who linger, and you hear it on the window.
+  - Sunny Saturdays are rammed.
+  - Snow keeps people home, but the ones who come tip well.
+  - Customers comment on it.
+- **🏈 Shoplifters run:** if a thief gets to the door, the tag alarm goes off and they leg it. Shove them, throw something at them or grab them to tackle them. You get the record back and a £10 reward.
+- **New upgrades:** a pro sound system, a bigger dance floor, a second (headphone) listening booth, neon signs and a cat bed.
+- **Thicker walls:** walls have real depth now, with solid edges at doorways and wall ends, so they no longer look like paper.
+
 ### Polish for the bar, the mop and browsing (v40)
 - **On DJ nights the HUD has a bar line.** It shows the bar takings, how many people are waiting to be served (and that you can tap them), and the number of scuffles. Serve, water and refuse buttons appear the moment someone reaches the bar. A drink icon pops up over each waiting customer so you can see what they want.
 - **Drinking pace.** Clubbers get their first drink sooner, then space out the rest, so the crowd gets merrier over the night instead of drunk straight away. If someone gets barged away from the bar while waiting, they walk back to their spot.

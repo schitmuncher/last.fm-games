@@ -500,7 +500,11 @@ const SHOP={x0:-6,x1:6,z0:-9,z1:0},ROOM={x0:6,x1:11,z0:-7,z1:-2},DOOR={z0:-5.3,z
 function floor(x0,x1,z0,z1,mat){const f=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),mat);f.rotation.x=-Math.PI/2;f.position.set((x0+x1)/2,0,(z0+z1)/2);f.receiveShadow=true;f.userData={type:'floor'};scene.add(f);pickables.push(f);return f}
 floor(SHOP.x0,SHOP.x1,SHOP.z0,SHOP.z1,M.floor);floor(ROOM.x0,ROOM.x1,ROOM.z0,ROOM.z1,M.floor);floor(5.8,6.2,DOOR.z0,DOOR.z1,M.floor);
 const ceil=new THREE.Mesh(new THREE.PlaneGeometry(17,9),M.ceil);ceil.rotation.x=Math.PI/2;ceil.position.set(2.5,H,-4.5);scene.add(ceil);
-function wall(x0,z0,x1,z1,mat,y0=0,y1=H){const len=Math.hypot(x1-x0,z1-z0),w=new THREE.Mesh(new THREE.PlaneGeometry(len,y1-y0),mat);w.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);w.rotation.y=Math.atan2(x0-x1,z0-z1)+Math.PI/2;w.receiveShadow=true;scene.add(w);w.userData={type:'wall'};pickables.push(w);return w}
+/* walls have real thickness: the flat face you see (and point at) is unchanged, and a thin box behind it gives solid
+   edges at doorways, wall ends and under door lintels, so walls read as walls rather than sheets of paper */
+const WALL_T=.22,jambM=new THREE.MeshStandardMaterial({color:0xd6ccbc,roughness:.92}),noM=new THREE.MeshBasicMaterial({visible:false});
+function wall(x0,z0,x1,z1,mat,y0=0,y1=H){const len=Math.hypot(x1-x0,z1-z0),w=new THREE.Mesh(new THREE.PlaneGeometry(len,y1-y0),mat);w.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);w.rotation.y=Math.atan2(x0-x1,z0-z1)+Math.PI/2;w.receiveShadow=true;scene.add(w);w.userData={type:'wall'};pickables.push(w);
+  {const e=new THREE.Mesh(new THREE.BoxGeometry(len+.002,y1-y0+.002,WALL_T),[jambM,jambM,jambM,jambM,noM,noM]);e.position.copy(w.position);e.rotation.copy(w.rotation);e.translateZ(-WALL_T/2-.001);e.receiveShadow=true;scene.add(e);w.userData.edge=e}return w}
 // shop: back, left, front (with entrance), right (with door)
 wall(-6,-9,6,-9,M.shopWall);wall(-6,0,-6,-4,M.brick);wall(-6,-6,-6,-9,M.brick);wall(-6,-4,-6,-6,M.brick,2.6,H);box(.12,.12,2.1,M.woodDark,-6,2.6,-5);
 wall(6,-9,6,DOOR.z0,M.shopWall);wall(6,DOOR.z1,6,0,M.shopWall);wall(6,DOOR.z0,6,DOOR.z1,M.shopWall,2.3,H);
@@ -704,6 +708,8 @@ function relayout(){
   lists.push({name:'Your top 18',sub:'staff picks',list:ALB.slice(0,18)});
   lists.push({name:'Recently played',sub:recentSub(),list:recentList()});
   const ord=ORDERS.map(o=>byKey.get(o.key)).filter(Boolean).reverse();if(ord.length)lists.push({name:'Special orders',sub:'ordered in for you',list:ord});
+  if(WEEK&&WEEK.keys){const wl=WEEK.keys.map(k=>byKey.get(k)).filter(Boolean);if(wl.length)lists.unshift({name:'New this week',sub:`what you've played lately (${WEEK.src})`,list:wl})}
+  (EXT.rackLists||[]).forEach(f=>{try{f(lists)}catch(e){console.warn(e)}});
   if(PL&&PL.lists.length){const pages=PL.lists.map(l=>({name:l.name,list:plAlbums(l)})).filter(p=>p.list.length),flat=[];pages.forEach(p=>{flat.push(...p.list);while(flat.length%PER)flat.push(null)});
     if(pages.length)lists.push({name:'Your playlists',sub:'from Spotify',list:flat,plPages:pages})}
   const g=new Map(),unk=[];(GALB.length?GALB:ALB).forEach(al=>{const b=genreOf(al);if(!b){if(al.i<300||ALB.includes(al))unk.push(al)}else{if(!g.has(b))g.set(b,[]);g.get(b).push(al)}});
@@ -1589,6 +1595,20 @@ async function orderIn(r){
   const al=orderRec(o);relayout();SFX.play('flip',{vol:.6});EXT.order&&EXT.order.forEach(f=>{try{f(al)}catch(e){}});
   toast(`📦 Ordered in: “${al.t}”. It’s on the Special orders rack.`);return al}
 function unorder(al){ORDERS=ORDERS.filter(o=>o.key!==al.key);LS.set('ss-orders',ORDERS);relayout();toast(`Sent “${al.t}” back to the supplier`)}
+/* ---------- NEW THIS WEEK: what you've actually been listening to lately, from last.fm (your own API key) or Spotify ---------- */
+let WEEK=LS.get('ss-week',null);
+function weekRecs(){if(!WEEK||!WEEK.fresh)return;WEEK.fresh.forEach(o=>{if(!byKey.has(o.key))orderRec(o)})}
+async function fetchWeek(manual){
+  const u=(LS.get('ss-lfm-user','')||'').trim(),k=(LS.get('ss-lfm-key','')||'').trim(),got=[];let src='';const st=$('lfmst');if(st&&manual)st.textContent='Fetching…';
+  try{if(u&&k){const r=await fetch(`https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${encodeURIComponent(u)}&api_key=${encodeURIComponent(k)}&format=json&limit=200&from=${Math.floor(Date.now()/1000)-7*86400}`),j=await r.json();if(j.error)throw new Error(j.message||('last.fm error '+j.error));
+      ((j.recenttracks&&j.recenttracks.track)||[]).forEach(t=>{const al=t.album&&t.album['#text'],a=t.artist&&(t.artist['#text']||t.artist.name);if(al&&a){const im=(t.image||[]).slice(-1)[0];got.push({a,t:al,img:im&&im['#text']})}});src='last.fm'}
+    else if(SP.connected()&&SP.recent){(await SP.recent()).forEach(x=>{if(x.t&&x.a)got.push(x)});src='Spotify'}
+    else{if(manual){toast('Add your last.fm username and API key, or connect Spotify, first');st&&(st.textContent='')}return}}
+  catch(e){if(manual){toast('Couldn’t fetch your listening: '+e.message);st&&(st.textContent=e.message)}return}
+  const tally=new Map();got.forEach(x=>{const id=norm(x.a)+'|'+norm(Agg.cleanAl?Agg.cleanAl(x.t):x.t);const e=tally.get(id)||{...x,n:0};e.n++;if(!e.img&&x.img)e.img=x.img;if(!e.sp&&x.sp)e.sp=x.sp;tally.set(id,e)});
+  const top=[...tally.values()].sort((p,q)=>q.n-p.n).slice(0,24),idx=new Map(ALL.filter(a=>!a.single).map(a=>[norm(a.a)+'|'+norm(a.t),a])),keys=[],fresh=[];
+  top.forEach(x=>{const t=Agg.cleanAl?Agg.cleanAl(x.t):x.t,ex=idx.get(norm(x.a)+'|'+norm(t));if(ex){keys.push(ex.key);return}const o={key:'week\u0001'+x.a+'\u0001'+t,a:x.a,t,img:x.img||'',sp:x.sp||null,songs:[]};fresh.push(o);if(!byKey.has(o.key))orderRec(o);keys.push(o.key)});
+  WEEK={at:Date.now(),src,keys,fresh};LS.set('ss-week',WEEK);relayout();const nw=fresh.length;toast(`📻 New this week: ${keys.length} records from your ${src}${nw?`, ${nw} you'd never scrobbled before`:''}. They're on the rack at the front.`);if(st)st.textContent=`Updated: ${keys.length} records from ${src}`}
 const LK={q:'',res:[],page:0,cells:[],mode:'',sp:[],busy:false};
 function lookupSearch(q){q=norm(q);if(q.length<2)return [];const al=[],so=[],seen=new Set();for(const e of SEARCH){if(e.s.includes(q)){if(e.song){if(so.length<20)so.push(e)}else if(al.length<30&&!seen.has(e.al.key)){seen.add(e.al.key);al.push(e)}}if(al.length>=30&&so.length>=20)break}return [...al,...so]}
 const lkC=document.createElement('canvas');lkC.width=1024;lkC.height=768;const lkT=new THREE.CanvasTexture(lkC);lkT.colorSpace=THREE.SRGBColorSpace;
@@ -1798,6 +1818,7 @@ $('bfind').onclick=()=>{openPanel('pfind');setTimeout(()=>$('fq').focus(),250)};
 $('bsp').onclick=()=>{openPanel('pspotify');spStatus()};
 /* your own scrobbles: load a CSV, keep it on this device, reload into it */
 function libStatus(){if(!D)return;$('libst').textContent=window.__LIBUSER?`The shop is stocked from ${D.user}'s library: ${fmt(D.total)} scrobbles, ${fmt(ALB.length)} albums.`:`The shop is stocked from the built-in library (${D.user}, ${fmt(D.total)} scrobbles). Load your own last.fm CSV to fill it with your music.`;$('libreset').hidden=!window.__LIBUSER}
+if($('lfmgo')){$('lfmuser').value=LS.get('ss-lfm-user','');$('lfmkey').value=LS.get('ss-lfm-key','');$('lfmuser').onchange=e=>LS.set('ss-lfm-user',e.target.value.trim());$('lfmkey').onchange=e=>LS.set('ss-lfm-key',e.target.value.trim());$('lfmgo').onclick=()=>{LS.set('ss-lfm-user',$('lfmuser').value.trim());LS.set('ss-lfm-key',$('lfmkey').value.trim());fetchWeek(true)}}
 $('libfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('libst').textContent=`Reading ${f.name}…`;
   try{const txt=await f.text();$('libst').textContent=`Sorting ${fmt(Math.round(f.size/1024))} KB of scrobbles…`;await new Promise(r=>setTimeout(r,30));
     const lib=Agg.readFile(f,txt);await Agg.lib.save(lib);$('libst').textContent=`Loaded ${fmt(lib.D.total)} scrobbles for ${lib.D.user}. Restocking the shop…`;setTimeout(()=>location.reload(),600)}
@@ -1907,7 +1928,8 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
   ALL.forEach(al=>byKey.set(al.key,al));ALB=ALL.filter(a=>!a.single).slice(0,300);if(PL)PL.lists.forEach(l=>plAlbums(l));
   SEARCH=[];ALL.forEach(al=>{if(al.single)return;SEARCH.push({s:norm(al.t+' '+al.a),al});(al.songs||[]).forEach(([t,n])=>SEARCH.push({s:norm(t+' '+al.a),al,song:t,n}))});
   ALL.filter(a=>a.single).forEach(al=>SEARCH.push({s:norm(al.t+' '+al.a),al,song:al.t,n:al.n}));
-  ORDERS=ORDERS.filter(o=>o&&o.key&&!byKey.has(o.key));ORDERS.forEach(o=>orderRec(o));
+  ORDERS=ORDERS.filter(o=>o&&o.key&&!byKey.has(o.key));ORDERS.forEach(o=>orderRec(o));weekRecs();
+  if((LS.get('ss-lfm-key','')&&LS.get('ss-lfm-user',''))||SP.connected())if(!WEEK||Date.now()-WEEK.at>6*3600e3)setTimeout(()=>fetchWeek(false),9000);
   const API={THREE,scene,camera,dolly,renderer,M,box,canvasTex,glowTex,pickables,tex,wantCover,EXT,hands,screenHand,ctrls,toast,ui,status,LS,esc,fmt,norm,hueOf,wrap,TAU,
     get D(){return D},get ALL(){return ALL},get ALB(){return ALB},byKey,genreOf,get COLOURS(){return COLOURS},get playing(){return playing},
     areaOf,openPanel,findAlbum,takeFromHand,putBack,stop,buzz,say,addContactShadow,texFrom,chalkCanvas,chalkTex,updateChalkboard,frame,
@@ -1915,7 +1937,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
     goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,playDisc,playVirtual,vinylFor,playOnDeck,returnHome,fly,playSong:s=>playSong(s),throwHeld:(h,v)=>throwHeld(h,v),isBargain:al=>BARGAIN.has(al.key),get BARGAIN(){return BARGAIN},albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
-  window.SHOP.teleport=API.teleport;WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
+  window.SHOP.teleport=API.teleport;API.relayout=relayout;API.racks=racks;WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));
   relayout();updateChalkboard();drawNowPlaying(null);

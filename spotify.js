@@ -1,7 +1,7 @@
 /* Spotify for Scrobble Records: sign-in (Authorization Code with PKCE, no secret), album and track matching,
    and playback through the Web Playback SDK (this browser) or Spotify Connect (your phone, speaker or computer). */
 const CID=(window.SPOTIFY_CLIENT_ID||'').trim();
-const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
+const SCOPES='streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative user-read-recently-played';
 const REDIRECT=location.origin+location.pathname;
 const TK='ss-sp-tok',MK='ss-sp-match';
 const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/\(.*?\)|\[.*?\]/g,'').replace(/ - .*$/,'').replace(/[^a-z0-9]/g,'');
@@ -76,6 +76,8 @@ const TRACKS=new Map();
 /* "order it in": search the whole Spotify catalogue for albums (and singles) */
 export async function searchAlbums(q){const j=await api('/search?type=album&limit=10&q='+encodeURIComponent(q));
   return ((j&&j.albums&&j.albums.items)||[]).filter(Boolean).map(it=>({a:(it.artists||[]).map(x=>x.name).join(', ')||'Unknown',a1:(it.artists&&it.artists[0]&&it.artists[0].name)||'Unknown',t:it.name,y:(it.release_date||'').slice(0,4),img:it.images&&it.images[0]&&it.images[0].url,n:it.total_tracks,kind:it.album_type,sp:{id:it.id,uri:it.uri}}))}
+/* what you've listened to lately (needs the user-read-recently-played permission: reconnect Spotify once to grant it) */
+export async function recent(){const j=await api('/me/player/recently-played?limit=50');return ((j&&j.items)||[]).map(x=>x.track).filter(Boolean).map(t=>({a:(t.artists&&t.artists[0]&&t.artists[0].name)||'',t:t.album&&t.album.name,img:t.album&&t.album.images&&t.album.images[0]&&t.album.images[0].url,sp:t.album?{id:t.album.id,uri:t.album.uri}:null,song:t.name}))}
 export function remember(a,t,m){MATCH[a+'\u0001'+t]=m;ls.set(MK,MATCH)}
 export async function albumTracks(id){if(TRACKS.has(id))return TRACKS.get(id);const j=await api('/albums/'+id);const tr=((j&&j.tracks&&j.tracks.items)||[]).map(x=>({name:x.name,uri:x.uri}));TRACKS.set(id,tr);return tr}
 export async function matchTrack(a,song){
