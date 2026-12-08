@@ -172,6 +172,19 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Free play mode, for testing (v44)
+Switch it on at the top of the **Work** panel. The HUD shows 🧪 FREE PLAY while it's on.
+- **Everything is unlocked:** unlimited money, every shift and upgrade, every hired DJ, staff and bands free, 85% popularity.
+- **Start anything right now:** any shift, Record Store Day, any hosted DJ night or band, or your own DJ set. No booking and no waiting for the right day.
+- **During a shift or night:**
+  - send in a story regular, a collector with a crate, a seller, a celebrity or a shoplifter;
+  - make everyone drunk, or start a fight;
+  - call a wall of death (and GO) or a circle pit.
+- **Any time:** change the game speed (1×, 3×, 8×), cycle the weather, make a mess, write a random review, set the cat loose, skip to morning, or add £10,000.
+- **In VR:** the quick menu has DJ night now, Band now, Be the DJ now, Record Store Day and Speed.
+- **Your real progress is safe:** it's put aside when you switch free play on, and comes back exactly as it was when you switch it off (the page reloads).
+- **Fixed:** ending your own DJ night early turned your wallet into NaN, because the wage was divided by zero customers. A wallet that's already broken is repaired when it next loads.
+
 ### Your real bedroom (v43)
 Home mode is now Sam's old room, rebuilt from his photos and videos:
 - **Behind the bed:** a black wall with a white-framed window, beige and brown striped curtains, and a shelf with a speaker, a red candle and an ornament. There's a subwoofer in the corner and a low dark double bed with white bedding.

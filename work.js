@@ -17,8 +17,8 @@ let A, THREE;
    --------------------------------------------------------------- */
 const KEY0 = 'ss-work-v1'; let KEY = KEY0; // each loaded library keeps its own progress (the built-in one uses the original key)
 export const C = { cash: 0, earned: 0, shifts: 0, served: 0, perfect: 0, best: 0, rep: [], owned: [], items: {}, frames: {}, room: { wall: 0 }, regulars: [], tvHi: 0, caught: 0, bought: 0, xp: 0, signed: [], picks: [], shop: {}, tidied: 0, tags: {}, vault: {}, orders: [], week: null, types: [], spun: [], vips: 0, cal: null, start: 0, pop: 5, buzz: -1, nights: 0, nightLog: [] };
-export function load() { try { Object.assign(C, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {} }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(C)) } catch (e) {} }
+export function load() { try { Object.assign(C, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch (e) {} if (!Number.isFinite(C.cash)) C.cash = 0; if (!Number.isFinite(C.best)) C.best = 0 }
+export function save() { if (!Number.isFinite(C.cash)) C.cash = 0; if (!Number.isFinite(C.best)) C.best = 0; try { localStorage.setItem(KEY, JSON.stringify(C)) } catch (e) {} }
 export const money = n => '£' + (Math.round(n * 100) / 100).toFixed(2);
 export const stars = () => C.rep.length ? C.rep.reduce((a, b) => a + b, 0) / C.rep.length : 0;
 export const listeners = { owned: [], cash: [] };
@@ -90,7 +90,8 @@ function drawCal() { if (!calC) return; const d0 = dateOf(C.cal.day), key = C.ca
     x.fillStyle = (k % 7) > 4 ? '#b5401f' : '#170707'; x.font = `${isToday ? 800 : 600} 24px Archivo,sans-serif`; x.fillText(dd, cx, cy); if (night) { x.fillStyle = '#ff3d7f'; x.font = '20px sans-serif'; x.fillText('♪', cx + 22, cy - 14) } }
   x.fillStyle = '#5a4a3a'; x.font = '700 22px Archivo,sans-serif'; x.fillText(`Day ${C.cal.day + 1} · ${DAYL[d0.getDay()]} · ${hhmm(C.cal.t)}`, W / 2, H - 52); x.fillText(`Popularity ${Math.round(C.pop)}% · ${REPS[repTier()][1]}`, W / 2, H - 20, W - 30); calT.needsUpdate = true }
 function buyUpgrade(id) { const u = SHOP_UPS.find(x => x.id === id); if (!u || has(id)) return;
-  if (u.rep && repTier() < u.rep) return A.toast(`${u.name} needs the shop to be a ${REPS[u.rep][1]} first`);
+  if (sandbox()) { C.ups = C.ups || {}; if (u.req && !has(u.req)) buyUpgrade(u.req); C.cash += u.price } 
+  if (u.rep && repTier() < u.rep && !sandbox()) return A.toast(`${u.name} needs the shop to be a ${REPS[u.rep][1]} first`);
   if (u.req && !has(u.req)) return A.toast(`Buy ${SHOP_UPS.find(x => x.id === u.req).name} first`);
   if (C.cash < u.price) return A.toast(`${u.name} costs ${money(u.price)}. You've got ${money(C.cash)}.`);
   addCash(-u.price); C.shop[id] = true; save(); buildUpgradeProps(); snd('fanfare', { vol: .6 }); A.toast(`${u.name} installed! ${u.desc}.`); drawUps(); renderPanel() }
@@ -656,8 +657,8 @@ function pickTwoYears() { const a = pickYear(); if (!a) return null; for (let k 
 const eraOf = al => SH && SH.eraMap ? SH.eraMap.get(al.key) || null : null;
 function startShift(def0) {
   if (SH) return;
-  if (C.shifts < def0.need) return A.toast(`Unlocks after ${def0.need} shifts`);
-  { const bl = shiftBlock(def0); if (bl) return A.toast(`That shift is ${bl}. Play your 🎤 ${C.gig.name} first, or cancel it on the DJ board.`) }
+  if (C.shifts < def0.need && !sandbox()) return A.toast(`Unlocks after ${def0.need} shifts`);
+  { const bl = sandbox() ? '' : shiftBlock(def0); if (bl) return A.toast(`That shift is ${bl}. Play your 🎤 ${C.gig.name} first, or cancel it on the DJ board.`) }
   const slot = def0.slot || nextSlot(def0), skipped = slot.day - C.cal.day; jumpTo(slot.day, slot.t);
   const def = { ...def0, n: def0.self ? 0 : popN(def0) }; if (!def.dj) wxApply(def); const tillOpen = !def.dj && !def.rsd; if (def.rsd) setTimeout(() => { rsdSetup(); A.toast('📀 Record Store Day! There’s a queue round the block. Ring the bell to open the doors.') }, 600);
   if (messN() && !def.dj) { def.patience *= .82; popAdd(-1.5); setTimeout(() => A.toast(`🤢 ${messN()} mess${messN() === 1 ? '' : 'es'} still on the floor from the DJ night. Customers are tutting: less patience, popularity −1.5. Grab the mop!`), 3200) }
@@ -875,7 +876,7 @@ function endShift(early) {
   if (!SH || SH.ended) return; SH.ended = true;
   people.forEach(c => { if (c.state === 'wait' || c.state === 'walkin' || c.state === 'browse' || c.state === 'upsell') { talk(c, 'Shop’s shutting? Fine…', 2); setTimeout(() => leave(c), 600) } });
   if (SH.rain) SH.rain.stop();
-  const done = SH.log.filter(l => l.score > 0).length, wage = early ? Math.round(SH.def.wage * (SH.spawned / SH.plan.length) * 0.6) : SH.def.wage;
+  const done = SH.log.filter(l => l.score > 0).length, wage = early ? Math.round(SH.def.wage * (SH.plan.length ? SH.spawned / SH.plan.length : 0) * 0.6) : SH.def.wage;
   const goalBonus = SH.goals.filter(g => g.done).reduce((a, g) => a + g.bonus, 0) * .5;
   const opening = C.shifts === 0 && !early ? 5 : 0; if (!C.week) C.week = { earned: C.earned, served: C.served, owned: C.owned.length, vips: C.vips, signed: C.signed.length };
   addCash(wage + goalBonus + opening); const counted = !SH.def.dj && (!early || done >= SH.plan.length / 2); if (counted) C.shifts++;
@@ -939,7 +940,7 @@ function nightList() {
 }
 function ownFor(n) { if (n.fav) return A.ALB.slice(0, 40); const m = n.match.map(s => s.toLowerCase()), seen = new Set(), out = [];
   A.ALB.forEach(a => { const g = (A.genreOf(a) || '').toLowerCase(); if ((g && g !== 'everything else' && m.some(k => g.includes(k) || k.includes(g))) || n.seeds.some(s2 => sameArtist(a.a, s2))) { if (!seen.has(a.key)) { seen.add(a.key); out.push(a) } } }); return out }
-const nightCost = () => A.QS && A.QS.free ? 0 : 25 + Math.round(C.pop / 4);
+const nightCost = () => A.QS && A.QS.free || sandbox() ? 0 : 25 + Math.round(C.pop / 4);
 /* tempo and lighting mood for each night */
 const VIBE = { indie: [126, 'party'], britpop: [118, 'party'], northern: [116, 'disco'], disco: [118, 'disco'], house: [124, 'party'], dnb: [174, 'hard'], garage: [132, 'party'], grime: [140, 'hard'], hiphop: [92, 'party'], punk: [168, 'hard'], emo: [150, 'hard'], grunge: [120, 'hard'], metal: [150, 'hard'],
   shoegaze: [100, 'chill'], synth: [120, 'party'], sixties: [124, 'disco'], jazz: [96, 'chill'], folk: [90, 'chill'], country: [104, 'chill'], reggae: [80, 'chill'], latin: [110, 'disco'], afro: [112, 'disco'], ambient: [80, 'chill'], eighties: [122, 'party'] };
@@ -954,7 +955,7 @@ const spDev = () => A.LS ? A.LS.get('ss-sp-dev', '') : '';
 const djName = () => 'DJ ' + ((A.D && A.D.user) || 'You');
 const clamp01 = v => Math.max(0, Math.min(1, v));
 function hostNight(n, playlist) {
-  if (SH) return A.toast('Finish your shift first'); if (C.gig && C.gig.day === C.cal.day) return A.toast(`You're DJing ${C.gig.name} tonight! Start it from the board.`); A.SP && A.SP.activate && A.SP.activate(); const cost = nightCost() + (A.QS && A.QS.free ? 0 : n.band ? n.band.fee : djHire().fee); if (C.cash < cost + staffCost()) return A.toast(`${djHire().name}${staffCost() ? ' and your staff' : ''} cost ${money(cost + staffCost())} tonight. You've got ${money(C.cash)}.`);
+  if (SH) return A.toast('Finish your shift first'); if (C.gig && C.gig.day === C.cal.day) return A.toast(`You're DJing ${C.gig.name} tonight! Start it from the board.`); A.SP && A.SP.activate && A.SP.activate(); const cost = nightCost() + (A.QS && A.QS.free || sandbox() ? 0 : n.band ? n.band.fee : djHire().fee); if (C.cash < cost + staffCost()) return A.toast(`${djHire().name}${staffCost() ? ' and your staff' : ''} cost ${money(cost + staffCost())} tonight. You've got ${money(C.cash)}.`);
   if (n.spotify && !playlist) { boardMode = 'playlists'; drawBoard(); return }
   addCash(-cost); const own = ownFor(n), fit = Math.min(.6, own.length / 25), crowd = Math.round((3 + C.pop / 100 * 9) * (1 + fit) * (n.fav ? 1.2 : 1) * (n.band ? 1.3 : djHire().draw) * (has('sound') ? 1.15 : 1) * (has('floor') ? 1.12 : 1) * revX());
   const full = !!n.spotify || !!n.ytpl || fullOK(), len = full ? (n.spotify || n.ytpl ? 1260 : 1080) : 0;
@@ -1759,7 +1760,7 @@ function drawBubble(c) {
 let hudEl = null, ticket = null, ticketC = null, ticketKey = '';
 function hud() {
   if (!hudEl) return; const c = front();
-  if (!SH) { hudEl.hidden = false; hudEl.innerHTML = `📅 Day ${C.cal.day + 1} · ${calStr()} · <b>${hhmm(C.cal.t)}</b> · ${wxStr()}${isRSD(C.cal.day) ? ' · 📀 Record Store Day!' : ''} · popularity ${Math.round(C.pop)}%${buzzX() > 1 ? ' · 🔥 busy week' : ''}${messN() ? ` · 🧹 ${messN()} mess${messN() === 1 ? '' : 'es'} to mop` : ''}${C.gig && C.gig.day === C.cal.day ? ` · 🎤 ${A.esc(C.gig.name)} tonight 8pm` : ''}`; return } hudEl.hidden = false;
+  if (!SH) { hudEl.hidden = false; hudEl.innerHTML = `${sandbox() ? '🧪 FREE PLAY · ' : ''}📅 Day ${C.cal.day + 1} · ${calStr()} · <b>${hhmm(C.cal.t)}</b> · ${wxStr()}${isRSD(C.cal.day) ? ' · 📀 Record Store Day!' : ''} · popularity ${Math.round(C.pop)}%${buzzX() > 1 ? ' · 🔥 busy week' : ''}${messN() ? ` · 🧹 ${messN()} mess${messN() === 1 ? '' : 'es'} to mop` : ''}${C.gig && C.gig.day === C.cal.day ? ` · 🎤 ${A.esc(C.gig.name)} tonight 8pm` : ''}`; return } hudEl.hidden = false;
   const served = SH.log.filter(l => l.score > 0).length;
   if (SH.def.self && DJ) { hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · 👥 ${people.filter(c => c.clubber && c.state !== 'leaving').length} on the floor · energy ${Math.round(DJ.energy * 100)}%<br><span>${DJ.cur ? '▶ ' + A.esc(DJ.cur.title) : 'Nothing playing!'}</span>`; return }
   hudEl.innerHTML = `<b>${clockOf()}</b> · <b style="color:${SH.closing ? '#ff5a63' : leftOf() < 60 ? '#ffb347' : '#5bd17a'}">⏱ ${SH.closing ? 'closing' : mmss(leftOf()) + ' left'}</b> · ${A.esc(SH.def.name)} · ${served}/${SH.plan.length} served · ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · 🔥×${SH.streak}` : ''}` +
@@ -1792,7 +1793,7 @@ export function renderPanel() {
     h += `<div class="shelf"${bl ? ' style="opacity:.55"' : ''}><div class="hd"><span>${A.esc(sf.name)}</span>${lock ? `<span class="hint">🔒 after ${sf.need} shift${sf.need === 1 ? '' : 's'}</span>` : bl ? `<span class="hint">⛔ ${A.esc(bl)}</span>` : `<button class="b y" data-w="s${i}">Clock in</button>`}</div><div class="hint">${lock ? '' : `<b>${slotLabel(sf)}</b> · `}${sf.days ? sf.days.map(d => DAYN[d]).join('/') + ' · ' : ''}${sf.from}:00–${sf.to}:00 · ~${popN(sf)} customers at ${Math.round(C.pop)}% popularity · £${sf.wage} wage + tips · ${A.esc(sf.blurb)}</div></div>` }) }
   h += `<h3>Calendar</h3><p class="hint">📅 Day ${C.cal.day + 1}: ${DAYL[weekday(C.cal.day)]} ${dateOf(C.cal.day).getDate()} ${MONN[dateOf(C.cal.day).getMonth()]}, ${hhmm(C.cal.t)} · popularity <b>${Math.round(C.pop)}%</b>${buzzX() > 1 ? ' · 🔥 busy after your DJ night' : ''}. Shifts happen on set days, soonest first: clocking in skips ahead to that one. Shifts after a night you've booked are locked until you've played it. Sleep at home to move to the morning.</p>`;
   { const gl = nightList().filter(x => !x.spotify && !x.band), fr = A.QS && A.QS.free;
-    h += `<div id="usedstock"></div>` + usedPanelHTML() + (C.reviews && C.reviews.length ? `<h3>📰 ${PAPER} reviews</h3>` + C.reviews.slice(0, 4).map(r => `<div class="shelf"><div class="hd"><span>${starStr(r.stars)} “${A.esc(r.head)}”</span><span class="hint">${A.esc(r.night)} · ${calStr(r.day)}</span></div><div class="hint">${A.esc(r.body)}</div></div>`).join('') + (revX() !== 1 ? `<p class="hint">${revX() > 1 ? '📈' : '📉'} Crowds ${revX() > 1 ? 'up' : 'down'} ${Math.round(Math.abs(revX() - 1) * 100)}% until ${calStr(C.revBuzz.until)} because of the last review.</p>` : '') : '')
+    h += sandboxHTML() + `<div id="usedstock"></div>` + usedPanelHTML() + (C.reviews && C.reviews.length ? `<h3>📰 ${PAPER} reviews</h3>` + C.reviews.slice(0, 4).map(r => `<div class="shelf"><div class="hd"><span>${starStr(r.stars)} “${A.esc(r.head)}”</span><span class="hint">${A.esc(r.night)} · ${calStr(r.day)}</span></div><div class="hint">${A.esc(r.body)}</div></div>`).join('') + (revX() !== 1 ? `<p class="hint">${revX() > 1 ? '📈' : '📉'} Crowds ${revX() > 1 ? 'up' : 'down'} ${Math.round(Math.abs(revX() - 1) * 100)}% until ${calStr(C.revBuzz.until)} because of the last review.</p>` : '') : '')
       + `<h3>📖 Regulars</h3>` + Object.entries(STORY_CAST).map(([k, v]) => { const st = story()[k].st, lines = { dave: ['Hasn’t been in yet', 'Hunting his grail. Watch the collectors’ crates', 'Found his grail!', 'Best of mates'], maggie: ['Hasn’t been in yet', 'Brought in one crate of Ron’s records', 'Brought in two crates', 'Ron’s photo is on the wall'], jaz: ['Hasn’t been in yet', 'Starting a band', 'Writing songs', 'Wants to play a gig here: book them on the DJ board!', 'Played the shop! Off to Crewe Lyceum'], okafor: ['Hasn’t been in yet', 'Found their wedding song', 'Danced in the shop'] }[k]; return `<div class="hint">${v.name}: ${lines[Math.min(st, lines.length - 1)]}</div>` }).join('')
       + `<h3>🍺 Staff for DJ nights</h3><p class="hint">Paid each DJ night (yours or a hired DJ's). The bar always opens; without bar staff you serve the drinks yourself.</p>` + Object.entries(STAFF).map(([k, st]) => `<div class="shelf"><div class="hd"><span>${st.ico} ${st.n} · ${money(st.fee)} a night</span><button class="b ${staffOn(k) ? 'y' : ''}" data-w="staff:${k}">${staffOn(k) ? '✓ Hired' : 'Hire'}</button></div><div class="hint">${st.desc}</div></div>`).join('')
       + `<h3>🎧 Hire a DJ</h3><div class="row">${DJ_ROSTER.map((d, i) => `<button class="b ${(C.djHire || 0) === i ? 'y' : ''}" data-w="djhire:${i}" title="${A.esc(d.blurb)}">${A.esc(d.name)}${d.fee ? ' +' + money(d.fee) : ''}${d.draw > 1 ? ` · ${Math.round((d.draw - 1) * 100)}% bigger crowd` : ''}${d.pop && C.pop < d.pop ? ' 🔒' : ''}</button>`).join('')}</div><p class="hint">${A.esc(djHire().name)}: ${A.esc(djHire().blurb)} Their fee is added to the cost of a hosted night.</p>`
@@ -1984,7 +1985,7 @@ const WX = { sun: { ico: '☀️', n: 'Sunny' }, cloud: { ico: '☁️', n: 'Clo
 function wxFor(day) { const d = dateOf(day), m = d.getMonth(); let h = Math.sin((day + 1) * 12.9898 + ((C.start || 0) % 997) * .013) * 43758.5453; h -= Math.floor(h);
   const t = (m === 11 || m <= 1) ? { snow: .18, rain: .38, cloud: .3, sun: .14 } : (m >= 5 && m <= 7) ? { sun: .5, cloud: .25, rain: .25 } : { sun: .25, cloud: .35, rain: .4 };
   let acc = 0; for (const [k, p] of Object.entries(t)) { acc += p; if (h < acc) return k } return 'cloud' }
-const wxNow = () => wxFor(C.cal.day), wxStr = () => `${WX[wxNow()].ico} ${WX[wxNow()].n}`;
+const wxNow = () => sandbox() && C.wxForce ? C.wxForce : wxFor(C.cal.day), wxStr = () => `${WX[wxNow()].ico} ${WX[wxNow()].n}`;
 function wxApply(def) { const w = wxNow(), sat = weekday(C.cal.day) === 6;
   if (w === 'rain') { def.browse = (def.browse || 0) + 1; def.patience *= 1.12; def.n = Math.max(3, def.n - 1) }
   else if (w === 'sun' && sat) { def.n += 2; def.queue = Math.min(5, (def.queue || 1) + 1); def.tipX *= 1.05 }
@@ -2242,6 +2243,53 @@ function rsdReq(c, def) { const keys = (C.rsd && C.rsd.keys) || [], k = pick(key
 function rsdSold(c) { const k = c.req && c.req.rsd; if (!k || !C.rsd) return; C.rsd.stock[k] = Math.max(0, rsdLeft(k) - 1); save(); A.relayout && A.relayout();
   if (!rsdLeft(k)) { const al = A.byKey.get(k); A.toast(`📀 That was the last “${al ? al.t : 'copy'}”!`); const rival = SH && SH.queue.find(o => o !== c && o.req && o.req.rsd === k); if (rival) { talk(rival, pick(['WHAT?! That was MINE!', 'I’ve been here since FIVE AM!', 'Give it here!']), 2.4); setTimeout(() => { if (people.includes(rival) && people.includes(c)) startDrunkFight(rival, c) }, 900) } } }
 
+/* ===============================================================
+   FREE PLAY MODE (for testing): everything unlocked, unlimited money, no waiting for days. Any shift, DJ night, band,
+   your own DJ set or Record Store Day starts right now, plus a test panel to spawn customers, fights, mess and so on.
+   Your real progress is put aside when you switch it on and comes back, untouched, when you switch it off.
+   =============================================================== */
+const SANDBOX_KEY = 'ss-sandbox';
+const sandbox = () => { try { return !!JSON.parse(localStorage.getItem(SANDBOX_KEY) || 'false') } catch (e) { return false } };
+function setSandbox(on) {
+  if (SH) return A.toast('Finish your shift (or night) first');
+  if (on && !sandbox()) { localStorage.setItem(KEY + '-backup', JSON.stringify(C)); localStorage.setItem(SANDBOX_KEY, 'true'); sandboxBoost(); save(); A.toast('🧪 Free play mode ON. Your real progress is safely put aside.'); }
+  else if (!on && sandbox()) { const b = localStorage.getItem(KEY + '-backup'); localStorage.setItem(SANDBOX_KEY, 'false'); if (b) { localStorage.setItem(KEY, b); localStorage.removeItem(KEY + '-backup') } A.toast('Free play mode OFF. Restoring your real progress…'); setTimeout(() => location.reload(), 900); return }
+  drawBoard(); drawUps(); renderPanel(); hud() }
+function sandboxBoost() { C.cash = Math.max(C.cash, 99999); C.pop = Math.max(C.pop, 85); C.shifts = Math.max(C.shifts, 99); C.served = Math.max(C.served || 0, 2000); if (A.QS) A.QS.free = true }
+function sbStartShift(i) { const d = SHIFTS[i]; if (!d) return; if (SH) return A.toast('Finish your shift first'); C.cal.t = d.from * 60; startShift({ ...d, slot: { day: C.cal.day, t: d.from * 60 } }) }
+function sbHost(id) { if (SH) return A.toast('Finish your shift first'); const n = nightList().find(x => x.id === id) || [...BANDS, JAZBAND].find(x => x.id === id); if (!n) return; C.cal.t = Math.min(C.cal.t, 19 * 60); hostNight(n) }
+function sbGig(id) { if (SH) return A.toast('Finish your shift first'); const n = nightList().find(x => x.id === id && !x.band && !x.spotify); if (!n) return; C.gig = { id: n.id, name: n.name, ico: n.ico, promo: 2, day: C.cal.day, hype: 8 }; C.cal.t = Math.min(C.cal.t, 19 * 60); save(); startGig() }
+function sbRSD() { if (SH) return A.toast('Finish your shift first'); for (let k = 0; k < 40; k++) if (isRSD(C.cal.day + k)) { const i = SHIFTS.findIndex(s => s.rsd); C.cal.day = C.cal.day + k; C.cal.t = 7 * 60; save(); drawCal(); drawWeather(); return sbStartShift(i) } }
+function sbSpawn(what) {
+  if (!SH) return A.toast('Start a shift first'); const def = SH.def, kind = pick(KINDS), look = newLook(kind);
+  const p = what === 'story' ? (() => { const sid = pick(Object.keys(STORY_CAST)), [lk, kd] = storyLook(sid); return { kind: kd, look: lk, story: sid } })() : { kind, look, collector: what === 'crate', seller: what === 'seller', celeb: what === 'celeb', thief: what === 'thief' };
+  if (what === 'thief') { { const tk = KINDS.find(k => k.k === 'Goth') || kind; spawnExtra({ kind: tk, look: newLook(tk), thief: true }) } const c = people[people.length - 1]; if (c) c.browseT = 5; return A.toast('🧪 A shoplifter is in. They’ll make a run for the door shortly.') }
+  SH.plan.splice(SH.spawned, 0, p); SH.next = 0; SH.serving = true; A.toast(`🧪 Next customer: ${what}`) }
+function sbDrunk() { const L = people.filter(c => c.clubber); L.forEach(c => c.drunk = 4 + Math.random() * 3); A.toast(`🧪 ${L.length} clubbers are now properly drunk`) }
+function sbFight() { const L = people.filter(c => c.clubber || c.browser); if (L.length < 2) return A.toast('Need at least two people in'); const a = pick(L), b = pick(L.filter(x => x !== a)); startDrunkFight(a, b) }
+function sbWeather() { const order = ['sun', 'cloud', 'rain', 'snow'], cur = wxNow(); C.wxForce = order[(order.indexOf(cur) + 1) % 4]; save(); drawWeather(); hud(); A.toast(`🧪 Weather: ${wxStr()}`) }
+function sbMess() { BAR.spills = []; makeMess(20); A.toast(`🧪 ${messN()} messes on the floor`) }
+function sbReview() { reviewNight({ heads: 10 + Math.random() * 15, bar: { served: Math.random() * 30, fights: Math.floor(Math.random() * 4), bouncer: Math.random() < .5 } }, pick(BANDS)); A.toast(`📰 ${starStr(C.reviews[0].stars)} “${C.reviews[0].head}”`) }
+function sbCat() { CAT.t = 0; CAT.st = 'sleep'; const r = A.racks && A.racks.find(r => r.g && r.list && r.list.length); if (r) catKnock(r) }
+function sandboxHTML() {
+  if (!sandbox()) return `<h3>🧪 Free play mode</h3><p class="hint">For testing: everything unlocked, unlimited money, and any shift, night or event starts right now. Your real progress is put aside and comes back when you switch it off.</p><div class="row"><button class="b" data-w="sb:on">Switch on free play mode</button></div>`;
+  const nights = nightList().filter(n => !n.spotify), B = (w, t, cls = '') => `<button class="b ${cls}" data-w="${w}">${t}</button>`;
+  return `<h3>🧪 Free play mode <span class="hint">· unlimited money, everything unlocked</span></h3>`
+    + `<div class="hint">Start right now:</div><div class="row">${SHIFTS.map((s, i) => B('sb:shift:' + i, s.name.replace(/^📀 /, '📀 '))).join('')}${B('sb:rsd', '📀 Record Store Day', 'y')}</div>`
+    + `<div class="hint">Host a night (DJ or band):</div><div class="row">${nights.map(n => B('sb:host:' + n.id, `${n.ico || '🎧'} ${n.name.replace(/^Live: /, '')}`)).join('')}${B('sb:host:band-jaz', '🎤 Static Cul-de-sac')}</div>`
+    + `<div class="hint">Be the DJ right now:</div><div class="row">${nights.filter(n => !n.band).map(n => B('sb:gig:' + n.id, `🎤 ${n.name}`)).join('')}</div>`
+    + `<div class="hint">During a shift or night:</div><div class="row">${[['story', '📖 Story regular'], ['crate', '📦 Collector'], ['seller', '💿 Seller'], ['celeb', '⭐ Celebrity'], ['thief', '🏃 Shoplifter']].map(([k, t]) => B('sb:spawn:' + k, t)).join('')}${B('sb:drunk', '🍺 Everyone drunk')}${B('sb:fight', '😡 Start a fight')}${B('pit:wall', '⚔️ Wall of death')}${B('pit:go', '💥 GO')}${B('pit:circle', '🌀 Circle pit')}</div>`
+    + `<div class="hint">Anytime:</div><div class="row">${B('sb:speed', `⏩ Speed ×${speed}`)}${B('sb:weather', `${wxStr()} → next`)}${B('sb:mess', '🧹 Make a mess')}${B('sb:review', '📰 Random review')}${B('sb:cat', '🐈 Cat mischief')}${B('sb:morning', '🌅 Skip to morning')}${B('sb:cash', '💷 +£10,000')}</div>`
+    + `<div class="row" style="margin-top:6px">${B('sb:off', 'Switch off free play (restore real progress)', 'r')}</div>` }
+function sandboxAction(w) {
+  const a = w.split(':'); A.openPanel(null);
+  if (a[1] === 'on') return setSandbox(true); if (a[1] === 'off') return setSandbox(false);
+  if (a[1] === 'shift') return sbStartShift(+a[2]); if (a[1] === 'rsd') return sbRSD(); if (a[1] === 'host') return sbHost(a.slice(2).join(':')); if (a[1] === 'gig') return sbGig(a.slice(2).join(':'));
+  if (a[1] === 'spawn') return sbSpawn(a[2]); if (a[1] === 'drunk') return sbDrunk(); if (a[1] === 'fight') return sbFight(); if (a[1] === 'weather') return sbWeather(); if (a[1] === 'mess') return sbMess();
+  if (a[1] === 'review') return sbReview(); if (a[1] === 'cat') return sbCat(); if (a[1] === 'cash') { addCash(10000); return hud() }
+  if (a[1] === 'speed') { speed = speed >= 8 ? 1 : speed >= 3 ? 8 : 3; A.toast(`⏩ Game speed ×${speed}`); return }
+  if (a[1] === 'morning') { if (SH) return A.toast('Finish your shift first'); return sleep() } }
+
 /* ---------------------------------------------------------------
    THE BAR, STAFF AND THE MORNING AFTER
    On DJ nights a pop-up bar opens at the back right of the shop. Clubbers get thirsty, queue at the bar and
@@ -2258,7 +2306,7 @@ const DJ_ROSTER = [
   { name: 'MC Big Sal', fee: 70, draw: 1.9, pop: 40, blurb: 'Sells out everywhere. Needs a 40% popular shop.' } ];
 const djHire = () => DJ_ROSTER[Math.min(DJ_ROSTER.length - 1, C.djHire || 0)];
 const staffOn = k => !!(C.staff && C.staff[k]);
-const staffCost = () => Object.keys(STAFF).reduce((a, k) => a + (staffOn(k) ? STAFF[k].fee : 0), 0) * (A.QS && A.QS.free ? 0 : 1);
+const staffCost = () => Object.keys(STAFF).reduce((a, k) => a + (staffOn(k) ? STAFF[k].fee : 0), 0) * (A.QS && A.QS.free || sandbox() ? 0 : 1);
 const BAR = { on: false, g: null, spots: [[3.15, -6.78], [3.65, -6.78], [4.15, -6.78], [4.65, -6.78]], taken: [null, null, null, null], barman: null, bouncer: null, served: 0, fights: 0, ejected: 0, refused: 0, cutT: 0 };
 const barWay = () => new THREE.Vector3(1.75, 0, -5.2); // the gap between the middle racks, on the way to the bar
 function buildBar() {
@@ -2526,7 +2574,7 @@ export function init(api) {
     if (hp.distanceTo(boxPos) < .35) { buy(h); return true }
     const c = front(); if (c && hp.distanceTo(pos(c)) < .75) { give(h, c); return true } return false });
   E.find.push(() => { const c = front(); if (c && c.help === 0) { c.help = 1; if (SH) SH.till++; A.toast(`Looked it up: tip halved (${Math.max(0, tillCap() - SH.till)} till lookups left this shift)`) } });
-  E.tick.push(tick); E.tick.push(dt => { mopTick(dt); kickTick(dt); catTick(dt); wxTick(dt); if (!neonDone && has('neon2')) placeNeon() }); C.stock = C.stock || []; story(); buildCat(); drawUsed(); drawWeather(); placeRon(); drawPaper();
+  E.tick.push(tick); E.tick.push(dt => { mopTick(dt); kickTick(dt); catTick(dt); wxTick(dt); if (!neonDone && has('neon2')) placeNeon() }); C.stock = C.stock || []; story(); if (sandbox()) sandboxBoost(); buildCat(); drawUsed(); drawWeather(); placeRon(); drawPaper();
   A.EXT.rackLists = A.EXT.rackLists || []; A.EXT.rackLists.push(lists => { if (SH && SH.def.rsd && C.rsd && C.rsd.day === C.cal.day) { const l = C.rsd.keys.map(k => A.byKey.get(k)).filter(al => al && rsdLeft(al.key) > 0); if (l.length) lists.unshift({ name: 'RSD exclusives', sub: 'limited copies, one each!', list: l }) } }); buildMop();
   E.acts.push((acts, area, held) => {
     const c = front();
@@ -2547,9 +2595,10 @@ export function init(api) {
     if (w.startsWith('dj:')) { const n = nightList()[+w.slice(3)]; if (n && n.spotify) { A.openPanel(null); boardMode = 'playlists'; djLists = null; drawBoard(); return A.toast('Pick a playlist on the chalkboard') } A.openPanel(null); return hostNight(n) }
     if (w === 'pit:go') { A.openPanel(null); return wallGo() }
     if (w.startsWith('pit:')) { A.openPanel(null); return callPit(w.slice(4)) }
+    if (w.startsWith('sb:')) return sandboxAction(w);
     if (w.startsWith('sp:')) { const [, i, d] = w.split(':'), it = (C.stock || [])[+i]; if (it) { it.p = d === 'f' ? Math.max(1, Math.round(it.v * 1.15)) : Math.max(1, it.p + (+d)); save(); drawUsed() } return renderPanel() }
     if (w.startsWith('staff:')) { const k = w.slice(6); C.staff = C.staff || {}; C.staff[k] = !C.staff[k]; save(); A.toast(C.staff[k] ? `${STAFF[k].ico} Hired: ${STAFF[k].n} (${money(STAFF[k].fee)} a DJ night)` : `Let the ${STAFF[k].n.toLowerCase()} go`); return renderPanel() }
-    if (w.startsWith('djhire:')) { const i = +w.slice(7), d = DJ_ROSTER[i]; if (d.pop && C.pop < d.pop) return A.toast(`${d.name} only plays shops that are ${d.pop}% popular. You're at ${Math.round(C.pop)}%.`); C.djHire = i; save(); A.toast(`🎧 ${d.name} is your hired DJ`); drawBoard(); return renderPanel() }
+    if (w.startsWith('djhire:')) { const i = +w.slice(7), d = DJ_ROSTER[i]; if (d.pop && C.pop < d.pop && !sandbox()) return A.toast(`${d.name} only plays shops that are ${d.pop}% popular. You're at ${Math.round(C.pop)}%.`); C.djHire = i; save(); A.toast(`🎧 ${d.name} is your hired DJ`); drawBoard(); return renderPanel() }
     if (w === 'djnext') return cycleDJ(1); if (w === 'djprev') return cycleDJ(-1);
     if (w.startsWith('lt:') && window.CLUB) { window.CLUB.preset(w.slice(3)); drawConsole(); return renderPanel() }
     if (w.startsWith('lp:') && window.CLUB) { window.CLUB.palette(w.slice(3)); drawConsole(); return renderPanel() }
@@ -2588,5 +2637,5 @@ export function init(api) {
   A.EXT.deckPlace = (h, P) => boothPlace(h, P); A.EXT.freeDeck = P => boothP(P) && !!DJ && DJ.on;
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, wallGo, rsdReq, CAT, get STOCK() { return C.stock }, story, crateReq, buyCrate, tackleThief, reviewNight, rsdSetup, isRSD, wxNow, setupBand, BANDS, joinQueue, ringUp, allowBooth, drawMess, people_: () => people, playerHit, get KICK() { return KICK }, get pitMode() { return pitMode }, BAR, get MOP() { return MOP }, serveDrink, toggleMop, startDrunkFight, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, wallGo, setSandbox, sandbox, sandboxAction, rsdReq, CAT, get STOCK() { return C.stock }, story, crateReq, buyCrate, tackleThief, reviewNight, rsdSetup, isRSD, wxNow, setupBand, BANDS, joinQueue, ringUp, allowBooth, drawMess, people_: () => people, playerHit, get KICK() { return KICK }, get pitMode() { return pitMode }, BAR, get MOP() { return MOP }, serveDrink, toggleMop, startDrunkFight, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }
