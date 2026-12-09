@@ -17,7 +17,7 @@ import * as HANDS from './hands.js';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
 PROPS.init(THREE);
 /* hooks for the add-on modes (work.js: running the shop, home.js: your bedroom) */
-const EXT={daylight:[],speakers:[],pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[],block:[]};
+const EXT={hoverRect:{},daylight:[],speakers:[],pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[],block:[]};
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-GB');
@@ -1332,9 +1332,9 @@ function screenHit(cx,cy){ndc.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);ray.s
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,yaw,pitch,moved:false,id:e.pointerId};canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointermove',e=>{
   if(down&&e.pointerId===down.id){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.hypot(dx,dy)>7)down.moved=true;if(down.moved){yaw=down.yaw+dx*.005;pitch=Math.max(-1.2,Math.min(1.2,down.pitch+dy*.004));faceTo=null}}
-  else if(e.pointerType==='mouse'){const h=screenHit(e.clientX,e.clientY);setHover(h&&h.object.userData.type==='record'?h.object:null)}
+  else if(e.pointerType==='mouse'){const h=screenHit(e.clientX,e.clientY);setHover(h&&h.object.userData.type==='record'?h.object:null);placeHL('screen',h,0);canvas.style.cursor=clickable(h)?'pointer':''}
 });
-canvas.addEventListener('pointerup',e=>{if(down&&!down.moved){const h=screenHit(e.clientX,e.clientY);act(screenHand,h,h&&h.point)}down=null});
+canvas.addEventListener('pointerup',e=>{if(down&&!down.moved){const h=screenHit(e.clientX,e.clientY);const ft=performance.now()+260;if(placeHL('screen',h,ft).on){const m=HLS.screen;setTimeout(()=>{if(m.userData.flashT===ft){m.material.uniforms.fill.value=.14;m.material.uniforms.col.value.copy(PT_ON);if(e.pointerType!=='mouse'){m.visible=false;m.userData.key=null}}},260);m.userData.flashT=ft}act(screenHand,h,h&&h.point)}down=null});
 function setHover(m){if(hover===m)return;if(hover)hover.scale.set(1,1,1);hover=m;if(m)m.scale.set(1.07,1.07,1.07)}
 
 /* =========================================================
@@ -1377,11 +1377,45 @@ function makeHint(grip){const c=document.createElement('canvas');c.width=512;c.h
 function drawHint(st,lines){const k=lines.join('|');if(st.hint.key===k)return;st.hint.key=k;const x=st.hint.c.getContext('2d');x.clearRect(0,0,512,220);if(!lines.length){st.hint.t.needsUpdate=true;return}
   x.fillStyle='rgba(20,16,16,.88)';x.beginPath();x.roundRect(2,2,508,216,22);x.fill();lines.slice(0,3).forEach((l,i)=>{x.fillStyle=i===0?'#ffd23f':'#fff6f2';x.font=(i===0?'800 34px':'600 30px')+' Archivo,sans-serif';x.fillText(l,20,54+i*64,472)});st.hint.t.needsUpdate=true}
 function say(st,text){st.sayT=performance.now()+2600;st.sayText=text;buzz(st.h,.2,30)}
+/* ---------- POINTER: a clear beam, a reticle that sits flat on what you aim at, and a glowing box around the button you'd press ---------- */
+const BEAM_VS=`varying float vT;void main(){vT=-position.z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const BEAM_FS=`uniform vec3 col;uniform float dim;varying float vT;void main(){gl_FragColor=vec4(col,(.95-vT*.5)*dim);}`;
+const beamGeo=new THREE.CylinderGeometry(.0034,.0014,1,10,1,true);beamGeo.rotateX(-Math.PI/2);beamGeo.translate(0,0,-.5);
+const HL_VS=`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const HL_FS=`uniform vec2 sz;uniform vec3 col;uniform float fill;varying vec2 vUv;
+float sdb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+void main(){vec2 p=(vUv-.5)*sz;float r=min(.016,min(sz.x,sz.y)*.35);float d=sdb(p,sz*.5-.0045,r);float aa=max(fwidth(d),1e-5);
+float edge=1.-smoothstep(.0028-aa,.0028+aa,abs(d));float glow=(1.-smoothstep(0.,.0045,d))*step(0.,d)*.35;float inside=1.-smoothstep(-aa,aa,d);
+float a=max(max(edge,glow),inside*fill);if(a<.01)discard;gl_FragColor=vec4(col,a);}`;
+const PT_IDLE=new THREE.Color(0xffd23f),PT_ON=new THREE.Color(0x5bf08a),PT_FLASH=new THREE.Color(0xffffff);
+const NOCLICK=new Set(['wall','floor','ceiling']);
+const clickable=hit=>!!(hit&&hit.object.userData.type&&!NOCLICK.has(hit.object.userData.type));
+function makeReticle(){const g=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.0105,.0155,40),mat),core=new THREE.Mesh(new THREE.CircleGeometry(.0042,20),mat),back=new THREE.Mesh(new THREE.RingGeometry(.0155,.019,40),new THREE.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.55,depthTest:false,depthWrite:false}));
+  [ring,core,back].forEach(m=>{m.renderOrder=31;m.raycast=()=>{};g.add(m)});g.userData={mrKeep:true,mat,ring};g.visible=false;scene.add(g);return g}
+const _rn=new THREE.Vector3(),_rq=new THREE.Vector3();
+function placeReticle(r,hit,flashT){if(!hit){r.visible=false;return}r.visible=true;r.position.copy(hit.point);
+  if(hit.face){_rn.copy(hit.face.normal).transformDirection(hit.object.matrixWorld)}else{camera.getWorldPosition(_rn);_rn.sub(hit.point).normalize()}
+  r.position.addScaledVector(_rn,.003);r.lookAt(_rq.copy(r.position).add(_rn));
+  const now=performance.now(),fl=flashT>now?(flashT-now)/450:0,s=Math.max(.7,Math.min(3.2,hit.distance*.62))*(1+fl*.7);r.scale.setScalar(s);
+  r.userData.mat.color.copy(fl>0?PT_FLASH:clickable(hit)?PT_ON:PT_IDLE)}
+const HLS={};
+function hlFor(k){if(HLS[k])return HLS[k];const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({vertexShader:HL_VS,fragmentShader:HL_FS,
+  uniforms:{sz:{value:new THREE.Vector2(1,1)},col:{value:new THREE.Color(0x5bf08a)},fill:{value:.14}},transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+  m.renderOrder=30;m.visible=false;m.userData={mrKeep:true,key:null};m.raycast=()=>{};return HLS[k]=m}
+/* EXT.hoverRect[type](hit) -> [x0,y0,x1,y1,canvasW,canvasH] for the button under the pointer on a canvas board */
+function rectOf(hit){if(!hit||!hit.uv)return null;const o=hit.object,f=EXT.hoverRect[o.userData.type];if(!f)return null;const gp=o.geometry&&o.geometry.parameters;if(!gp||gp.width==null)return null;
+  let r=null;try{r=f(hit)}catch(e){}return r?{o,r,w:gp.width,h:gp.height}:null}
+function placeHL(k,hit,flashT){const m=hlFor(k),R=rectOf(hit);if(!R){m.visible=false;const ch=m.userData.key!==null;m.userData.key=null;return {on:false,changed:ch}}
+  const [x0,y0,x1,y1,W,H]=R.r,pad=.007,w=(x1-x0)/W*R.w+pad*2,h=(y1-y0)/H*R.h+pad*2;
+  if(m.parent!==R.o)R.o.add(m);m.position.set(((x0+x1)/2/W-.5)*R.w,(.5-(y0+y1)/2/H)*R.h,.002);m.scale.set(w,h,1);m.material.uniforms.sz.value.set(w,h);
+  const now=performance.now(),fl=flashT>now;m.material.uniforms.fill.value=fl?.5:.14;m.material.uniforms.col.value.copy(fl?PT_FLASH:PT_ON);m.visible=true;
+  const key=R.o.uuid+':'+x0+','+y0,ch=m.userData.key!==key;m.userData.key=key;return {on:true,changed:ch}}
 const cmf=new XRControllerModelFactory();
 const ctrls=[0,1].map(i=>{
   const c=renderer.xr.getController(i);dolly.add(c);
-  const line=new THREE.Line(rayGeo,new THREE.LineBasicMaterial({color:0xffd23f,transparent:true,opacity:.7}));line.scale.z=5;c.add(line);
-  const dot=new THREE.Mesh(new THREE.SphereGeometry(.012,12,8),new THREE.MeshBasicMaterial({color:0xffd23f}));dot.userData.mrKeep=true;scene.add(dot);dot.visible=false;
+  const line=new THREE.Mesh(beamGeo,new THREE.ShaderMaterial({vertexShader:BEAM_VS,fragmentShader:BEAM_FS,uniforms:{col:{value:PT_IDLE.clone()},dim:{value:1}},transparent:true,depthWrite:false,toneMapped:false}));line.raycast=()=>{};line.renderOrder=29;line.scale.z=5;c.add(line);
+  const dot=makeReticle();
   const grip=renderer.xr.getControllerGrip(i);dolly.add(grip);
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.018,.024,.12,12),M.black);body.rotation.x=Math.PI/2;body.position.z=.03;grip.add(body);
   const cm=cmf.createControllerModel(grip);grip.add(cm);
@@ -1459,7 +1493,10 @@ function stepVR(dt,now){
   turning=0;moving=0;
   ctrls.forEach(st=>{if(!st.src){drawHint(st,[]);return}
     if(st.cm.motionController&&st.body.visible)st.body.visible=false;
-    const hit=ctrlHit(st);st.line.scale.z=hit?hit.distance:5;st.dot.visible=!!hit&&!st.aim;if(hit)st.dot.position.copy(hit.point);
+    const hit=ctrlHit(st);st.line.scale.z=hit?hit.distance:5;placeReticle(st.dot,st.aim?null:hit,st.flashT||0);
+    { const ok=clickable(hit),fl=(st.flashT||0)>performance.now(),U=st.line.material.uniforms;U.col.value.copy(fl?PT_FLASH:ok?PT_ON:PT_IDLE);U.dim.value=hit?(ok?1:.6):.35;
+      const hl=placeHL('c'+st.i,st.aim?null:hit,st.flashT||0),hk=hl.on?HLS['c'+st.i].userData.key:ok?hit.object.uuid:null;
+      if(hk!==st.hk){st.hk=hk;if(hk&&!st.h.held)buzz(st.h,.07,10)} }
     if(st.scratch&&audio){const pp=st.scratch.P.getWorldPosition(_dp);st.h.anchor.getWorldPosition(_p);const a=Math.atan2(_p.x-pp.x,_p.z-pp.z);let d=a-st.scratch.last;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;st.scratch.last=a;
       const rate=Math.max(.25,Math.min(2.6,1-d/Math.max(dt,.001)*.35));audio.playbackRate+=(rate-audio.playbackRate)*.5;st.scratch.t-=dt;if(Math.abs(d)>.05&&st.scratch.t<=0){st.scratch.t=.09;SFX.play('flip',{obj:st.scratch.P,vol:.35,rate:.5+Math.abs(d)*4});buzz(st.h,.4,15)}}
     st.line.visible=!st.aim;
@@ -1617,6 +1654,9 @@ const LK={q:'',res:[],page:0,cells:[],mode:'',sp:[],busy:false};
 function lookupSearch(q){q=norm(q);if(q.length<2)return [];const al=[],so=[],seen=new Set();for(const e of SEARCH){if(e.s.includes(q)){if(e.song){if(so.length<20)so.push(e)}else if(al.length<30&&!seen.has(e.al.key)){seen.add(e.al.key);al.push(e)}}if(al.length>=30&&so.length>=20)break}return [...al,...so]}
 const lkC=document.createElement('canvas');lkC.width=1024;lkC.height=768;const lkT=new THREE.CanvasTexture(lkC);lkT.colorSpace=THREE.SRGBColorSpace;
 const lkWin=new THREE.Mesh(new THREE.PlaneGeometry(1.0,.75),new THREE.MeshBasicMaterial({map:lkT}));lkWin.userData={type:'lookup',mrKeep:true};lkWin.visible=false;scene.add(lkWin);pickables.push(lkWin);
+/* a chunky beige 90s CRT bezel round the lookup window (textures/lookup-bezel.webp, made with Gemini) */
+TXL.load('textures/lookup-bezel.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;const bz=new THREE.Mesh(new THREE.PlaneGeometry(1.284,1.055),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.05,toneMapped:false}));
+  bz.position.set(0,-.004,-.004);bz.raycast=()=>{};bz.userData.mrKeep=true;lkWin.add(bz)});
 const KEYS=['1234567890','QWERTYUIOP','ASDFGHJKL\'','ZXCVBNM-&.'];
 function drawLookup(){const x=lkC.getContext('2d'),W=1024,H=768,cells=[];LK.cells=cells;const bev=(a,b,w,h,inset)=>{x.fillStyle='#c0c0c0';x.fillRect(a,b,w,h);x.fillStyle=inset?'#808080':'#fff';x.fillRect(a,b,w,3);x.fillRect(a,b,3,h);x.fillStyle=inset?'#fff':'#404040';x.fillRect(a,b+h-3,w,3);x.fillRect(a+w-3,b,3,h)};
   x.fillStyle='#c0c0c0';x.fillRect(0,0,W,H);const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'#000080');g.addColorStop(1,'#1084d0');x.fillStyle=g;x.fillRect(6,6,W-12,52);
@@ -1662,6 +1702,7 @@ function openLookup(){if(!renderer.xr.isPresenting){openPanel('pfind');setTimeou
 function closeLookup(){lkWin.visible=false;if(lkWin.parent!==scene)scene.attach(lkWin);ctrls.forEach(s=>s.dragWin=false)}
 tasks.push(dt=>{if(duckT>0){duckT-=dt;if(duckT<=0&&audio)audio.volume=QS.vol}return false});
 tasks.push(()=>{if(lkWin.visible&&Math.floor(performance.now()/500)!==LK.blink){LK.blink=Math.floor(performance.now()/500);drawLookup()}return false});
+EXT.hoverRect.lookup=hit=>{const px=hit.uv.x*1024,py=(1-hit.uv.y)*768,c=LK.cells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);return c?[c[0],c[1],c[2],c[3],1024,768]:null};
 EXT.pick.lookup=(h,hit)=>{if(!hit.uv)return;const px=hit.uv.x*1024,py=(1-hit.uv.y)*768,c=LK.cells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);if(c){buzz(h,.25,20);c[4]();if(lkWin.visible)drawLookup()}};
 EXT.pick.pc=()=>openLookup();
 // the shop computer, on a little desk against the left wall behind the counter
@@ -1748,6 +1789,7 @@ function drawQuick(){
   x.fillStyle='rgba(255,246,242,.6)';x.textAlign='center';x.font='600 24px Archivo,sans-serif';x.fillText('Point with your right hand and pull the trigger · stick click closes',W/2,H-30,W-60);
   qT.needsUpdate=true}
 function toggleQuick(st){if(qMenu.visible&&qMenu.parent===st.grip){qMenu.visible=false;buzz(st.h,.2,20);return}st.grip.add(qMenu);qMenu.visible=true;drawQuick();buzz(st.h,.35,30)}
+EXT.hoverRect.qmenu=hit=>{const px=hit.uv.x*768,py=(1-hit.uv.y)*1024,c=qCells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);return c?[c[0],c[1],c[2],c[3],768,1024]:null};
 EXT.pick.qmenu=(h,hit)=>{if(!hit.uv)return;const px=hit.uv.x*768,py=(1-hit.uv.y)*1024,c=qCells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);if(!c)return;buzz(h,.3,25);c[4]();if(c[5])drawQuick();else{qMenu.visible=false;ui()}};
 applyPerf();drawAmp();
 /* floor pads that take you straight to each room */

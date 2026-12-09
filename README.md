@@ -172,6 +172,14 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Clearer pointer, button highlights and painted boards (v47)
+
+- The VR laser is now a solid beam instead of a hairline. It turns green when it's on something you can use and flashes white when you press the trigger.
+- A reticle (a ring with a dark outline) sits flat on whatever you're aiming at, and stays the same size on screen however far away the target is.
+- Boards with buttons (the staff rota chalkboard, shop upgrades, the DJ console, the quick menu and the Record Lookup) draw a glowing box around the exact button you're pointing at. It flashes when you press it, and your controller gives a small buzz when you move onto a new button.
+- On desktop the mouse gets the same highlight and a hand cursor. On phones, the button you tap flashes briefly.
+- New board art made with Gemini: a real slate chalkboard with faint chalk doodles round the edges for the staff rota, a painted green sign with gold-leaf "SHOP UPGRADES" lettering, and a beige 90s CRT monitor around the Record Lookup window in VR. The live text is still written on top by the game.
+
 ### Fixes from a second audit (v46)
 
 - Record Store Day customers now accept the exclusive they asked for. Before, they checked it against a different random album.

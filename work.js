@@ -1641,11 +1641,14 @@ function setPick(h) { if (!h.held) return drawPicks(), A.toast(C.picks.length ? 
   save(); A.putBack(h); drawPicks(); snd('flip', { vol: .6 }) }
 function drawPicks() { picksSlots.forEach((m, i) => { const al = A.byKey.get(C.picks[i]); m.visible = !!al; if (al) { m.material.map = A.tex(al); m.material.needsUpdate = true; A.wantCover(al) } }) }
 function drawUps() { if (!upsBoard) return; const x = upsBoard.c.getContext('2d'), W = 1024, H = 768; upsRows = [];
-  x.fillStyle = '#20302a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd23f'; x.font = '56px "Permanent Marker",cursive'; x.textAlign = 'center'; x.fillText('SHOP UPGRADES', W / 2, 70);
-  x.fillStyle = '#9fd8c4'; x.font = '28px "Permanent Marker",cursive'; x.fillText(`${REPS[repTier()][1]} · ${C.served} served · wallet ${money(C.cash)}`, W / 2, 112);
+  const art = BOARD_IMG['board-upgrades'], top0 = art ? 168 : 112;
+  if (art) { // gold-leaf header band at its own shape, then the plain paint below stretched to fill the 4:3 board
+    const iw = art.naturalWidth, ih = art.naturalHeight, band = ih * .26, bh = band * W / iw; x.drawImage(art, 0, 0, iw, band, 0, 0, W, bh); x.drawImage(art, 0, band, iw, ih - band, 0, bh, W, H - bh) }
+  else { x.fillStyle = '#20302a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd23f'; x.font = '56px "Permanent Marker",cursive'; x.textAlign = 'center'; x.fillText('SHOP UPGRADES', W / 2, 70) }
+  x.textAlign = 'center'; x.fillStyle = '#9fd8c4'; x.font = '28px "Permanent Marker",cursive'; x.fillText(`${REPS[repTier()][1]} · ${C.served} served · wallet ${money(C.cash)}`, W / 2, top0);
   // two columns: there are too many upgrades for one list now
-  const cols = SHOP_UPS.length > 9 ? 2 : 1, per = Math.ceil(SHOP_UPS.length / cols), rh = Math.floor(616 / per), cw = (W - 60 - (cols - 1) * 16) / cols;
-  SHOP_UPS.forEach((u, i) => { const col = Math.floor(i / per), y = 136 + (i % per) * rh, x0 = 30 + col * (cw + 16), own2 = has(u.id), lock = u.rep && repTier() < u.rep; x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 2; x.strokeRect(x0, y, cw, rh - 6);
+  const cols = SHOP_UPS.length > 9 ? 2 : 1, per = Math.ceil(SHOP_UPS.length / cols), rh = Math.floor((art ? 572 : 616) / per), cw = (W - 60 - (cols - 1) * 16) / cols;
+  SHOP_UPS.forEach((u, i) => { const col = Math.floor(i / per), y = top0 + 24 + (i % per) * rh, x0 = 30 + col * (cw + 16), own2 = has(u.id), lock = u.rep && repTier() < u.rep; x.strokeStyle = 'rgba(242,239,230,.35)'; x.lineWidth = 2; x.strokeRect(x0, y, cw, rh - 6);
     x.textAlign = 'left'; x.fillStyle = own2 ? '#5bd17a' : lock ? '#888' : '#f2efe6'; x.font = `${cols > 1 ? 24 : rh < 70 ? 28 : 34}px "Permanent Marker",cursive`; x.fillText(u.name, x0 + 12, y + rh * .42, cw * .6);
     x.fillStyle = '#c9c4b5'; x.font = `${cols > 1 ? 13 : rh < 70 ? 16 : 20}px Archivo,sans-serif`; x.fillText(u.desc, x0 + 12, y + rh * .8, cw - 24);
     x.textAlign = 'right'; x.fillStyle = own2 ? '#5bd17a' : '#ffd23f'; x.font = `${cols > 1 ? 22 : 32}px "Permanent Marker",cursive`; x.fillText(own2 ? 'INSTALLED' : lock ? `🔒 ${REPS[u.rep][1]}` : u.req && !has(u.req) ? '🔒 needs the one before' : money(u.price), x0 + cw - 12, y + rh * .42, cw * .38);
@@ -1688,11 +1691,16 @@ function buy(h) {
    CHALKBOARD (rota when off shift, orders and goals when on shift)
    --------------------------------------------------------------- */
 let boardRows = [];
+/* painted board art made with Gemini (textures/): the code still writes the live text on top. Falls back to plain colour until they load. */
+const BOARD_IMG = {};
+['board-chalk', 'chalk-doodles', 'board-upgrades'].forEach(n => { const im = new Image(); im.onload = () => { BOARD_IMG[n] = im; try { drawBoard(); drawUps() } catch (e) { } }; im.src = `textures/${n}.jpg` });
 let boardMode = 'rota', djPage = 0, djLists = null;
 function drawBoard() {
   const x = A.chalkCanvas.getContext('2d'), W = 1024, H = 640; boardRows = [];
-  x.fillStyle = '#1d2420'; x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${.012 + Math.random() * .025})`; x.beginPath(); x.ellipse(Math.random() * W, Math.random() * H, 80 + Math.random() * 160, 20 + Math.random() * 50, Math.random() * 6, 0, 6.3); x.fill() }
+  if (BOARD_IMG['board-chalk']) x.drawImage(BOARD_IMG['board-chalk'], 0, 0, W, H);
+  else { x.fillStyle = '#1d2420'; x.fillRect(0, 0, W, H); for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${.012 + Math.random() * .025})`; x.beginPath(); x.ellipse(Math.random() * W, Math.random() * H, 80 + Math.random() * 160, 20 + Math.random() * 50, Math.random() * 6, 0, 6.3); x.fill() } }
+  if (BOARD_IMG['chalk-doodles']) { x.save(); x.globalCompositeOperation = 'screen'; x.globalAlpha = .2; x.drawImage(BOARD_IMG['chalk-doodles'], 0, 0, W, H); x.restore() }
+  x.fillStyle = 'rgba(16,22,20,.18)'; x.fillRect(0, 0, W, H); // a touch darker so the chalk text reads
   const chalk = (t, px, py, size, col = '#f2efe6', al = 'left', max = 940) => { x.textAlign = al; x.font = `${size}px "Permanent Marker",cursive`; x.fillStyle = col; x.fillText(t, px, py, max) };
   if (!SH) {
     if (boardMode !== 'rota') { drawDJBoard(x, chalk, W, H); A.chalkTex.needsUpdate = true; return }
@@ -1707,8 +1715,8 @@ function drawBoard() {
       chalk(locked ? `🔒 after ${s.need} shift${s.need === 1 ? '' : 's'}` : `${slotLabel(s)} · ${s.from}:00–${s.to}:00 · ~${popN(s)} customers · £${s.wage} + tips${bl ? ' · ⛔ ' + bl : ''}`, 64, y + rh * .88, sm ? 18 : 24, dim ? '#777' : '#9fd8c4', 'left', 760);
       chalk(dim ? '' : 'CLOCK IN ›', W - 64, y + rh * .62, sm ? 28 : 34, '#ffd23f', 'right');
       boardRows.push([y + 4, y + rh - 2, () => startShift(s)]) });
-    chalk('🎧 Host a DJ night ›', W / 4, 590, 32, '#ff7bd5', 'center'); boardRows.push([555, 600, () => { boardMode = 'dj'; djPage = 0; drawBoard() }]);
-    chalk('🏠  Go home', W * .75, 590, 32, '#ff9a9a', 'center'); boardRows.push([600, 640, () => A.EXT.goHome && A.EXT.goHome()]);
+    chalk('🎧 Host a DJ night ›', W / 4, 590, 32, '#ff7bd5', 'center'); boardRows.push([555, 600, () => { boardMode = 'dj'; djPage = 0; drawBoard() }, 60, 460]);
+    chalk('🏠  Go home', W * .75, 590, 32, '#ff9a9a', 'center'); boardRows.push([555, 640, () => A.EXT.goHome && A.EXT.goHome(), 564, 964]);
   } else {
     chalk(SH.era ? `ERA WARS · ${SH.era[0].y} vs ${SH.era[1].y}` : SH.def.obsess ? 'OBSESSION NIGHT' : SH.year ? `THROWBACK NIGHT · ${SH.year}` : `ON SHIFT · ${SH.def.name}`, 50, 64, 38, '#ffd23f'); chalk(`${clockOf()} · ${SH.closing ? 'CLOSING' : mmss(leftOf()) + ' left'}`, W - 50, 64, 34, SH.closing || leftOf() < 60 ? '#ff7b6b' : '#ffd23f', 'right');
     chalk(`served ${SH.log.filter(l => l.score > 0).length} of ${SH.plan.length} · takings ${money(SH.tips + SH.comm)}${SH.streak > 1 ? ` · streak ×${SH.streak}` : ''}`, 50, 104, 26, '#9fd8c4');
@@ -2576,6 +2584,12 @@ export function init(api) {
   listeners.owned.push(() => A.refreshOwned && A.refreshOwned());
   E.findVague = () => !!SH && SH.def.patience <= 80 && C.shifts > 0;
   E.pick.staffpicks = h => setPick(h);
+  E.hoverRect = E.hoverRect || {};
+  E.hoverRect.upgrades = hit => { const y = (1 - hit.uv.y) * 768, xx = hit.uv.x * 1024, r = upsRows.find(([a, b, f, x0, x1]) => y >= a && y <= b && (x0 == null || (xx >= x0 && xx <= x1))); return r ? [r[3] == null ? 30 : r[3], r[0], r[4] == null ? 994 : r[4], r[1], 1024, 768] : null };
+  E.hoverRect.shiftboard = hit => { const y = (1 - hit.uv.y) * 640, xx = hit.uv.x * 1024, rs = boardRows.filter(([a, b]) => y >= a && y <= b); if (!rs.length) return null;
+    const r = rs.length > 1 ? rs[xx > 512 ? rs.length - 1 : 0] : rs[0], split = rs.length > 1, right = split && r === rs[rs.length - 1];
+    return [r[3] != null ? r[3] : split ? (right ? 520 : 40) : 40, r[0], r[4] != null ? r[4] : split ? (right ? 984 : 504) : 984, r[1], 1024, 640] };
+  E.hoverRect.djdesk = hit => { if (!DJ || !DJ.self) return null; const px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 640, c = conCells.find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); return c ? [c[0], c[1], c[2], c[3], 1024, 640] : null };
   E.pick.upgrades = (h, hit) => { if (!hit.uv) return; const y = (1 - hit.uv.y) * 768, xx = hit.uv.x * 1024, r = upsRows.find(([a, b, f, x0, x1]) => y >= a && y <= b && (x0 == null || (xx >= x0 && xx <= x1))); if (r) r[2]() };
   E.autoDJ = () => !!SH && has('dj');
   E.trackEnd = () => { if (SH && has('dj')) setTimeout(() => A.shopShuffle(true), 900) };
