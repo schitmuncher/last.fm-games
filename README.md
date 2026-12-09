@@ -172,6 +172,16 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Stairs to your room, bullies and bouncing (v48)
+
+- **Stairs up to your room:** seven steps up the far wall of the listening room lead to a landing and a door marked "MY ROOM". Walk through it (or tap it) and you're in your bedroom, coming in by the corner where the bass used to hang. That door takes you back out at the top of the stairs. The bass now hangs on the black wall where the old door was, and the tapestry and ivy have shifted to clear the new door.
+- **No more walking through walls:** walls now have solid lines that no step can cross. Before, leaning into a rack or a wall edge in VR let the stick carry you straight through.
+- **Drink and anger on DJ nights:** tap anyone on the floor to see a card with their drink level (sober, tipsy, drunk, wasted) and an anger meter. Anger rises while they're drunk, when you refuse them a drink, push them, or leave them waiting at the bar.
+- **Clear warning signs:** 🍺 over someone's head shows how drunk they are, 💢 and an orange ring on the floor mean they're about to kick off, and a 😡 with a flashing red ring marks a bully.
+- **KO bullies:** a bully keeps picking fights until you deal with them. Three or four punches or pushes (a big VR swing counts double) knock them out cold, seeing stars for 30 seconds. On a phone, "👊 Punch" appears when you're next to one.
+- **Throw them out:** pick up a KO'd bully (or anyone) and carry them to the front door, or throw them through it. On a phone, "🚪 Throw out" appears when you're carrying someone near the door. The crowd cheers and the night's energy goes up. A hired bouncer still goes after bullies too.
+- **Bargain bin:** the "Go home" floor pad next to it (which read backwards from the shop side) is gone. The stairs and the "Go home" button replace it.
+
 ### Clearer pointer, button highlights and painted boards (v47)
 
 - The VR laser is now a solid beam instead of a hairline. It turns green when it's on something you can use and flashes white when you press the trigger.

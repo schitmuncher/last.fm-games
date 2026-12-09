@@ -331,7 +331,10 @@ const PIT = [-1.2, -5.4, 1.45]; let pitMode = 'mosh', pitModeT = 0, pitWas = fal
 function pitOn() { if (DJ && DJ.on && DJ.forcePit > performance.now()) return true; return !!(DJ && DJ.on && DANCE.moodFor(DJ.night) === 'hard' && (DJ.self ? DJ.energy > .5 && DJ.cur : true) && window.CLUB && window.CLUB.energy > .5) }
 function canStand(x0, z0, x1, z1) { if (A.walkable(x1, z1)) return true; return !A.walkable(x0, z0) && x1 > -5.75 && x1 < 10.6 && z1 > -8.85 && z1 < -.3 }
 function shove(c, vx, vz, by = 'you', src = null) {
-  if (!c || !c.g || c.state === 'leaving') return; if (by === 'you' || by === 'thrown') src = 'player'; maybeFight(c, by, src);
+  if (!c || !c.g || c.state === 'leaving') return; if (by === 'you' || by === 'thrown') src = 'player';
+  if (src === 'player' && c.clubber && nightOn()) { const pw = Math.hypot(vx, vz); if (c.bully) { if (bullyHit(c, pw > 4.5 ? 2 : 1)) return } else if (!c.ko) angerAdd(c, 14 + drunkLvl(c) * 6, pick(['Oi! Watch it!', 'You want some?!'])) }
+  if (c.ko) { c.vx = (c.vx || 0) + vx * .3; c.vz = (c.vz || 0) + vz * .3; return }
+  maybeFight(c, by, src);
   if (!(c.pushed > 0) && !c.mosher) c.anchor = c.path.length ? null : c.g.position.clone();
   const mass = c.mass || (c.mass = Math.max(.75, Math.min(1.3, ((c.av ? c.av.h : c.look.h) || 1.7) / 1.7 + (Math.random() - .5) * .2))); vx /= mass; vz /= mass;
   if (c.thief && !c.caught && (by === 'you' || by === 'thrown' || by === 'strike')) tackleThief(c);
@@ -447,7 +450,8 @@ function grabPerson(c, by) {
   if (c && c.thief && !c.caught) tackleThief(c);
   if (!c || c.carried || c.state === 'leaving') return false;
   if (c.djNPC && DJ && DJ.on && !DJ.self && !c.ousted && !DJ.band) takeover();
-  c.carried = by; c.homeSpot = c.g.position.clone(); c.path = []; c.vx = c.vz = c.vy = 0; c.air = false; c.pushed = 0; c.fallen = 0; if (c.av) c.av.wrap.rotation.set(0, 0, 0);
+  c.carried = by; c.wasCarried = true; c.homeSpot = c.g.position.clone(); c.path = []; c.vx = c.vz = c.vy = 0; c.air = false; c.pushed = 0; c.fallen = 0; if (c.av) c.av.wrap.rotation.set(c.ko ? -1.2 : 0, 0, 0);
+  if (c.ko) { talk(c, '💫 zzz…', 2); A.ui(); c.cPrev = c.g.getWorldPosition(new THREE.Vector3()); c.cv = new THREE.Vector3(); if (by === 'screen') { A.camera.add(c.g); c.g.position.set(0, -1.15, -1.25); c.g.rotation.set(0, Math.PI, 0) } else by.c.attach(c.g); return true }
   if (by === 'screen') { A.camera.add(c.g); c.g.position.set(0, -1.15, -1.25); c.g.rotation.set(0, Math.PI, 0) } else by.c.attach(c.g);
   c.cPrev = c.g.getWorldPosition(new THREE.Vector3()); c.cv = new THREE.Vector3();
   talk(c, pick(['Whoa! Put me down!', 'AAAH!', 'Hey! I’m not a record!', 'Wheee!', 'Oi oi oi!']), 2.2); snd('huff', { obj: c.g, vol: .4 }); A.ui(); return true;
@@ -1906,12 +1910,12 @@ function tick(dt) {
   else { pitMode = 'mosh'; pitModeT = 20 }
   if (pit !== pitWas) { pitWas = pit; people.forEach(c => { c.mosher = pit && c.clubber && c.danceSpot && Math.hypot(c.danceSpot[0] - PIT[0], c.danceSpot[1] - PIT[1]) < PIT[2] && Math.random() < .8 }); if (pit) { A.toast('🤘 The middle of the floor has turned into a mosh pit!'); snd('cheer', { at: new THREE.Vector3(PIT[0], 1.4, PIT[1]), vol: .6 }) } }
   else if (pit) people.forEach(c => { if (c.mosher === undefined && c.clubber && c.danceSpot) c.mosher = Math.hypot(c.danceSpot[0] - PIT[0], c.danceSpot[1] - PIT[1]) < PIT[2] && Math.random() < .8 });
-  playerPush(dt); collide(dt); goreTick(dt);
+  playerPush(dt); collide(dt); goreTick(dt); statusTick(dt);
   for (let i = people.length - 1; i >= 0; i--) { const c = people[i];
     if (c.sayT > 0) { c.sayT -= dt; if (c.sayT <= 0) { c.say = null; drawBubble(c) } }
     if (c.carried) { const wp = c.g.getWorldPosition(new THREE.Vector3()); carryCollide(c, wp, dt); c.cv.copy(wp).sub(c.cPrev).divideScalar(Math.max(dt, 1e-3)); c.cPrev.copy(wp); if (c.av) DANCE.pose(c, 'stagger', performance.now() / 120, 1, 0); if (c.carried === 'screen') { c.bubble.visible = false; c._bh = true } else c.bubble.lookAt(camP); continue }
     if (c._bh) { c._bh = false; drawBubble(c) }
-    physics(c, dt, i);
+    physics(c, dt, i); moodTick(c, dt); doorCheck(c);
     if (c.pushed > 0) { c.pushed -= dt; stagger(c, dt);
       if (c.pushed <= 0) { if (c.av) c.av.wrap.rotation.set(0, 0, 0); if (c.anchor && !c.mosher && c.state !== 'leaving' && c.g.position.distanceTo(c.anchor) > .25) c.path = [c.anchor.clone()]; c.anchor = null }
       c.bubble.lookAt(camP); continue }
@@ -1920,7 +1924,7 @@ function tick(dt) {
     if (c.state === 'booth' && npcExtraTick(c, dt, i)) { c.bubble.lookAt(camP); continue }
     if (c.storyDance > 0) { c.storyDance -= dt; groove(c, 2, performance.now() / 1000, i); if (c.storyDance <= 0) leave(c); c.bubble.lookAt(camP); continue }
     const tgt = c.path[0];
-    if (tgt) { const d = tgt.clone().sub(c.g.position); d.y = 0; const L = d.length(), sp = (c.thief && c.state === 'leaving' ? (c.running ? 2.5 : 1.4) : 1) * dt; if (c.thief && c.state === 'leaving' && !c.caught && !c.running) thiefRun(c);
+    if (tgt) { const d = tgt.clone().sub(c.g.position); d.y = 0; const L = d.length(), sp = (c.thief && c.state === 'leaving' ? (c.running ? 2.5 : 1.4) : c.ejected ? 1.9 : 1) * dt; if (c.thief && c.state === 'leaving' && !c.caught && !c.running) thiefRun(c);
       if (L <= sp) { c.g.position.copy(tgt); c.path.shift() } else { d.multiplyScalar(sp / L); c.g.position.add(d); c.g.rotation.y = Math.atan2(d.x, d.z) }
       const was = Math.sin(c.walk || 0); c.walk = (c.walk || 0) + dt * 6.2; const s = Math.sin(c.walk) * .45; if ((was < 0) !== (s < 0) && A.SFX) snd('step', { obj: c.g, vol: .18, rate: .9 + Math.random() * .2 });
       c.legL.rotation.x = s; c.legR.rotation.x = -s; c.armL.rotation.x = -s * .6; c.armR.rotation.x = s * .6; if (c.av) poseAvatar(c, s * 1.4);
@@ -2285,7 +2289,7 @@ function sbSpawn(what) {
   if (what === 'thief') { { const tk = KINDS.find(k => k.k === 'Goth') || kind; spawnExtra({ kind: tk, look: newLook(tk), thief: true }) } const c = people[people.length - 1]; if (c) c.browseT = 5; return A.toast('🧪 A shoplifter is in. They’ll make a run for the door shortly.') }
   SH.plan.splice(SH.spawned, 0, p); SH.next = 0; SH.serving = true; A.toast(`🧪 Next customer: ${what}`) }
 function sbDrunk() { const L = people.filter(c => c.clubber); L.forEach(c => c.drunk = 4 + Math.random() * 3); A.toast(`🧪 ${L.length} clubbers are now properly drunk`) }
-function sbFight() { const L = people.filter(c => c.clubber || c.browser); if (L.length < 2) return A.toast('Need at least two people in'); const a = pick(L), b = pick(L.filter(x => x !== a)); startDrunkFight(a, b) }
+function sbFight() { const L = people.filter(c => c.clubber || c.browser); if (L.length < 2) return A.toast('Need at least two people in'); const a = pick(L), b = pick(L.filter(x => x !== a)); if (nightOn() && a.clubber) { a.drunk = Math.max(a.drunk || 0, 4); makeBully(a) } else startDrunkFight(a, b) }
 function sbWeather() { const order = ['sun', 'cloud', 'rain', 'snow'], cur = wxNow(); C.wxForce = order[(order.indexOf(cur) + 1) % 4]; save(); drawWeather(); hud(); A.toast(`🧪 Weather: ${wxStr()}`) }
 function sbMess() { BAR.spills = []; makeMess(20); A.toast(`🧪 ${messN()} messes on the floor`) }
 function sbReview() { reviewNight({ heads: 10 + Math.random() * 15, bar: { served: Math.random() * 30, fights: Math.floor(Math.random() * 4), bouncer: Math.random() < .5 } }, pick(BANDS)); A.toast(`📰 ${starStr(C.reviews[0].stars)} “${C.reviews[0].head}”`) }
@@ -2396,11 +2400,11 @@ function serveDrink(c, kind, by) {
 }
 function refuseDrink(c) { if (!c.bar) return; BAR.refused++; const lvl = drunkLvl(c);
   talk(c, pick(['You what?!', 'I’m FINE!', 'I’m not even drunk!', 'Unbelievable.']), 2); floatText(c, '🚫', '#ff7b6b');
-  const angry = lvl >= 2 && Math.random() < .45; leaveBar(c); if (angry) setTimeout(() => startDrunkFight(c, 'player'), 900) }
+  leaveBar(c); angerAdd(c, lvl >= 2 ? 45 : 25); if ((c.anger || 0) >= 100) setTimeout(() => makeBully(c), 900) }
 function startDrunkFight(c, who) {
   if (!people.includes(c) || c.state === 'leaving' || c.grudge || c.carried || c.staff) return;
   let tgt = who; if (!tgt) { const me = c.g.position, near = people.filter(o => o !== c && !o.staff && !o.djNPC && o.state !== 'leaving' && o.clubber && o.g.position.distanceTo(me) < 2.6); tgt = near.length ? pick(near) : camP.distanceTo(me) < 3.5 ? 'player' : null }
-  if (!tgt) return; c.aggro = true; c.grudge = { who: tgt, hits: 2 + Math.floor(Math.random() * 3), t: 14, cd: .5 + Math.random() * .4 };
+  if (!tgt) return; c.aggro = true; c.anger = Math.max(c.anger || 0, 85); c.grudge = { who: tgt, hits: 2 + Math.floor(Math.random() * 3), t: 14, cd: .5 + Math.random() * .4 };
   if (BAR.on) BAR.fights++; talk(c, pick(['You lookin’ at me?!', 'Thash MY spot!', 'Oi! You spilled my drink!', 'Say that again!', 'Come on then!']), 2.2); floatText(c, '😡', '#ff5a3d');
   if (tgt !== 'player' && tgt.feisty !== false && Math.random() < .55) setTimeout(() => { if (people.includes(tgt) && !tgt.grudge) tgt.grudge = { who: c, hits: 2, t: 10, cd: .6 } }, 800);
 }
@@ -2408,20 +2412,84 @@ function dropGlass(c) { if (!c.glass) return; c.g.remove(c.glass); c.glass = nul
   if (c.drinkK !== 'water' && Math.random() < .35 + drunkLvl(c) * .15) { (BAR.spills = BAR.spills || []).push([p.x + (Math.random() - .5) * .4, p.z + (Math.random() - .5) * .4, Math.random() < .4 ? 'glass' : 'beer']); if (Math.random() < .5) snd('smash', { obj: c.g, vol: .4 }) }
   else (BAR.spills = BAR.spills || []).push([p.x, p.z, 'cup']) }
 const SLUR = ['I LOVE thish song!', 'You’re my BEST mate, you are!', 'Wheresh the toilets?', 'Thish DJ is a GENIUS!', 'Wooooo!', 'ONE MORE TUNE!', 'I can’t feel my faysh!', 'Shtop spinning…', 'I’m not drunk, YOU’RE drunk!'];
+/* ---------- DRINK & ANGER: every clubber has a drink level and an anger meter. Anger climbs while they're drunk, when
+   they're refused or pushed, and when they wait ages at the bar. At 100 they kick off and turn into a BULLY: a red ring
+   on the floor and a 😡 over their head, and they keep picking fights until you KO them (a few punches/pushes) or a
+   bouncer deals with them. A KO'd bully lies there seeing stars; pick them up and carry or throw them out the front door. */
+const nightOn = () => !!(BAR.on || (DJ && DJ.on));
+const angerOf = c => Math.round(Math.max(0, Math.min(100, c.anger || 0)));
+const DRUNK_W = ['Sober', 'Tipsy', 'Drunk', 'Wasted'], moodWord = c => c.ko ? 'Knocked out' : c.bully ? 'BULLY: fighting' : angerOf(c) >= 70 ? 'Angry: about to kick off' : angerOf(c) >= 40 ? 'Grumpy' : 'Calm';
+function angerAdd(c, n, why) { if (!c || !c.clubber || c.staff || c.djNPC || c.ko) return; c.anger = Math.max(0, Math.min(100, (c.anger || 0) + n)); if (why && n > 12 && !c.say && Math.random() < .5) talk(c, why, 1.8) }
+function ringMat(col) { return new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }) }
+let tagTexCache = new Map();
+function tagTex(key) { if (tagTexCache.has(key)) return tagTexCache.get(key); const t = A.canvasTex(256, 96, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(key, w / 2, h / 2 + 4) }); t.userData = t.userData || {}; tagTexCache.set(key, t); return t }
+/* the little sign over someone's head: 🍺 per drink level, 💢 when they're getting angry, 😡 for a bully, 💫 when KO'd */
+function moodSign(c) {
+  const lvl = drunkLvl(c), a = angerOf(c), key = c.ko ? '💫' : c.bully ? '😡' : (lvl >= 3 ? '🥴' : '🍺'.repeat(lvl)) + (a >= 70 ? '💢' : '');
+  if (key !== c.tagKey) { c.tagKey = key;
+    if (!key) { if (c.tag) c.tag.visible = false } else { if (!c.tag) { c.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex(key), transparent: true, depthWrite: false })); c.tag.scale.set(.42, .16, 1); c.tag.renderOrder = 24; c.g.add(c.tag) } c.tag.material.map = tagTex(key); c.tag.visible = true } }
+  if (c.tag && c.tag.visible) { const h = (c.av ? c.av.h : c.look.h) || 1.7; c.tag.position.set(0, h + .16 + (a >= 70 || c.bully ? Math.abs(Math.sin(performance.now() / 180)) * .05 : 0), 0) }
+  const want = c.bully ? 0xff2a2a : a >= 70 ? 0xff9a2a : 0;
+  if (want) { if (!c.ring) { c.ring = new THREE.Mesh(new THREE.RingGeometry(.36, .46, 36), ringMat(want)); c.ring.rotation.x = -Math.PI / 2; c.ring.position.y = .03; c.ring.renderOrder = 6; c.g.add(c.ring) }
+    c.ring.material.color.setHex(want); c.ring.visible = true; const p = .7 + Math.abs(Math.sin(performance.now() / (c.bully ? 160 : 320))) * .3; c.ring.material.opacity = p * .85; c.ring.scale.setScalar(.9 + p * .2) }
+  else if (c.ring) c.ring.visible = false }
+function moodTick(c, dt) {
+  if (!c.clubber || c.staff || c.djNPC || c.state === 'leaving') { if (c.tag) c.tag.visible = false; if (c.ring) c.ring.visible = false; return }
+  if (!nightOn()) { c.anger = 0; c.bully = false; if (c.tag) c.tag.visible = false; if (c.ring) c.ring.visible = false; c.tagKey = null; return }
+  if (c.ko) { c.koT -= dt; if (!c.carried) { if (c.fallen < 1 && c.koT > 1) { c.fallen = Math.min(c.koT, 30); c.pushed = c.fallen; c.fallT = 1 } }
+    if (c.koT <= 0) { c.ko = false; c.bully = false; c.aggro = false; c.grudge = null; c.anger = 35; c.hp = null; c.drunk = Math.max(0, (c.drunk || 0) - 1.5); talk(c, pick(['Wha… where am I?', 'Ugh. My head.', 'Alright, alright. I’ll behave.']), 2.4) } }
+  else { const lvl = drunkLvl(c); if (lvl >= 2) c.anger = Math.min(100, (c.anger || 0) + dt * (lvl - 1) * 1.1 * (c.pushed > 0 ? 2 : 1)); else c.anger = Math.max(0, (c.anger || 0) - dt * 1.2);
+    if (c.bully) { c.anger = Math.max(c.anger, 80); if (!c.grudge && !(c.fallen > 0) && !c.carried) { c.bullyT = (c.bullyT == null ? 6 : c.bullyT) - dt; if (c.bullyT <= 0) { c.bullyT = 7 + Math.random() * 6; startDrunkFight(c) } } }
+    else if (c.anger >= 100 && !c.grudge && !(c.fallen > 0)) makeBully(c) }
+  moodSign(c);
+  if (STATUS.c === c) drawStatus() }
+function makeBully(c) { if (c.bully || c.ko) return; c.bully = true; c.hp = 3 + (drunkLvl(c) >= 3 ? 1 : 0); c.anger = 100; c.bullyT = 0; startDrunkFight(c);
+  if (!c.bullyWarned) { c.bullyWarned = true; A.toast(`😡 ${c.name} is drunk and looking for trouble! Punch or push them to KO them, then throw them out the front door.`); snd('alarm', { obj: c.g, vol: .25 }) } }
+/* your hits on a bully wear them down; enough and they're out cold */
+function bullyHit(c, power = 1) { if (!c.bully || c.ko) return false; c.hp = (c.hp == null ? 3 : c.hp) - power; floatText(c, c.hp <= 0 ? 'K.O.!' : pick(['POW!', 'WHACK!', 'BIFF!']), '#ffd23f');
+  if (c.hp <= 0) { knockOut(c); return true } if (!c.say) talk(c, pick(['Is that all you got?!', 'Ow! You’ll pay for that!', 'Right, you’re next!']), 1.6); c.grudge = { who: 'player', hits: 2, t: 10, cd: .9 }; return false }
+function knockOut(c) { c.ko = true; c.koT = 30; c.grudge = null; c.aggro = false; if (c.glass) dropGlass(c); c.bar && leaveBar(c); knockDown(c); c.fallen = 30; c.pushed = 30; c.starsT = 30;
+  snd('thud', { obj: c.g, vol: .9 }); if (A.xr()) A.ctrls.forEach(st => A.buzz(st.h, 1, 200)); A.toast(`💫 ${c.name} is out cold! Pick them up and carry them out the front door (or throw them through it).`);
+  people.filter(o => o.clubber && o !== c && !o.say && o.g.position.distanceTo(c.g.position) < 4).slice(0, 3).forEach((o, k) => setTimeout(() => talk(o, pick(['YESSS!', 'Get him out!', 'Sorted!', 'Nice one!', 'Good riddance!']), 1.6), 300 + k * 350)); if (DJ && DJ.self) DJ.energy = clamp01(DJ.energy + .04) }
+/* out the front door: carried there, thrown through it, or the "Throw out" button when you're carrying them by it */
+const nearDoor = (x, z, r = 1.6) => Math.abs(x) < 1.35 && z > -r && z < 1.5;
+function throwOut(c) { if (!c || c.state === 'leaving') return; if (c.carried) dropPerson(c, new THREE.Vector3(0, 0, 0));
+  const wasBully = c.bully || c.ko; c.ko = false; c.bully = false; c.aggro = false; c.grudge = null; c.fallen = 0; c.pushed = 0; c.anger = 0; if (c.av) { c.av.wrap.rotation.set(0, 0, 0); c.av.wrap.position.set(0, 0, 0) }
+  if (c.glass) dropGlass(c); c.bar && leaveBar(c); leave(c); c.g.position.set(0, 0, -.35); c.path = [new THREE.Vector3(0, 0, .8), new THREE.Vector3(.4, 0, 2.6)]; c.ejected = true;
+  BAR.ejected = (BAR.ejected || 0) + 1; snd('thud', { at: new THREE.Vector3(0, 1, 0), vol: .7 }); snd('cheer', { at: new THREE.Vector3(0, 1.4, -2), vol: .45 });
+  talk(c, pick(['And STAY out!', 'I’ll be back!', 'This is an outrage!', 'Fine! Your music’s rubbish anyway!']), 2);
+  A.toast(wasBully ? `🚪 ${c.name} has been thrown out. The crowd loves it!` : `🚪 You threw ${c.name} out. Harsh, but it's your night.`); if (DJ && DJ.self) DJ.energy = clamp01(DJ.energy + (wasBully ? .06 : -.03)); hud(); A.ui() }
+/* tapping someone on a night shows a card: their drink level, their anger, and what you can do about it */
+const STATUS = { c: null, card: null, t: 0, tex: null };
+function showStatus(c) { if (!STATUS.card) { STATUS.tex = A.canvasTex(512, 300, () => { }); STATUS.card = new THREE.Sprite(new THREE.SpriteMaterial({ map: STATUS.tex, transparent: true, depthTest: false, depthWrite: false })); STATUS.card.scale.set(.9, .53, 1); STATUS.card.renderOrder = 40 }
+  STATUS.c = c; STATUS.t = 6; c.g.add(STATUS.card); const h = (c.av ? c.av.h : c.look.h) || 1.7; STATUS.card.position.set(0, h + .62, 0); if (c.bubble) c.bubble.visible = false; c.sayT = Math.min(c.sayT || 0, .01); STATUS.card.visible = true; drawStatus(); snd('blip', { obj: c.g, vol: .4 });
+  A.toast(`${c.name}: ${DRUNK_W[drunkLvl(c)]} · anger ${angerOf(c)}% · ${moodWord(c)}`) }
+function drawStatus() { const c = STATUS.c; if (!c || !STATUS.tex) return; const cv = STATUS.tex.image, x = cv.getContext('2d'), w = cv.width, h = cv.height, key = [drunkLvl(c), angerOf(c), c.ko, c.bully, c.hp].join();
+  if (key === STATUS.key) return; STATUS.key = key; x.clearRect(0, 0, w, h);
+  x.fillStyle = 'rgba(14,12,16,.92)'; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 26); x.fill(); x.lineWidth = 5; x.strokeStyle = c.bully ? '#ff3a3a' : angerOf(c) >= 70 ? '#ff9a2a' : '#ffd23f'; x.stroke();
+  x.fillStyle = '#fff'; x.font = '700 38px Archivo,sans-serif'; x.textAlign = 'left'; x.fillText(c.name, 30, 56);
+  const bar = (y, lab, v, col, txt) => { x.fillStyle = '#cfc7d6'; x.font = '600 26px Archivo,sans-serif'; x.fillText(lab, 30, y); x.fillStyle = '#2c2833'; x.beginPath(); x.roundRect(170, y - 24, 300, 30, 10); x.fill(); x.fillStyle = col; x.beginPath(); x.roundRect(170, y - 24, Math.max(8, 300 * v), 30, 10); x.fill(); x.fillStyle = '#fff'; x.font = '600 22px Archivo,sans-serif'; x.fillText(txt, 180, y - 2) };
+  bar(116, '🍺 Drink', Math.min(1, (c.drunk || 0) / 8), '#e8a33a', DRUNK_W[drunkLvl(c)]); bar(170, '😠 Anger', angerOf(c) / 100, c.bully ? '#ff2a2a' : angerOf(c) >= 70 ? '#ff7a2a' : '#7ccf6a', c.ko ? 'out cold' : `${angerOf(c)}%`);
+  x.fillStyle = c.bully ? '#ff8a8a' : '#cfc7d6'; x.font = '600 24px Archivo,sans-serif';
+  x.fillText(c.ko ? 'KO’d: pick up, carry out the front door' : c.bully ? `BULLY · ${Math.max(0, c.hp)} more hit${c.hp === 1 ? '' : 's'} to KO` : angerOf(c) >= 70 ? 'About to kick off. Cut them off, or calm down…' : drunkLvl(c) >= 2 ? 'Getting messy. Keep an eye on them' : 'Having a nice time', 30, 230);
+  x.fillStyle = '#8f879a'; x.font = '500 20px Archivo,sans-serif'; x.fillText(nightOn() ? 'Punch/push to KO bullies · throw them out the door' : '', 30, 268); STATUS.tex.needsUpdate = true }
+function statusTick(dt) { if (!STATUS.card || !STATUS.card.visible) return; STATUS.t -= dt; if (STATUS.t <= 0 || !STATUS.c || STATUS.c.state === 'leaving') { STATUS.card.visible = false; STATUS.c = null; STATUS.key = null } }
+/* a person thrown through the front door, or dropped by it, is out */
+function doorCheck(c) { if (!nightOn() || !c.clubber || c.state === 'leaving' || c.carried || !c.wasCarried) return; const p = c.g.position, moving = c.air || Math.hypot(c.vx || 0, c.vz || 0) > .05;
+  if ((moving || c.ko) && nearDoor(p.x, p.z, .9)) { c.wasCarried = false; return throwOut(c) } if (!moving) c.wasCarried = false }
 function barTick(c, dt, i) {
   if (c.staff) return staffTick(c, dt);
   if (!BAR.on || !c.clubber || c.state === 'leaving' || c.carried) return false;
   if (c.drinkT > 0) { c.drinkT -= dt; if (c.drinkT <= 0) dropGlass(c) }
   const lvl = drunkLvl(c);
   if (lvl && !c.grudge) { c.slurT = (c.slurT == null ? 8 + Math.random() * 20 : c.slurT) - dt; if (c.slurT <= 0) { c.slurT = 14 + Math.random() * 26; if (!c.say) talk(c, pick(SLUR), 2) }
-    if (lvl >= 2) { c.aggT = (c.aggT == null ? 6 : c.aggT) - dt; if (c.aggT <= 0) { c.aggT = 5 + Math.random() * 4; if (Math.random() < (c.drunk - 3) * .045 * (c.pushed > 0 ? 2 : 1)) startDrunkFight(c) } }
     if (lvl >= 3 && !c.fallen && !c.bar && Math.random() < dt * .012) { if (Math.random() < .5) { knockDown(c); talk(c, 'Whoopsh…', 1.6) } else { talk(c, '🤢', 1.6); (BAR.spills = BAR.spills || []).push([c.g.position.x + .3, c.g.position.z + .3, 'puke']) } } }
   if (!c.bar) { if (c.grudge || c.fallen > 0 || c.path.length || c.state !== 'browse' || c.drinkT > 0 || (c.mosher && pitOn())) return false; c.thirst = (c.thirst == null ? 12 + Math.random() * 45 : c.thirst) - dt; if (c.thirst <= 0) goBar(c); return false }
   if (c.grudge) { BAR.taken[c.bar.spot] = null; c.bar = null; return false }
   if (c.bar.st === 'to') { if (!c.path.length) { c.bar.st = 'wait'; c.bar.t = 0; talk(c, pick(ORDER_LINES[c.bar.want]), 3); floatText(c, DRINKS[c.bar.want].n.split(' ')[0] + '?', '#ffd27a'); drawBubble(c); hud(); A.ui() } return false }
   if (c.bar.st === 'wait') { const [bx, bz] = BAR.spots[c.bar.spot]; if (Math.hypot(c.g.position.x - bx, c.g.position.z - bz) > .35) { c.path = [new THREE.Vector3(bx, 0, bz)]; return false }
     c.bar.t += dt; c.g.rotation.y = Math.PI; if (c.av) poseAvatar(c, 0, Math.sin(performance.now() / 700 + i) * .3); c.legL.rotation.x = c.legR.rotation.x = 0;
-    if (c.bar.t > 12 && !c.bar.moaned) { c.bar.moaned = true; talk(c, pick(['Any chance of a drink?!', 'HELLO? Bar staff?', 'I’ve been waiting AGES', `${ORDER_LINES[c.bar.want][0]} Please!`]), 2.6) }
+    if (c.bar.t > 12 && !c.bar.moaned) { c.bar.moaned = true; angerAdd(c, 15); talk(c, pick(['Any chance of a drink?!', 'HELLO? Bar staff?', 'I’ve been waiting AGES', `${ORDER_LINES[c.bar.want][0]} Please!`]), 2.6) }
     if (c.bar.t > 45) { talk(c, 'Forget it. I’ll go thirsty.', 2); if (DJ && DJ.self) DJ.energy = clamp01(DJ.energy - .01); leaveBar(c) }
     return true }
   return false;
@@ -2441,12 +2509,12 @@ function staffTick(c, dt) {
     return true }
   if (c.staff === 'bouncer') {
     if (c.job && (!people.includes(c.job) || c.job.state === 'leaving' && !c.escort)) c.job = null;
-    if (!c.job) { const t = people.find(o => o !== c && !o.staff && !o.djNPC && o.state !== 'leaving' && !o.carried && (o.grudge && (o.aggro || o.grudge.who !== 'player') || (o.drunk || 0) >= 7));
+    if (!c.job) { const t = people.find(o => o !== c && !o.staff && !o.djNPC && o.state !== 'leaving' && !o.carried && (o.bully && !o.ko || o.grudge && (o.aggro || o.grudge.who !== 'player') || (o.drunk || 0) >= 7));
       if (t) { c.job = t; talk(c, pick(['Oi! You!', 'Right, that’s enough.', 'Not on my watch.']), 1.8) } }
     if (c.job) { const t = c.job, tp = t.g.position;
       if (c.escort) { if (walkTo(0, -.6, 1.4)) { c.escort = false; c.job = null } return true }
       if (walkTo(tp.x, tp.z, 2.6) || p.distanceTo(tp) < .75) { t.grudge = null; t.aggro = false; t.bar && leaveBar(t); if (t.glass) dropGlass(t); BAR.ejected++; talk(c, pick(['Right. OUT.', 'You’re done for tonight, pal.', 'Outside. Now.']), 2.2);
-        setTimeout(() => talk(t, pick(['I wasn’t doing nothing!', 'Get off me!', 'This place is RUBBISH anyway!', 'I love you, man…']), 2), 700); t.danceSpot = null; t.clubber = false; leave(t); c.escort = true; snd('cheer', { at: tp.clone(), vol: .35 }) }
+        setTimeout(() => talk(t, pick(['I wasn’t doing nothing!', 'Get off me!', 'This place is RUBBISH anyway!', 'I love you, man…']), 2), 700); t.danceSpot = null; t.bully = false; t.ko = false; t.clubber = false; leave(t); c.escort = true; snd('cheer', { at: tp.clone(), vol: .35 }) }
       return true }
     if (walkTo(1.45, -.95, 1.4)) { c.g.rotation.y = Math.PI; if (c.av) poseAvatar(c, 0, Math.sin(performance.now() / 1500) * .6) } return true }
   return false;
@@ -2572,7 +2640,7 @@ export function init(api) {
   E.pick.paper = () => { const r = C.reviews && C.reviews[0]; if (r) A.toast(`📰 ${PAPER} ${starStr(r.stars)} “${r.head}” ${r.body}`) };
   E.pick.cat = catPick; E.pick.fallen = fallenPick; E.pick.usedcrate = () => { renderPanel(); A.openPanel('pwork'); setTimeout(() => { const el = document.getElementById('usedstock'); el && el.scrollIntoView() }, 200) };
   E.pick.mop = h => toggleMop(h); E.pick.mess = messPick; E.pick.bar = () => { const c = barServeNear(); if (c) serveDrink(c); else A.toast(BAR.on ? 'Nobody’s waiting at the bar' : 'The bar opens on DJ nights') };
-  E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.bar && c.bar.st === 'wait' && !h.held) return serveDrink(c); if (c && c.staff) return talk(c, c.staff === 'bar' ? pick(['Busy night!', 'What can I get ya? Oh, it’s you.', 'Glasses won’t wash themselves.']) : pick(['All quiet.', 'Nobody gets past me.', 'You alright, boss?']), 2); if (c && c.djNPC) { if (h.held) return deckRecord(h.held.al); return askDJ() } if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
+  E.pick.customer = (h, hit) => { const c = hit.object.userData.cust; if (c && c.bar && c.bar.st === 'wait' && !h.held) return serveDrink(c); if (c && c.clubber && nightOn() && !c.staff && !c.djNPC && !h.held) return showStatus(c); if (c && c.staff) return talk(c, c.staff === 'bar' ? pick(['Busy night!', 'What can I get ya? Oh, it’s you.', 'Glasses won’t wash themselves.']) : pick(['All quiet.', 'Nobody gets past me.', 'You alright, boss?']), 2); if (c && c.djNPC) { if (h.held) return deckRecord(h.held.al); return askDJ() } if (c && c.npc) { if (h.held) return talk(c, pick([`“${h.held.al.t}”? Banger. You’ve good taste.`, `Ooh, ${h.held.al.a}. I saw them years ago.`, 'Lovely. Put that on in the listening room!']), 3); return talk(c, c.npc.intro, 5) } give(h, c) };
   E.pick.bubble = (h, hit) => { const c = hit.object.userData.cust; if (!hit.uv || !c) return; const px = hit.uv.x * 640, py = (1 - hit.uv.y) * 400, r = (c.bRows || []).find(([a, b, cc, d]) => px >= a && px <= cc && py >= b && py <= d); if (r) { snd('blip', { obj: c.g, y: c.look.h + .3, vol: .5 }); r[4]() } else give(h, c) };
   E.pick.staffbox = h => buy(h);
   E.pick.counterbell = () => ringBell();
@@ -2645,7 +2713,9 @@ export function init(api) {
     if (djFig && DJ && DJ.on && !DJ.self && djFig.g.position.distanceTo(me) < 3.5) { acts.push(['🎧 Ask the DJ what’s playing', '', askDJ]); if (djFig.g.position.distanceTo(me) < 2.6) acts.push(['🤚 Push the DJ off the decks', '', () => { const d = djFig.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(djFig, d.x * 2.2, d.z * 2.2) }]) }
     let best = null, bd = 1.5; for (const c of people) { if (c === djFig || c.state === 'leaving') continue; const d = c.g.position.clone().sub(me); d.y = 0; const L = d.length(); if (L < bd && d.normalize().dot(fwd) > .55) { bd = L; best = c } }
     const held = people.find(c => c.carried === 'screen');
+    if (held && nightOn() && nearDoor(me.x, me.z, 3.2)) acts.unshift([`🚪 Throw ${held.name} out`, 'y', () => throwOut(held)]);
     if (held) { acts.unshift([`⬇️ Put ${held.name} down`, '', () => dropPerson(held, new THREE.Vector3(0, -1, 0))]); acts.unshift([`🤾 Throw ${held.name}`, 'y', () => dropPerson(held, fwd.clone().multiplyScalar(6).add(new THREE.Vector3(0, 3.5, 0)))]) }
+    else if (best && best.clubber && nightOn() && !best.staff && !best.djNPC) { acts.push([`🔍 Check ${best.name}`, '', () => showStatus(best)]); if (best.bully || angerOf(best) >= 70) acts.unshift([best.ko ? `✋ Pick up ${best.name}` : `👊 Punch ${best.name}`, 'y', () => { if (best.ko) return grabPerson(best, 'screen'); const d = best.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(best, d.x * 3.4, d.z * 3.4); snd('smack', { obj: best.g, vol: .7 }); pow(best.g.position.clone().add(new THREE.Vector3(0, ((best.av ? best.av.h : best.look.h) || 1.7) * .85, 0))) }]); acts.push([`🤚 Push ${best.name}`, '', () => { const d = best.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(best, d.x * 2.4, d.z * 2.4) }]); if (!best.ko) acts.push([`✋ Pick up ${best.name}`, '', () => grabPerson(best, 'screen')]) }
     else if (best) { acts.push([`🤚 Push ${best.name}`, '', () => { const d = best.g.position.clone().sub(me); d.y = 0; d.normalize(); shove(best, d.x * 2.4, d.z * 2.4) }]); acts.push([`✋ Pick up ${best.name}`, '', () => grabPerson(best, 'screen')]) }
   });
   A.EXT.projectile = (pos, v, hit) => { const sp = Math.hypot(v.x, v.y, v.z); if (sp < 2) return false;
@@ -2662,5 +2732,5 @@ export function init(api) {
   A.EXT.deckPlace = (h, P) => boothPlace(h, P); A.EXT.freeDeck = P => boothP(P) && !!DJ && DJ.on;
   // warm the avatar cache in the background so the first shift starts quickly
   setTimeout(() => { ['Regular browser', 'Student', 'Indie kid', 'Dad on a mission'].forEach((k, i) => setTimeout(() => { const p = AVATARS[k]; if (p && p.length) fetchAvatar(pick(p)[1]).catch(() => {}) }, i * 2500)) }, 8000);
-  window.WORK = { set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, wallGo, setSandbox, sandbox, sandboxAction, rsdReq, CAT, get STOCK() { return C.stock }, story, crateReq, buyCrate, tackleThief, reviewNight, rsdSetup, isRSD, wxNow, setupBand, BANDS, joinQueue, ringUp, allowBooth, drawMess, people_: () => people, playerHit, get KICK() { return KICK }, get pitMode() { return pitMode }, BAR, get MOP() { return MOP }, serveDrink, toggleMop, startDrunkFight, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
+  window.WORK = { makeBully, knockOut, throwOut, showStatus, angerOf, bullyHit, nightOn, STATUS, set speed(v) { speed = v }, C, sorry, sleep, hostNight, nightList, ownFor, get DJ() { return DJ }, popAdd, nextSlot, slotLabel, calStr, hhmm, buildSet, NIGHTS, popN, setBoard: m => { boardMode = m; drawBoard() }, bookGig, startGig, cancelGig, callPit, wallGo, setSandbox, sandbox, sandboxAction, rsdReq, CAT, get STOCK() { return C.stock }, story, crateReq, buyCrate, tackleThief, reviewNight, rsdSetup, isRSD, wxNow, setupBand, BANDS, joinQueue, ringUp, allowBooth, drawMess, people_: () => people, playerHit, get KICK() { return KICK }, get pitMode() { return pitMode }, BAR, get MOP() { return MOP }, serveDrink, toggleMop, startDrunkFight, crateAdd, crateRemove, crateLoad, get CRATE() { return CRATE }, grabPerson, dropPerson, cycleDJ, DJCHOICES, boothMix, takeover, deckRecord, cueTrack, shove, askDJ, pitOn, get djFig() { return djFig }, get people() { return people }, gigLoad, gigMix, gigHype, get conCells() { return conCells }, danceSpot, PROMOS, gigCrowd, drawConsole, NPCS, npcSay, npcPick, spawnNPCs, leftOf, groove, onAir, PEDS, addPed, nextGap, makeWave, SPK, DUSTY, CLEANED, STAMPED, MYST, MIS, addMisfile, refile, stampHeld, cleanHeld, tagHeld, orderIn, sellPlaying, settle, MILESTONES, hallOfFame, floatText, coinsToJar, jar: () => jar, addReturn, RETURNS, setPick, buyUpgrade, SHOP_UPS, repTier, ringBell, hum, confetti, rank, RANKS, get SH() { return SH }, startShift: i => startShift(SHIFTS[i]), give, front, clue, askTill, chat, askMore, offer, confront, endShift, buy, SHIFTS, makeRequest, people, sameAlbum, sameArtist, baseT };
 }

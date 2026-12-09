@@ -88,8 +88,10 @@ function buildRoom() {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x3a2e24, .35); hemi.position.set(16.75, 2, -5); S.add(hemi);
   const moon = new THREE.PointLight(0x8fb4ff, .8, 4, 2); moon.position.set(18.6, 1.6, Z0 + .6); S.add(moon);
   // door (the way back to work) with your jacket hanging on it
-  bx(.95, 2.05, .05, std(0xf3f0ea), 18.4, 1.025, Z1 - .03); bx(.06, .06, .08, std(0xc9c9cf, { metalness: .8, roughness: .3 }), 18.05, 1, Z1 - .08);
-  const jacket = new THREE.Mesh(new RoundedBoxGeometry(.42, .78, .12, 3, .05), std(0x4a4f36, { roughness: 1 })); jacket.position.set(18.62, 1.42, Z1 - .12); S.add(jacket); const hood = new THREE.Mesh(new THREE.SphereGeometry(.14, 12, 8), std(0x4a4f36, { roughness: 1 })); hood.scale.set(1.1, .7, .6); hood.position.set(18.62, 1.86, Z1 - .11); S.add(hood);
+  // (the door is on the tapestry wall now, by the corner, and leads down the stairs to the shop)
+  const DOORZ = -3.1; bx(.05, 2.05, .84, std(0xf3f0ea), X1 - .03, 1.025, DOORZ); bx(.08, .06, .06, std(0xc9c9cf, { metalness: .8, roughness: .3 }), X1 - .08, 1, DOORZ - .32);
+  const dfm = std(0xe6e1d8, { roughness: .6 }); bx(.07, .07, .98, dfm, X1 - .035, 2.085, DOORZ); bx(.07, 2.08, .07, dfm, X1 - .035, 1.04, DOORZ - .455); bx(.07, 2.08, .07, dfm, X1 - .035, 1.04, DOORZ + .455);
+  const jacket = new THREE.Mesh(new RoundedBoxGeometry(.42, .78, .12, 3, .05), std(0x4a4f36, { roughness: 1 })); jacket.position.set(X1 - .12, 1.42, DOORZ + .18); jacket.rotation.y = Math.PI / 2; S.add(jacket); const hood = new THREE.Mesh(new THREE.SphereGeometry(.14, 12, 8), std(0x4a4f36, { roughness: 1 })); hood.scale.set(1.1, .7, .6); hood.position.set(X1 - .11, 1.86, DOORZ + .18); hood.rotation.y = Math.PI / 2; S.add(hood);
   // window behind the bed: white frame, night/day view, striped curtains, a shelf below with a speaker and bits
   const WX0 = 18.62, WY = 1.62, night = A.canvasTex(512, 384, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a1030'); g.addColorStop(1, '#1d1a30'); x.fillStyle = g; x.fillRect(0, 0, w, h);
     for (let k = 0; k < 60; k++) { x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(Math.random() * w, Math.random() * h * .45, 1.4, 1.4) } x.fillStyle = '#0a0b12'; for (let k = 0; k < 6; k++) { x.beginPath(); x.ellipse(40 + k * 90, h - 40, 70, 90, 0, 0, 7); x.fill() } x.fillStyle = '#e9e2b8'; x.beginPath(); x.arc(330, 120, 14, 0, 7); x.fill() });
@@ -113,15 +115,15 @@ function buildRoom() {
   const duv = new THREE.Mesh(new RoundedBoxGeometry(1.5, .1, 1.5, 4, .05), std(0xd8dade, { roughness: 1 })); duv.position.set(BX, .5, BZ + .27); duv.rotation.y = .02; S.add(duv);
   [-.36, .36].forEach(dx => { const p = new THREE.Mesh(new RoundedBoxGeometry(.6, .13, .36, 3, .06), std(0xeef0f2, { roughness: 1 })); p.position.set(BX + dx, .52, Z0 + .3); p.rotation.x = -.15; S.add(p) });
   const bedHit = new THREE.Mesh(new THREE.BoxGeometry(1.5, .6, 2.1), new THREE.MeshBasicMaterial({ visible: false })); bedHit.position.set(BX, .3, BZ); bedHit.userData = { type: 'bed' }; S.add(bedHit); A.pickables.push(bedHit);
-  // right wall: the white mandala tapestry with ivy along the top, and the orange bass by the door
+  // right wall: the white mandala tapestry with ivy along the top; the door (down to the shop) is in the corner
   const mandala = A.canvasTex(1024, 640, (x, w, h) => { x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(120,128,140,.75)'; x.lineWidth = 2.6; const cx = w / 2, cy = h / 2;
     for (let r = 20; r < 300; r += 22) { x.beginPath(); for (let a = 0; a <= 64; a++) { const t = a / 64 * Math.PI * 2, rr = r + Math.sin(t * (8 + (r / 22 | 0) % 5 * 4)) * 7; x.lineTo(cx + Math.cos(t) * rr * 1.4, cy + Math.sin(t) * rr) } x.stroke() }
     for (let k = 0; k < 24; k++) { const t = k / 24 * Math.PI * 2; x.beginPath(); x.ellipse(cx + Math.cos(t) * 260, cy + Math.sin(t) * 190, 34, 12, t, 0, 7); x.stroke() }
     x.strokeStyle = 'rgba(120,128,140,.6)'; for (let k = 0; k < w; k += 18) { x.beginPath(); x.arc(k, 12, 7, 0, Math.PI); x.stroke(); x.beginPath(); x.arc(k, h - 12, 7, Math.PI, 0); x.stroke() } });
-  const tap = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.55, 10, 1), std(0xffffff, { map: mandala, side: THREE.DoubleSide, roughness: 1 })); const tp = tap.geometry.attributes.position; for (let i = 0; i < tp.count; i++) tp.setZ(i, Math.sin(tp.getX(i) * 9) * .02); tap.geometry.computeVertexNormals();
-  tap.position.set(X1 - .03, 1.78, -4.55); tap.rotation.y = -Math.PI / 2; S.add(tap);
-  ivy([[X1 - .05, 2.55, -3.1], [X1 - .05, 2.55, -6.1]], 46, [[X1 - .05, -3.25, 1.2], [X1 - .05, -5.95, 1.0]]);
-  const bass = new THREE.Group(); bass.position.set(X1 - .07, 1.3, -2.92); bass.rotation.set(0, -Math.PI / 2, .18); S.add(bass); const bm = std(0xd06a1e, { roughness: .3 });
+  const tap = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.45, 10, 1), std(0xffffff, { map: mandala, side: THREE.DoubleSide, roughness: 1 })); const tp = tap.geometry.attributes.position; for (let i = 0; i < tp.count; i++) tp.setZ(i, Math.sin(tp.getX(i) * 9) * .02); tap.geometry.computeVertexNormals();
+  tap.position.set(X1 - .03, 1.8, -4.78); tap.rotation.y = -Math.PI / 2; S.add(tap);
+  ivy([[X1 - .05, 2.55, -3.72], [X1 - .05, 2.55, -6.1]], 40, [[X1 - .05, -3.8, 1.15], [X1 - .05, -5.95, 1.0]]);
+  const bass = new THREE.Group(); bass.position.set(18.4, 1.35, Z1 - .07); bass.rotation.set(0, Math.PI, .18); S.add(bass); const bm = std(0xd06a1e, { roughness: .3 });
   [[.13, -.12], [.1, .1]].forEach(([r, y]) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .045, 20), bm); c.rotation.x = Math.PI / 2; c.position.y = y; bass.add(c) }); bx(.045, .62, .025, std(0x5a3518), 0, .48, 0, bass); bx(.06, .1, .025, std(0x2a2a2a), 0, .82, 0, bass);
   // the picture wall (black) by the door: records collage above a flat telly on pine drawers, a keyboard leant up
   const pine = std(0xc8915a, { roughness: .55 }), pineD = std(0xb07c48, { roughness: .55 });
@@ -382,9 +384,10 @@ export function init(api) {
   A = api; THREE = api.THREE;
   buildRoom(); buildUpgrades(); renderWall(); drawTV(); drawCork(); renderHomePanel(); drawHof();
   const E = A.EXT;
-  E.goHome = goHome;
+  if (E.wallSeg) E.wallSeg.push([X0, Z0, X1, Z0], [X1, Z0, X1, Z1], [X1, Z1, X0, Z1], [X0, Z1, X0, Z0]);
+  E.goHome = goHome; E.arriveHome = () => { setFrames(); renderWall(); refresh() };
   E.walk.push(walk);
-  E.pads.push(pad => { pad(1.7, -1.1, 'Go home', goHome); pad(17.6, -3.05, 'Back to work', A.goShop) });
+  E.pads.push(pad => { pad(17.6, -3.05, 'Back to work', A.goShop) });
   E.slotFor.push(al => A.areaOf(A.dolly.position.x) === 'home' ? wallSlots.find(m => m.userData.album === al) || null : null);
   E.rerender.push(al => { if (C.owned.includes(al.key)) renderWall() });
   E.pick.halloffame = () => { drawHof(); A.toast(`Hall of Fame: ${hallOfFame().done.length} of ${MILESTONES.length} milestones`) };

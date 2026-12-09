@@ -17,7 +17,7 @@ import * as HANDS from './hands.js';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
 PROPS.init(THREE);
 /* hooks for the add-on modes (work.js: running the shop, home.js: your bedroom) */
-const EXT={hoverRect:{},daylight:[],speakers:[],pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[],block:[]};
+const EXT={hoverRect:{},daylight:[],speakers:[],pick:{},tick:[],acts:[],release:[],find:[],walk:[],slotFor:[],decks:[],slots:[],rerender:[],pads:[],block:[],wallSeg:[]};
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('en-GB');
@@ -503,7 +503,7 @@ const ceil=new THREE.Mesh(new THREE.PlaneGeometry(17,9),M.ceil);ceil.rotation.x=
 /* walls have real thickness: the flat face you see (and point at) is unchanged, and a thin box behind it gives solid
    edges at doorways, wall ends and under door lintels, so walls read as walls rather than sheets of paper */
 const WALL_T=.22,jambM=new THREE.MeshStandardMaterial({color:0xd6ccbc,roughness:.92}),noM=new THREE.MeshBasicMaterial({visible:false});
-function wall(x0,z0,x1,z1,mat,y0=0,y1=H){const len=Math.hypot(x1-x0,z1-z0),w=new THREE.Mesh(new THREE.PlaneGeometry(len,y1-y0),mat);w.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);w.rotation.y=Math.atan2(x0-x1,z0-z1)+Math.PI/2;w.receiveShadow=true;scene.add(w);w.userData={type:'wall'};pickables.push(w);
+function wall(x0,z0,x1,z1,mat,y0=0,y1=H){const len=Math.hypot(x1-x0,z1-z0),w=new THREE.Mesh(new THREE.PlaneGeometry(len,y1-y0),mat);w.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);w.rotation.y=Math.atan2(x0-x1,z0-z1)+Math.PI/2;w.receiveShadow=true;scene.add(w);w.userData={type:'wall'};pickables.push(w);if(y0<=0)EXT.wallSeg.push([x0,z0,x1,z1]);
   {const e=new THREE.Mesh(new THREE.BoxGeometry(len+.002,y1-y0+.002,WALL_T),[jambM,jambM,jambM,jambM,noM,noM]);e.position.copy(w.position);e.rotation.copy(w.rotation);e.translateZ(-WALL_T/2-.001);e.receiveShadow=true;scene.add(e);w.userData.edge=e}return w}
 // shop: back, left, front (with entrance), right (with door)
 wall(-6,-9,6,-9,M.shopWall);wall(-6,0,-6,-4,M.brick);wall(-6,-6,-6,-9,M.brick);wall(-6,-4,-6,-6,M.brick,2.6,H);box(.12,.12,2.1,M.woodDark,-6,2.6,-5);
@@ -1321,9 +1321,15 @@ const moveX=()=>(EXT.moveX?EXT.moveX():1)*(areaOf(dolly.position.x)==='hall'?1.3
 const _mh=new THREE.Vector3();
 function move(f,s,dist,dir){const fx=-Math.sin(dir),fz=-Math.cos(dir),dx=(fx*f+Math.cos(dir)*s)*dist,dz=(fz*f-Math.sin(dir)*s)*dist;
   camera.getWorldPosition(_mh);let ox=_mh.x-dolly.position.x,oz=_mh.z-dolly.position.z;if(Math.hypot(ox,oz)>.8){ox=0;oz=0}
-  const hx=dolly.position.x+ox,hz=dolly.position.z+oz,ok=(x,z)=>walkable(x,z);
-  if(!ok(hx,hz)){dolly.position.x+=dx;dolly.position.z+=dz;return}
-  if(ok(hx+dx,hz+dz)){dolly.position.x+=dx;dolly.position.z+=dz}else if(ok(hx+dx,hz))dolly.position.x+=dx;else if(ok(hx,hz+dz))dolly.position.z+=dz}
+  const bx=dolly.position.x,bz=dolly.position.z,hx=bx+ox,hz=bz+oz,ok=(x,z)=>walkable(x,z);
+  // a step is never allowed to cross a wall line, whatever else is going on (this is what stopped "walking through walls")
+  const clear=(sx,sz)=>!wallCross(hx,hz,hx+sx,hz+sz)&&!wallCross(bx,bz,bx+sx,bz+sz),step=(sx,sz)=>{dolly.position.x+=sx;dolly.position.z+=sz};
+  if(!ok(hx,hz)){ // leaning into something: judge by where you're standing instead, and only let you out the way you came
+    if(ok(bx,bz)){if(ok(bx+dx,bz+dz)&&clear(dx,dz))step(dx,dz);else if(ok(bx+dx,bz)&&clear(dx,0))step(dx,0);else if(ok(bx,bz+dz)&&clear(0,dz))step(0,dz)}
+    else if(clear(dx,dz))step(dx,dz);return}
+  if(ok(hx+dx,hz+dz)&&clear(dx,dz))step(dx,dz);else if(ok(hx+dx,hz)&&clear(dx,0))step(dx,0);else if(ok(hx,hz+dz)&&clear(0,dz))step(0,dz)}
+function segHit(ax,az,bx,bz,cx,cz,dx,dz){const d=(bx-ax)*(dz-cz)-(bz-az)*(dx-cx);if(Math.abs(d)<1e-9)return false;const t=((cx-ax)*(dz-cz)-(cz-az)*(dx-cx))/d,u=((cx-ax)*(bz-az)-(cz-az)*(bx-ax))/d;return t>=0&&t<=1&&u>=0&&u<=1}
+function wallCross(ax,az,bx,bz){if(ax===bx&&az===bz)return false;for(const w of EXT.wallSeg)if(segHit(ax,az,bx,bz,w[0],w[1],w[2],w[3]))return true;return false}
 
 /* ---------- touch / mouse ---------- */
 const ray=new THREE.Raycaster();ray.far=12;const ndc=new THREE.Vector2();
@@ -1792,6 +1798,46 @@ function toggleQuick(st){if(qMenu.visible&&qMenu.parent===st.grip){qMenu.visible
 EXT.hoverRect.qmenu=hit=>{const px=hit.uv.x*768,py=(1-hit.uv.y)*1024,c=qCells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);return c?[c[0],c[1],c[2],c[3],768,1024]:null};
 EXT.pick.qmenu=(h,hit)=>{if(!hit.uv)return;const px=hit.uv.x*768,py=(1-hit.uv.y)*1024,c=qCells.find(([a,b,cc,d])=>px>=a&&px<=cc&&py>=b&&py<=d);if(!c)return;buzz(h,.3,25);c[4]();if(c[5])drawQuick();else{qMenu.visible=false;ui()}};
 applyPerf();drawAmp();
+/* ---------- STAIRS up to your room: seven steps up the listening room's far wall to a landing and a door. Walk through
+   the door (or tap it) and you're in your bedroom, coming in by the door where the bass used to hang; that door brings
+   you back out at the top of the stairs. The bedroom isn't really above the shop, so the door is where the trick happens. */
+const STAIR={x0:9.95,x1:10.95,zb:-3.35,zt:-5.45,zl:-6.2,n:7,top:1.05};
+const stairY=(x,z)=>{if(x<STAIR.x0-.05||x>STAIR.x1+.05||z>STAIR.zb||z<STAIR.zl-.05)return 0;if(z<=STAIR.zt)return STAIR.top;return Math.min(1,(STAIR.zb-z)/(STAIR.zb-STAIR.zt))*STAIR.top};
+(()=>{const run=(STAIR.zb-STAIR.zt)/STAIR.n,rise=STAIR.top/STAIR.n,w=STAIR.x1-STAIR.x0,cx=(STAIR.x0+STAIR.x1)/2,tread=M.woodDark||M.wood,riser=M.wood||M.woodDark;
+  const tm=new THREE.MeshStandardMaterial({color:0x3a2a1e,roughness:.8});
+  for(let k=0;k<STAIR.n;k++){const h=(k+1)*rise,z=STAIR.zb-run*(k+.5);const b=box(w,h,run,riser,cx,h/2,z);b.userData={type:'floor'};pickables.push(b);
+    box(w+.02,.025,run+.02,tread,cx,h+.0125,z);box(w+.02,.03,.04,tm,cx,h-.01,z+run/2)} // tread top + dark nosing
+  const lz=(STAIR.zt+STAIR.zl)/2,ld=STAIR.zt-STAIR.zl,land=box(w,STAIR.top,ld,riser,cx,STAIR.top/2,lz);land.userData={type:'floor'};pickables.push(land);box(w+.02,.025,ld+.02,tread,cx,STAIR.top+.0125,lz);
+  // handrail on the open side: posts and a rail that follows the slope, then runs along the landing
+  const rm=new THREE.MeshStandardMaterial({color:0x2a1d14,roughness:.6}),rx=STAIR.x0+.04;
+  for(let k=0;k<=STAIR.n;k+=2){const z=STAIR.zb-run*k-run*.5,y=stairY(cx,z);box(.05,.9,.05,rm,rx,y+.45,z)}
+  box(.05,.9,.05,rm,rx,STAIR.top+.45,STAIR.zl+.05);
+  {const L=Math.hypot(STAIR.zb-STAIR.zt,STAIR.top),r=box(.06,.05,L,rm,rx,STAIR.top/2+.9,(STAIR.zb+STAIR.zt)/2-run*.5);r.rotation.x=Math.atan2(STAIR.top,STAIR.zb-STAIR.zt)}
+  box(.06,.05,ld,rm,rx,STAIR.top+.9,lz);
+  // the door at the top, with a hand-made "my room" sign
+  const DZ=lz,dw=.74,dh=1.95,y0=STAIR.top;box(.05,dh,dw,new THREE.MeshStandardMaterial({color:0xf3f0ea,roughness:.55}),STAIR.x1-.03,y0+dh/2,DZ);
+  box(.07,.06,dw+.14,tm,STAIR.x1-.035,y0+dh+.03,DZ);box(.07,dh,.06,tm,STAIR.x1-.035,y0+dh/2,DZ-dw/2-.04);box(.07,dh,.06,tm,STAIR.x1-.035,y0+dh/2,DZ+dw/2+.04);
+  box(.06,.05,.05,M.metal||tm,STAIR.x1-.07,y0+1,DZ+dw/2-.1);
+  const sign=canvasTex(512,256,(c,w2,h2)=>{c.fillStyle='#f6e7b0';c.fillRect(0,0,w2,h2);c.strokeStyle='#5b3a1e';c.lineWidth=10;c.strokeRect(8,8,w2-16,h2-16);c.fillStyle='#2a1a10';c.textAlign='center';c.font='72px "Permanent Marker",cursive';c.fillText('MY ROOM',w2/2,112);c.fillStyle='#d0141b';c.font='44px "Permanent Marker",cursive';c.fillText('knock first!',w2/2,192)});
+  const sm=new THREE.Mesh(new THREE.PlaneGeometry(.42,.21),new THREE.MeshStandardMaterial({map:sign,roughness:.9}));sm.position.set(STAIR.x1-.06,y0+1.5,DZ);sm.rotation.y=-Math.PI/2;scene.add(sm);
+  const dp=new THREE.Mesh(new THREE.PlaneGeometry(dw,dh),new THREE.MeshBasicMaterial({visible:false}));dp.position.set(STAIR.x1-.07,y0+dh/2,DZ);dp.rotation.y=-Math.PI/2;dp.userData={type:'stairdoor'};scene.add(dp);pickables.push(dp);
+  // you can't step off the side of the high part (that's what the rail is for)
+  EXT.block.push([9.7,STAIR.x0+.02,STAIR.zl,STAIR.zb-.9]);
+  EXT.walk.push((x,z)=>x>STAIR.x0+.08&&x<STAIR.x1-.12&&z<STAIR.zb+.35&&z>STAIR.zl+.12);
+})();
+const BED_DOOR={x:19.5,z0:-3.52,z1:-2.68},LAND={x:10.32,z:(STAIR.zt+STAIR.zl)/2};
+let doorCool=0;
+function jumpTo(x,z,yw){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));}else{dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null}doorCool=1.2;ui()}
+function upToRoom(){jumpTo(BED_DOOR.x-.62,(BED_DOOR.z0+BED_DOOR.z1)/2,Math.PI/2);if(EXT.goHome&&EXT.arriveHome)EXT.arriveHome();toast('🏠 Up to your room')}
+function downToShop(){jumpTo(LAND.x,LAND.z,Math.PI/2);toast('Down the stairs to the shop')}
+EXT.pick.stairdoor=()=>upToRoom();
+tasks.push(dt=>{const d=dolly.position;
+  const fy=areaOf(d.x)==='room'?stairY(d.x,d.z):0;d.y+=(fy-d.y)*Math.min(1,dt*10);if(Math.abs(fy-d.y)<.002)d.y=fy;
+  if(doorCool>0){doorCool-=dt;return false}
+  camera.getWorldPosition(_hd);const hx=_hd.x,hz=_hd.z;
+  if(d.y>.8&&hx>STAIR.x1-.36&&hz<STAIR.zt-.05&&hz>STAIR.zl+.05)upToRoom();
+  else if(hx>BED_DOOR.x-.42&&hz>BED_DOOR.z0&&hz<BED_DOOR.z1)downToShop();
+  return false});
 /* floor pads that take you straight to each room */
 function makePads(){
   const pad=(x,z,text,go)=>{const t=canvasTex(512,512,(c,w,h)=>{c.fillStyle='rgba(29,185,84,.9)';c.beginPath();c.arc(w/2,h/2,w/2-8,0,TAU);c.fill();c.strokeStyle='#fff';c.lineWidth=14;c.stroke();c.fillStyle='#fff';c.textAlign='center';c.font='72px "Archivo Black",sans-serif';c.fillText('GO',w/2,h/2-20);c.font='800 52px Archivo,sans-serif';wrap(c,text,w/2,h/2+50,w-90,58,2)});
