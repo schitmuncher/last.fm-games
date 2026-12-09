@@ -329,7 +329,8 @@ const danceMood = () => DJ && DJ.night ? DANCE.moodFor(DJ.night) : 'party';
    --------------------------------------------------------------- */
 const PIT = [-1.2, -5.4, 1.45]; let pitMode = 'mosh', pitModeT = 0, pitWas = false, lastCam = null, camV = { x: 0, z: 0 }, handPrev = [null, null];
 function pitOn() { if (DJ && DJ.on && DJ.forcePit > performance.now()) return true; return !!(DJ && DJ.on && DANCE.moodFor(DJ.night) === 'hard' && (DJ.self ? DJ.energy > .5 && DJ.cur : true) && window.CLUB && window.CLUB.energy > .5) }
-function canStand(x0, z0, x1, z1) { if (A.walkable(x1, z1)) return true; return !A.walkable(x0, z0) && x1 > -5.75 && x1 < 10.6 && z1 > -8.85 && z1 < -.3 }
+function canStand(x0, z0, x1, z1) { if (A.bodyOk) return A.bodyOk(x0, z0, x1, z1) || (!A.bodyOk(x0, z0, x0, z0) && A.walkable(x1, z1)); if (A.walkable(x1, z1)) return true; return !A.walkable(x0, z0) && x1 > -5.75 && x1 < 10.6 && z1 > -8.85 && z1 < -.3 }
+const headRoom = (c, x) => (A.ceilAt ? A.ceilAt(x) : 3.14) - (((c.av ? c.av.h : c.look.h) || 1.7) + .05);
 function shove(c, vx, vz, by = 'you', src = null) {
   if (!c || !c.g || c.state === 'leaving') return; if (by === 'you' || by === 'thrown') src = 'player';
   if (src === 'player' && c.clubber && nightOn()) { const pw = Math.hypot(vx, vz); if (c.bully) { if (bullyHit(c, pw > 4.5 ? 2 : 1)) return } else if (!c.ko) angerAdd(c, 14 + drunkLvl(c) * 6, pick(['Oi! Watch it!', 'You want some?!'])) }
@@ -462,6 +463,7 @@ function carryCollide(c, wp, dt) {
   const last = c.cOk || (c.cOk = c.cPrev.clone()); let blocked = !canStand(last.x, last.z, wp.x, wp.z) || wp.y < -.02;
   if (blocked) { const tgt = new THREE.Vector3(canStand(last.x, last.z, wp.x, last.z) ? wp.x : last.x, Math.max(0, wp.y), canStand(last.x, last.z, last.x, wp.z) ? wp.z : last.z);
     c.g.parent.worldToLocal(c.g.position.copy(tgt)); wp.copy(tgt); const sp = c.cv ? c.cv.length() : 0; if (sp > 2.2 && !(c.bumpT > 0)) { c.bumpT = .5; snd('thud', { obj: c.g, vol: Math.min(.9, .3 + sp * .1) }); talk(c, pick(['OW!', 'My head!', 'Watch the wall!', 'OOF!']), 1.4); if (sp > 3.5 && GORE()) splat(wp.x, wp.z, .25) } }
+  { const top = headRoom(c, wp.x); if (wp.y > top) { wp.y = top; c.g.parent.worldToLocal(c.g.position.copy(wp)); if (!(c.bumpT > 0) && c.cv && c.cv.y > 1.5) { c.bumpT = .6; snd('thud', { obj: c.g, vol: .6 }); talk(c, pick(['My head!', 'Mind the ceiling!']), 1.2) } } }
   c.cOk.copy(wp); if (c.bumpT > 0) c.bumpT -= dt;
   if (c.av && c.cv) { const w = c.av.wrap, lx = THREE.MathUtils.clamp(-c.cv.z * .18, -.8, .8), lz = THREE.MathUtils.clamp(c.cv.x * .18, -.8, .8); w.rotation.x += (lx - w.rotation.x) * Math.min(1, dt * 6); w.rotation.z += (lz - w.rotation.z) * Math.min(1, dt * 6) }
   const sp = c.cv ? Math.hypot(c.cv.x, c.cv.z) : 0; if (sp > 1.8) people.forEach(o => { if (o === c || o.carried || o.state === 'leaving' || o.fallen > 0) return; const op = o.g.position; if (Math.hypot(op.x - wp.x, op.z - wp.z) < .5 && Math.abs(wp.y - .8) < 1.2) { shove(o, c.cv.x * .9, c.cv.z * .9, 'thrown', c); talk(c, 'SORRY!', 1); snd('smack', { obj: o.g, vol: .5 }) } });
@@ -495,7 +497,7 @@ function callPit(mode) {
 }
 function physics(c, dt, i) {
   const p = c.g.position;
-  if (c.air) { c.vy -= 9.8 * dt; const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { const sp = Math.hypot(c.vx, c.vz); if (sp > 2.5) { snd('thud', { obj: c.g, vol: Math.min(.9, .3 + sp * .1) }); talk(c, pick(['OOF!', 'OW!', 'The WALL!']), 1.2); if (GORE() && sp > 4) splat(p.x, p.z, .25) } c.vx *= -.4; c.vz *= -.4 } p.y += c.vy * dt; if (p.y > 2.6) { p.y = 2.6; c.vy = -Math.abs(c.vy) * .3 }
+  if (c.air) { c.vy -= 9.8 * dt; const nx = p.x + c.vx * dt, nz = p.z + c.vz * dt; if (canStand(p.x, p.z, nx, nz)) { p.x = nx; p.z = nz } else { const sp = Math.hypot(c.vx, c.vz); if (sp > 2.5) { snd('thud', { obj: c.g, vol: Math.min(.9, .3 + sp * .1) }); talk(c, pick(['OOF!', 'OW!', 'The WALL!']), 1.2); if (GORE() && sp > 4) splat(p.x, p.z, .25) } c.vx *= -.4; c.vz *= -.4 } p.y += c.vy * dt; { const top = headRoom(c, p.x); if (p.y > top) { p.y = top; if (c.vy > 2.5) { snd('thud', { obj: c.g, vol: .6 }); talk(c, pick(['My head!', 'OW, the ceiling!']), 1.2) } c.vy = -Math.abs(c.vy) * .3 } }
     if (c.av) c.av.wrap.rotation.x += dt * Math.hypot(c.vx, c.vz) * .9;
     if (p.y <= 0) { const imp = Math.abs(c.vy) + Math.hypot(c.vx, c.vz) * .5; p.y = 0; c.air = false; c.vy = 0; if (c.av) c.av.wrap.rotation.set(0, 0, 0); snd('thud', { obj: c.g, vol: Math.min(.8, .2 + imp * .1) });
       if (imp > 4.5 && !c.bounced) { c.bounced = true; c.air = true; c.vy = imp * .22; c.vx *= .5; c.vz *= .5; return } c.bounced = false;
@@ -1757,7 +1759,7 @@ function optionsFor(c) {
 }
 function drawBubble(c) {
   const x = c.bc.getContext('2d'), W = 640, H = 400; x.clearRect(0, 0, W, H); c.bRows = [];
-  if ((c.state === 'leaving' || c.state === 'browse' || c.djNPC) && !c.say) { c.bubble.visible = false; c.bt.needsUpdate = true; return } c.bubble.visible = true;
+  if ((c.state === 'leaving' || c.state === 'browse' || c.djNPC || c.staff === 'band' || (c.clubber && !c.bar)) && !c.say) { c.bubble.visible = false; c.bt.needsUpdate = true; return } c.bubble.visible = true;
   const queued = c.slot > 0 && !c.say && !c.browser, opts = c.say ? [] : optionsFor(c), bh = H - 70;
   c.bubble.scale.setScalar(queued ? .55 : c.slot === 0 ? 1.1 : 1);
   if (queued) { // compact pill until they reach the front

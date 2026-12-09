@@ -1280,6 +1280,12 @@ function walkable(x,z){
   if(HALL.ok&&x>HALL.x0+.5&&x<-6.5&&z>HALL.z0+.5&&z<HALL.z1-.5)return !BLOCKH.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
   return false;
 }
+/* where a BODY (an NPC being carried, thrown or shoved) can be: much closer to walls than you're allowed to walk, but never
+   inside a rack/counter/the stairs, never outside the rooms, and never across a wall line */
+const inSolid=(x,z)=>BLOCK.some(([a,b,c,d])=>x>a-.1&&x<b+.1&&z>c-.1&&z<d+.1)||EXT.block.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)||BLOCKH.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)||(x>9.9&&x<11&&z>-6.25&&z<-3.3);
+const inRooms=(x,z)=>(x>SHOP.x0+.22&&x<SHOP.x1-.22&&z>SHOP.z0+.22&&z<SHOP.z1-.22)||(x>ROOM.x0+.2&&x<ROOM.x1-.2&&z>ROOM.z0+.2&&z<ROOM.z1-.2)||(x>=SHOP.x1-.5&&x<=ROOM.x0+.5&&z>DOOR.z0+.15&&z<DOOR.z1-.15)||(x>=-7.1&&x<=-5.6&&z>-5.85&&z<-4.15)||(HALL.ok&&x>HALL.x0+.3&&x<-6.2&&z>HALL.z0+.3&&z<HALL.z1-.3)||(x>14.2&&x<19.3&&z>-7.3&&z<-2.7);
+function bodyOk(x0,z0,x1,z1){return inRooms(x1,z1)&&!inSolid(x1,z1)&&!wallCross(x0,z0,x1,z1)}
+const ceilAt=x=>x>12.5?2.55:H-.06;
 const areaOf=x=>x>12.5?'home':x<-6?'hall':x>6?'room':'shop';
 const inRoom=()=>dolly.position.x>6;
 let path=[],yaw=0,pitch=0;
@@ -1534,7 +1540,7 @@ function stepVR(dt,now){
   });
   setHover(hov);showLabel(hov);
   ghost.visible=anyDisc&&closest<.9;if(ghost.visible){ghost.material.opacity=closest<.42?.6+.25*Math.sin(now/120):.22}
-  dolly.position.y=mrLock()?0:(QS.seated?.5:0)+QS.h;
+  dolly.position.y=mrLock()?0:(QS.seated?.5:0)+QS.h+floorY; // floorY lifts you up the stairs
   vig.material.opacity+=((QS.vignette?Math.max(turning*.85,moving*.6):0)-vig.material.opacity)*Math.min(1,dt*8);vig.visible=vig.material.opacity>.02;
   if(qMenu.visible&&now-qMenu.userData.drawn>1000)drawQuick();
 }
@@ -1826,16 +1832,17 @@ const stairY=(x,z)=>{if(x<STAIR.x0-.05||x>STAIR.x1+.05||z>STAIR.zb||z<STAIR.zl-.
   EXT.walk.push((x,z)=>x>STAIR.x0+.08&&x<STAIR.x1-.12&&z<STAIR.zb+.35&&z>STAIR.zl+.12);
 })();
 const BED_DOOR={x:19.5,z0:-3.52,z1:-2.68},LAND={x:10.32,z:(STAIR.zt+STAIR.zl)/2};
-let doorCool=0;
+let doorCool=0,floorY=0;
 function jumpTo(x,z,yw){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));}else{dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null}doorCool=1.2;ui()}
 function upToRoom(){jumpTo(BED_DOOR.x-.62,(BED_DOOR.z0+BED_DOOR.z1)/2,Math.PI/2);if(EXT.goHome&&EXT.arriveHome)EXT.arriveHome();toast('🏠 Up to your room')}
 function downToShop(){jumpTo(LAND.x,LAND.z,Math.PI/2);toast('Down the stairs to the shop')}
 EXT.pick.stairdoor=()=>upToRoom();
-tasks.push(dt=>{const d=dolly.position;
-  const fy=areaOf(d.x)==='room'?stairY(d.x,d.z):0;d.y+=(fy-d.y)*Math.min(1,dt*10);if(Math.abs(fy-d.y)<.002)d.y=fy;
+tasks.push(dt=>{const d=dolly.position;camera.getWorldPosition(_hd);const hx=_hd.x,hz=_hd.z;
+  // your floor height comes from where your HEAD is (in VR the dolly origin is the middle of your play space, not you)
+  const fy=areaOf(hx)==='room'?stairY(hx,hz):0;floorY+=(fy-floorY)*Math.min(1,dt*10);if(Math.abs(fy-floorY)<.002)floorY=fy;
+  if(!renderer.xr.isPresenting)d.y=floorY; // in VR stepVR adds it on top of your height setting
   if(doorCool>0){doorCool-=dt;return false}
-  camera.getWorldPosition(_hd);const hx=_hd.x,hz=_hd.z;
-  if(d.y>.8&&hx>STAIR.x1-.36&&hz<STAIR.zt-.05&&hz>STAIR.zl+.05)upToRoom();
+  if(floorY>.8&&hx>STAIR.x1-.36&&hz<STAIR.zt-.05&&hz>STAIR.zl+.05)upToRoom();
   else if(hx>BED_DOOR.x-.42&&hz>BED_DOOR.z0&&hz<BED_DOOR.z1)downToShop();
   return false});
 /* floor pads that take you straight to each room */
@@ -2030,7 +2037,7 @@ addEventListener('error',e=>loadFail(e.error||e.message));addEventListener('unha
     isOut:k=>OUT.has(k),setDaylight,setClub,duck,setVol,renderCollection,refreshOwned,openLookup,pointAt,PROPS,qMenu,lkWin,platter,place:(h,P)=>place(h,P),get audio(){return audio},grabAlbum,queueNext,get QUEUE(){return QUEUE},posterPool:()=>[...userPosters,...artPosters,...dataPosters],
     xr:()=>renderer.xr.isPresenting,
     teleport(x,z,yw=0){path=[];if(renderer.xr.isPresenting){teleportTo(V(x,z));return}dolly.position.set(x,0,z);yaw=yw;pitch=-.05;faceTo=null;ui()},
-    goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,playDisc,playVirtual,vinylFor,playOnDeck,returnHome,fly,playSong:s=>playSong(s),throwHeld:(h,v)=>throwHeld(h,v),isBargain:al=>BARGAIN.has(al.key),get BARGAIN(){return BARGAIN},albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
+    goShop,makePad:null,SFX,SP,YT,musicSrc,walkable,bodyOk,ceilAt,playDisc,playVirtual,vinylFor,playOnDeck,returnHome,fly,playSong:s=>playSong(s),throwHeld:(h,v)=>throwHeld(h,v),isBargain:al=>BARGAIN.has(al.key),get BARGAIN(){return BARGAIN},albumOrder:al=>albumOrder(al),shopShuffle,QS,crateOf,crates,crateStand,renderCrate,short,sortKey,pulse:m=>pulse(m),HALL,go:p=>go(p),setFace:y=>{faceTo=y},teleportTo:p=>teleportTo(p),turnToward:p=>turnToward(p)};
   window.SHOP.teleport=API.teleport;API.familyOf=g=>FAMILY.get(g)||(TAX.some(([,f])=>f===g)?g:null);API.relayout=relayout;API.racks=racks;WORK.init(API);HOME.init(API);MR.init(API);ARCADE.init(API);CLUB.init(API);try{HANDS.init(API)}catch(e){console.warn('hands',e)}buildTV();renderCollection();
   buildStacks();STACKS.build(API);flushAOAndShadows();makePads();
   SHELVES.forEach(s=>s.keys=s.keys.filter(k=>byKey.has(k)));

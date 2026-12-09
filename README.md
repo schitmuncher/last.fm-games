@@ -172,6 +172,12 @@ Spotify's Development Mode rules apply: the app owner needs Premium, and up to f
 three.js r160 is bundled in `lib/` so the shop also works offline.
 
 
+### Steady VR height, stairs fix, solid bodies (v49)
+
+- **No more bobbing up and down in VR, and the stairs lift you:** the game sets your VR height every frame (from the height and seated settings), and the stairs code was pushing it the other way every frame. They fought, which caused the jitter, and the climb never happened. They're now one height. On the stairs it also follows where your head is, not the middle of your play space.
+- **People don't go through things:** carried, thrown and shoved people now have their own collision. Racks, counters and the stairs are solid, walls can't be crossed, and heads stay under the ceiling (in the shop and your bedroom). Before, anyone near a wall counted as "already somewhere odd" and could then go anywhere.
+- **Band speech bubbles:** band members (and people on the dance floor) only show a bubble while they're actually saying something. The bubble with the band's name on it is gone.
+
 ### Stairs to your room, bullies and bouncing (v48)
 
 - **Stairs up to your room:** seven steps up the far wall of the listening room lead to a landing and a door marked "MY ROOM". Walk through it (or tap it) and you're in your bedroom, coming in by the corner where the bass used to hang. That door takes you back out at the top of the stairs. The bass now hangs on the black wall where the old door was, and the tapestry and ivy have shifted to clear the new door.
